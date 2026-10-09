@@ -12,16 +12,6 @@ export function TimePill(props: { text: string }) {
 export type TopoVariant = 'story' | 'battle'
 
 // __TOPO2__
-/** 右侧双层雪佛龙（行进方向暗示），填充式、贴右缘。 */
-function Chevrons(props: { className?: string }) {
-  return (
-    <svg viewBox="0 0 34 56" preserveAspectRatio="xMaxYMid slice" className={props.className} aria-hidden>
-      <path d="M2 2 L20 28 L2 54" fill="none" stroke="currentColor" strokeWidth="9" />
-      <path d="M16 2 L34 28 L16 54" fill="none" stroke="currentColor" strokeWidth="9" />
-    </svg>
-  )
-}
-
 function DocIcon(props: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={props.className} aria-hidden>
@@ -44,24 +34,18 @@ function SwordsIcon(props: { className?: string }) {
 }
 
 // __TOPO3__
-/** 拓扑节点卡：白卡=剧情（蓝图标），青渐变卡=战斗（白剑）。右侧双层雪佛龙。 */
+/** 拓扑节点卡：白卡=剧情（蓝图标），青渐变卡=战斗（白剑）。 */
 export function TopoNode(props: { code: string; title: string; variant?: TopoVariant }) {
   const battle = props.variant === 'battle'
   return (
     <div
       className={cn(
-        'relative flex w-40 shrink-0 flex-col justify-center overflow-hidden rounded-lg py-2.5 pl-3.5 pr-10 shadow-game',
+        'relative flex w-40 shrink-0 flex-col justify-center rounded-lg py-2.5 pl-3.5 pr-3.5 shadow-game',
         battle
           ? 'bg-gradient-to-r from-ss-cyan to-ss-cyan-deep text-white'
           : 'bg-white text-ss-primary-ink',
       )}
     >
-      <Chevrons
-        className={cn(
-          'pointer-events-none absolute inset-y-0 right-0 h-full w-9',
-          battle ? 'text-white/35' : 'text-ss-tint-deep',
-        )}
-      />
       <div className="relative flex items-center gap-1.5">
         <span className="text-xl font-black leading-none tracking-wide">{props.code}</span>
         {battle ? (

@@ -45,11 +45,15 @@ export function StylePage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
           <PageBanner title="主线剧情" />
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-0">
             <TimePill text="雾月 千塔日 13:10" />
+          </div>
+          <div className="flex flex-wrap items-center">
             <TopoNode code="01A" title="示例节点" />
-            <TopoNode code="BT01" title="战斗节点" variant="battle" />
-            <TopoNode code="真·终局" title="窄门" variant="final" />
+            <TopoLink className="w-12" />
+            <TopoNode code="BT03" title="战斗节点" variant="battle" />
+            <TopoLink className="w-12" />
+            <TopoNode code="01C" title="下一节点" />
           </div>
           <RecordDialog entries={DEMO_ENTRIES} />
         </div>

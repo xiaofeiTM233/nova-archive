@@ -30,7 +30,7 @@
 
 ### 1.1 原始数据（详见 `data-model.md` §2、§6）
 - **AVG 指令 schema 完整存在**：`tmp_avgcmddefine.lua` 定义 **57 条指令**（`name`/`category`/`allow`/逐参数 `类型+输入类型+选项集+中文标签`），配 `tmp_paramoption.lua` 枚举集。**参数语义无需猜测**——软件可精确理解每条命令每个位置的含义。
-- **说话人注册表** `avgcharacter.json`（584 条）：`id/name/name_bg_color/reuse/surfix`，是剧本 `avg1_*`、`avg3_*` 显示名的权威来源。
+- **说话人名字** `avgcharacter.json`（584 条）：纯文本站**只取 `id → name`**（剧本台词只带 `avg1_103` 这类 id，需要名字表才能显示「琥珀」）；名牌色/立绘复用/头像等一律不用。
 - **手机联系人表** `AvgContacts.lua`：`{icon, id, name[], signature[], landmark[]}`，含角色联系人与**群聊**（999「工作永远做不完」/998/997/996）；`SetPhone.param[2]` 即此表 id。**签名的地标来源就是它**。
 - **剧本无损**：`arcx_out/lua_full/game/ui/avg/_cn/config/*.lua`（596 篇）↔ 现有 JSON 的 `{cmd,param}` 逐字段对应，命令流无丢失，**丢的是参数语义**；`pm*.lua.json` 实测就是手机聊天流（与 heartlibrary 数据逐字段一致）。
 - **文本表 170 个**（`data/language/zh_cn`，扁平键 `表名.行.列`）；`pm*` 自身 `title/summary` 为 `null`，标题需由 `story/storyset*` 表补出。
@@ -117,7 +117,7 @@ nova-archive/
 - **剧本** `stories/{id}.json`：`{id,title,summary,category,entry,commands:[{cmd,param}]}` **无损**；`meta` 附出场角色/场景卡/跨篇跳转等索引。
 - **指令字典** `schema/commands.json` + `schema/option-sets.json`：由 `AvgCmdDefine` 转出，让参数按「位置→类型/标签/选项集」被精确解读。
 - **派生层**（运行时）：`RichText`、`DerivedLine`（intro/sceneHeading/talk/bubble/phoneMsg/choice…）、`ChoiceGroup`（normal/major/personality/phone 四套统一）、`BranchGraph`（DAG + 跨篇边）。
-- **角色与联系人** `characters/characters.json`（584 条说话人注册表 + 精简角色展示信息）+ `contacts.json`（`AvgContacts` 归一化，含群聊，提供姓名/签名/地标/头像）。
+- **说话人与联系人（纯文本，最小化）**：`speakers.json`（扁平「说话人 id → 名字」+ 主角名占位配置）、`contacts.json`（`AvgContacts` 归一化，含群聊，只有姓名/签名/地标文本）。**无注册表、无角色实体、无立绘/头像/表情/皮肤。**
 - **Heartlink**：**无独立数据集** = `entry:"phone"` 的 pm 篇目的播放视图；会话入口由「篇目 + contacts」运行时派生。
 - **文本与资源**：`text/{locale}/*.json` 扁平键值；`assets/asset-map.json` 资源 id→URL（可插拔、可缺失）。
 - **诊断**：`Diagnostic[]`（未知指令、缺参数等），导入时向用户透明呈现。

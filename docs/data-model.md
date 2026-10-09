@@ -1,7 +1,7 @@
 # 星塔旅人 粉丝工具 · 数据模型与数据包规范（v3 定稿）
 
 > 状态：按你确认的四点收敛完毕（schema 非数据 / Heartlink=pm / 只做剧情 / 不涉及 CBT2）。
-> 设计依据：原始 Lua（`AvgCmdDefine` 指令 schema、`AvgContacts` 手机联系人、`avgcharacter` 说话人注册表、`data/language/zh_cn` 文本表）
+> 设计依据：原始 Lua（`AvgCmdDefine` 指令 schema、`AvgContacts` 手机联系人、`avgcharacter` 说话人名字、`data/language/zh_cn` 文本表）
 > 参考项目：`419bw/stellasora-archive`（9 大类、分支拓扑、编译管线 IR 思想）、`stella-sora/heartlibrary`（pm 的手机视图）
 
 ---
@@ -55,9 +55,11 @@
 - 参数枚举由 `AvgCmdParamOptionDefine` 提供（Stages/Eases/TalkType/MsgType/ChoiceVisible…）。
 - 实测 JSON 存在**尾部多余槽位**（如 `SetBubble` 定义 5 参、实存 8 值）→ 按序号取值 + 容忍扩展。
 
-### 2.2 说话人注册表（`avgcharacter.json`，584 条）
+### 2.2 说话人名字（`avgcharacter.json`，584 条）
 `{ id:"avg1_103", name:"琥珀", name_bg_color:"#99d2d9", reuse:"avg1_133", surfix:"玩家" }`
-—— 剧本 `avg1_*`/`avg3_*` 显示名与名牌底色的权威来源；`reuse` 表示立绘复用；`avg3_100` 为主角。
+
+**本工具是纯文本剧情站，只需要其中的 `id → name`**：剧本里台词只带 `avg1_103` 这类 id，要显示「琥珀」就必须有一张名字表。除此之外的字段（`name_bg_color` 名牌底色 / `reuse` 立绘复用 / `surfix` / 立绘 / 头像 / 表情 / 皮肤）**一律不用**——纯文本站不涉及图片与演出。
+> 因此不设「角色实体」，只保留一张扁平 **说话人名字表** `speakers.json`（见 §4.5）。`avg3_100` 为主角。
 
 ### 2.3 手机联系人（`AvgContacts.lua`）
 ```
@@ -86,12 +88,11 @@ stella-data-package/
 ├─ stories/
 │  ├─ index.json                  # 篇目 → 文件（按需懒加载）
 │  └─ {storyId}.json              # 单篇命令流（无损）
-├─ contacts.json                  # ③ 手机联系人/群聊（AvgContacts 归一化）
+├─ speakers.json                  # ③ 说话人名字表（avg1_103 → 琥珀）+ 主角名占位配置
+├─ contacts.json                  # ④ 手机联系人/群聊（AvgContacts：名字/签名/地标，纯文本）
 ├─ schema/
-│  ├─ commands.json               # ④ 指令 schema 字典（AvgCmdDefine）
+│  ├─ commands.json               # ⑤ 指令 schema 字典（AvgCmdDefine）
 │  └─ option-sets.json            # 参数枚举集
-├─ characters/
-│  └─ characters.json             # ⑤ 说话人注册表 + 精简角色展示信息
 ├─ text/
 │  └─ zh-CN/
 │     ├─ story.json               # 话标题/概要/幕标签
@@ -136,7 +137,7 @@ export interface DataPackageManifest {
     storiesDir: string;                  // stories/
     commandSchema?: string;
     optionSets?: string;
-    characters?: string;
+    speakers?: string;                   // speakers.json
     contacts?: string;                   // contacts.json
     textDir?: string;
     assetMap?: string;
@@ -150,10 +151,10 @@ export interface DataPackageManifest {
 export interface PackageCapabilities {
   stories: boolean;
   phone: boolean;                        // 是否含 pm 短信剧情（Heartlink 可用）
-  characters: boolean;
-  contacts: boolean;
+  speakers: boolean;                     // 说话人名字表（无则台词只能显示原始 id）
+  contacts: boolean;                     // 手机联系人/群聊文本
   commandSchema: boolean;                // schema 非数据，推荐随包
-  assets: boolean;
+  assets: boolean;                       // 可选：如需展示背景/立绘等资源
   search: boolean;
   branches: boolean;                     // 是否带预计算分支图
 }
@@ -214,8 +215,8 @@ export interface StoryRef {
   file: string;                         // "stories/pm10301.json"
   category: StoryCategory;
   entry: StoryEntryKind;                // 主要呈现形态
-  characterId?: string;
-  contactId?: string;                   // entry=phone 时关联联系人
+  ownerId?: string;                     // 归属编号（如角色剧情 103），仅用于分组，非角色实体
+  contactId?: string;                   // entry=phone 时关联手机联系人
   chapterId?: string;
   episodeId?: string;                   // SetIntro param[0]
   jumpTargets?: string[];
@@ -264,13 +265,10 @@ export interface StoryCommand {
 
 export interface StoryMeta {
   episodeId?: string;
-  characters?: string[];                 // 出场说话人 id
-  contactId?: string;
+  speakerIds?: string[];                 // 出场说话人 id（供检索/统计，可选）
+  contactId?: string;                    // entry=phone 时所属手机联系人
   sceneHeadings?: SceneHeading[];
   jumpTargets?: string[];
-  bgm?: string[];
-  backgrounds?: string[];
-  voiceCount?: number;
   choiceGroups?: string[];
 }
 
@@ -331,8 +329,8 @@ export type RichTextNode =
 export type DerivedLine =
   | { kind: 'intro'; episodeId?: string; episode: string; title: string; summary: RichText; icon?: string }
   | { kind: 'sceneHeading'; heading: SceneHeading }
-  | { kind: 'talk'; talkType: TalkType; speakerId: string; speakerName: string; text: RichText; voice?: string; portraitCue?: PortraitCue }
-  | { kind: 'mainRoleTalk'; speakerId: string; text: RichText; headAnim?: string; emoji?: string }
+  | { kind: 'talk'; talkType: TalkType; speakerId: string; speakerName: string; text: RichText }
+  | { kind: 'mainRoleTalk'; speakerId: string; speakerName: string; text: RichText }
   | { kind: 'bubble'; speakerId: string; speakerName: string; text: RichText; side: 'L' | 'R'; voice?: string; groupId?: string }
   | { kind: 'phoneMsg'; msgType: PhoneMsgType; speakerId: string; speakerName: string; text: RichText; emojiRef?: string; voice?: string; groupId?: string }
   | { kind: 'phoneThinking'; speakerId?: string; text: RichText }
@@ -390,54 +388,38 @@ export interface BranchEdge {
 }
 ```
 
-### 4.5 角色与联系人（精简，服务于剧情展示）
+### 4.5 说话人名字表与联系人（纯文本，最小化）
+
+> 纯文本剧情站只需要两样东西：**谁在说话**、**手机里谁是谁**。均无图片、无立绘、无皮肤。
 
 ```ts
-/** characters/characters.json */
-export interface CharactersDoc {
-  speakers: SpeakerRegistry;             // 584 条说话人注册表
-  characters: Character[];               // 精简角色展示信息
+/** speakers.json —— 扁平的「说话人 id → 显示名」映射（剧本里台词只带 id） */
+export interface SpeakersDoc {
+  names: Record<string, string>;         // "avg1_103": "琥珀"、"avg3_100": "主角"
+  /** 主角名可被玩家改写；正文中的占位符在渲染时替换 */
+  player?: {
+    speakerIds: string[];                // ["avg3_100"]
+    defaultName: string;                 // "主角"
+    placeholders: string[];              // ["==PLAYER_NAME=="]
+  };
 }
+```
 
-export interface SpeakerRegistry { [speakerId: string]: SpeakerInfo }   // "avg1_103"
-export interface SpeakerInfo {
-  id: string;                            // "avg1_103"
-  name: string;                          // "琥珀"
-  nameColor?: string;                    // 名牌底色 "#99d2d9"
-  reuse?: string;                        // 立绘复用（如 avg1_133）
-  suffix?: string;                       // NPC 通用后缀（"玩家"/"百姓"）
-  isMainRole?: boolean;                  // avg3_100 = 主角
-}
-
-export interface Character {
-  id: string;                            // "103"
-  speakerIds: string[];                  // ["avg1_103"]
-  name: string;                          // "琥珀"
-  nameColor?: string;
-  portraitRef?: string;                  // 立绘资源 id
-  avatarRef?: string;                    // 头像资源 id
-  emojiSetRef?: string;                  // 表情集资源引用
-  contactId?: string;                    // 关联手机联系人（Heartlink）
-  playable?: boolean;
-}
-
-/** contacts.json —— AvgContacts 归一化（含群聊） */
+```ts
+/** contacts.json —— AvgContacts 归一化（含群聊）；只保留文本字段 */
 export interface ContactsDoc { contacts: Contact[] }
 
 export interface Contact {
   id: string;                            // "103" / "999"
-  kind: 'character' | 'group';
-  name: LocalizedText;                   // "琥珀" / "工作永远做不完"
-  signature?: LocalizedText;             // 个性签名
-  landmark?: LocalizedText;              // 地标
-  iconRef?: string;                      // "Icon/Head/head_10301_S"
-  characterId?: string;                  // kind=character 时
-  speakerIds?: string[];                 // 会话内的说话人
+  kind: 'character' | 'group';           // 角色联系人 / 群聊
+  name: string;                          // "琥珀" / "工作永远做不完"
+  signature?: string;                    // 个性签名（手机界面展示）
+  landmark?: string;                     // 地标（手机界面展示）
+  speakerIds?: string[];                 // 会话内出现的说话人（用于把篇目归到该会话）
 }
-
-/** 多语言文本（构建时把 AvgContacts 的数组槽位归一化为 locale 映射） */
-export type LocalizedText = Partial<Record<Locale, string>> & { 'zh-CN'?: string };
 ```
+
+**多语言说明**：`speakers.json` / `contacts.json` 当前只存简中文本（`string`），后续扩展多语言时改为按 `locale` 分文件或字段包裹即可，结构不变。
 
 ### 4.6 Heartlink（pm 的视图，无独立数据）
 
@@ -494,7 +476,7 @@ export interface AssetEntry {
   meta?: Record<string, unknown>;
 }
 ```
-剧本中出现的资源 id 类型：背景/前景/立绘（`BgCgFgResName`，如 `story_main_01_004`）、特效/转场图（`BgEffectResName`/`FxNames`/`TransKeys`）、BGM/音效/语音（如 `m13`、`vo_BBm00_01_001`）、表情/图片（`PicEmoji`，如 `emoji_flower_c`）、角色姿势/脸（`CharPose_0`/`002`/`CharEmoji`）、联系人头像（`Icon/Head/head_10301_S`）。
+剧本中出现的资源 id（背景/立绘/特效/BGM/语音/表情等）在**纯文本模式下不解析、不展示**，仅原样保留在命令流里以便将来可选启用。`asset-map.json` 因此是**可选能力**：无映射时软件直接忽略这些引用，不影响文本阅读。
 
 ### 4.9 数据源统一接口
 
@@ -509,7 +491,7 @@ export interface DataSource {
   getStory(id: string): Promise<Story>;
   getCommandSchema?(): Promise<CommandSchemaSet>;
   getOptionSets?(): Promise<CommandOptionSets>;
-  getCharacters?(): Promise<CharactersDoc>;
+  getSpeakers?(): Promise<SpeakersDoc>;
   getContacts?(): Promise<ContactsDoc>;
   getTextTable?(locale: Locale, name: string): Promise<TextTable>;
   getAssetUrl?(ref: string): Promise<string | null>;
@@ -536,12 +518,12 @@ flowchart LR
   A[lua.arcx 解出的 AVG lua] --> B[stories/*.json 无损命令流]
   A5[tmp_avgcmddefine.lua] --> E[schema/commands.json]
   A6[tmp_paramoption.lua] --> E2[schema/option-sets.json]
-  A4[avgcharacter.lua] --> D[characters/characters.json]
+  A4[avgcharacter.lua] --> D[speakers.json 仅取 id→name]
   A7[AvgContacts.lua] --> F[contacts.json]
   C[data/language/zh_cn] --> G[text/zh-CN/*.json]
   B & G --> H[catalog/collections.json 归组]
   B --> I[entry 判定: phone/avg/bubble...]
-  B --> J[meta: 出场角色/场景卡/跨篇跳转]
+  B --> J[meta: 出场说话人/场景卡/跨篇跳转]
   G --> H
   F --> K[HeartlinkCatalog 运行期派生]
   B & D & E & F & G --> L[diagnostics.json]
@@ -550,9 +532,8 @@ flowchart LR
 **建议构建步骤**（数据侧脚本，不属软件仓库）：
 1. `build-stories`：扫描 AVG lua（或已解码 JSON）→ `stories/{id}.json`（无损）+ `stories/index.json`。
 2. `build-schema`：解析 `AvgCmdDefine`/`paramoption`（**十进制转义字节→中文**）→ `schema/*.json`。
-3. `build-contacts`：解析 `AvgContacts.lua` → `contacts.json`（数组槽位→locale；
-   区分 `kind: character|group`）。
-4. `build-characters`：合并 `avgcharacter` + 少量 `character`（名称）→ `characters/characters.json`。
+3. `build-speakers`：从 `avgcharacter` **只取 `id → name`** → `speakers.json`（丢弃名牌色/立绘复用等）。
+4. `build-contacts`：解析 `AvgContacts.lua` → `contacts.json`（**只取简中一列**的 name/signature/landmark；区分 `kind: character|group`）。
 5. `build-text`：`data/language/zh_cn/*.json` → `text/zh-CN/*.json`（原样扁平键）。
 6. `build-collections`：依 `story`/`storychapter`/`storyset*` 表 + 文件名前缀归组 9 大类 → `catalog/collections.json`；同时为每篇判定 `entry` 与 `contactId`。
 7. `build-manifest`：汇总能力/路径 → `manifest.json` + `diagnostics.json`。
@@ -566,8 +547,8 @@ flowchart LR
 | `arcx_out/.../avg/_cn/config/{id}.lua` | `stories/{id}.json` | `{cmd,param}` 无损，参数键名统一 `param` |
 | `tmp_avgcmddefine.lua` | `schema/commands.json` | 转义字节→中文 |
 | `tmp_paramoption.lua` | `schema/option-sets.json` | 同上 |
-| `avgcharacter.json` | `characters/characters.json#speakers` | 说话人显示名/名牌色/reuse |
-| `AvgContacts.lua` | `contacts.json` | 手机联系人 + 群聊；签名/地标/头像 |
+| `avgcharacter.json` | `speakers.json` | **只取 `id → name`**；其余字段（名牌色/立绘复用/头像）丢弃 |
+| `AvgContacts.lua` | `contacts.json` | 手机联系人 + 群聊；**只取简中** name/signature/landmark |
 | `data/language/zh_cn/*.json` | `text/zh-CN/*.json` | 扁平键原样 |
 | `story.json` / `storychapter.json` / `storyset*` | `catalog/collections.json` | 章节/话/集标题 |
 | 游戏安装目录资源 | `assets/asset-map.json` | 用户自备，id 不透明 |
@@ -584,5 +565,6 @@ flowchart LR
 | 3 | 数据范围 | **只做剧情相关**；不做图鉴/数值/养成类（CG 图鉴、秘纹、词典、成就、怪物、物品、命运卡、好感奖励等一律不纳入） |
 | 4 | 数值类 protobuf 表 | 不纳入 |
 | 5 | 多版本数据（CBT2 等） | 属数据不属模型；模型与来源解耦，任意版本只是另一个数据包 |
+| 6 | 说话人 | **纯文本站 → 无注册表、无角色实体**；只保留一张扁平 **说话人名字表** `speakers.json`（`id → name`）+ 主角名占位配置。名牌色/立绘/头像/表情/皮肤一律不要 |
 
 **仍需你提供**：游戏原始 UI 截图（主菜单 / 剧情播放含选项 / 章节选单 / **手机 Heartlink 界面**）+ 游戏字体。其余无阻塞。

@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
+import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
 import {
   createFileMapSource,
   pickLocalDirectory,
@@ -30,6 +31,42 @@ export function SettingsPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold text-white drop-shadow">设置 · 数据源</h1>
+
+      <GamePanel>
+        <GamePanelHeader>
+          <GamePanelTitle>内置数据源</GamePanelTitle>
+          <span className="text-xs text-ss-ink-faint">仅预置地址，数据本身仍完全外置</span>
+        </GamePanelHeader>
+        <ul className="divide-y divide-ss-row-line">
+          {BUILTIN_SOURCES.map((b) => {
+            const active = activeSource?.id === `remote:${b.url}`
+            const saved = remoteSources.some((r) => r.url === b.url)
+            return (
+              <li key={b.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-ss-ink-strong">{b.name}</div>
+                  <div className="truncate text-xs text-ss-ink-faint">
+                    <span className="font-mono">{b.url}</span> · {b.note}
+                  </div>
+                </div>
+                {active ? (
+                  <span className="shrink-0 rounded-pill bg-ss-cyan-soft px-3 py-1 text-xs font-bold text-ss-cyan-deep">
+                    已连接
+                  </span>
+                ) : (
+                  <Button
+                    size="sm"
+                    disabled={status === 'loading'}
+                    onClick={() => void activateRemote(b.url, b.name)}
+                  >
+                    {saved ? '切换' : '连接'}
+                  </Button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </GamePanel>
 
       <GamePanel>
         <GamePanelHeader>

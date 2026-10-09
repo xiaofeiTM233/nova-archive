@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
-import { PageBanner, BannerTitle, BannerButton } from '@/core/ui/primitives/page-banner'
+import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
@@ -44,12 +44,7 @@ export function StylePage() {
 // __STYLE_PART3__
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <BannerButton label="返回" onClick={() => undefined}>
-              <span className="text-lg">↺</span>
-            </BannerButton>
-            <BannerTitle text="主线剧情" />
-          </div>
+          <PageBanner title="主线剧情" />
           <div className="flex flex-wrap items-center gap-3">
             <TimePill text="雾月 千塔日 13:10" />
             <TopoNode code="01A" title="示例节点" />

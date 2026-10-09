@@ -1,0 +1,180 @@
+import { useRef, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
+import {
+  createFileMapSource,
+  pickLocalDirectory,
+  supportsDirectoryPicker,
+} from '@/core/data/sources'
+import { useDataSourceStore } from '@/core/store/dataSourceStore'
+
+export function SettingsPage() {
+  const {
+    remoteSources,
+    manifest,
+    status,
+    error,
+    activeSource,
+    removeRemote,
+    activateRemote,
+    activate,
+    deactivate,
+  } = useDataSourceStore()
+  const [url, setUrl] = useState('')
+  const [name, setName] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const canDirectory = supportsDirectoryPicker()
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-lg text-ss-text">设置 · 数据源</h1>
+
+      <GamePanel>
+        <GamePanelHeader>
+          <GamePanelTitle>远程数据源</GamePanelTitle>
+        </GamePanelHeader>
+        <div className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="min-w-64 flex-1 rounded-game border border-ss-border bg-ss-bg-deep px-3 py-2 text-sm text-ss-text placeholder:text-ss-text-faint"
+              placeholder="数据包根目录 URL（manifest.json 所在目录）"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <input
+              className="w-36 rounded-game border border-ss-border bg-ss-bg-deep px-3 py-2 text-sm text-ss-text placeholder:text-ss-text-faint"
+              placeholder="备注名（可选）"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Button
+              size="sm"
+              disabled={url.trim() === '' || status === 'loading'}
+              onClick={() => {
+                void activateRemote(url, name || undefined)
+                setUrl('')
+                setName('')
+              }}
+            >
+              连接
+            </Button>
+          </div>
+          {remoteSources.length > 0 && (
+            <ul className="divide-y divide-ss-border/60">
+              {remoteSources.map((r) => {
+                const active = activeSource?.id === `remote:${r.url}`
+                return (
+                  <li key={r.url} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <div className="min-w-0">
+                      <div className={active ? 'text-ss-accent' : 'text-ss-text'}>
+                        {r.name ?? r.url}
+                      </div>
+                      <div className="truncate text-xs text-ss-text-faint">{r.url}</div>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      {!active && (
+                        <Button size="sm" variant="ghost" onClick={() => void activateRemote(r.url, r.name)}>
+                          切换
+                        </Button>
+                      )}
+                      <Button size="sm" variant="danger" onClick={() => removeRemote(r.url)}>
+                        移除
+                      </Button>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </GamePanel>
+
+      <GamePanel>
+        <GamePanelHeader>
+          <GamePanelTitle>本地数据包</GamePanelTitle>
+        </GamePanelHeader>
+        <div className="flex flex-wrap items-center gap-3 p-4 text-sm">
+          {canDirectory ? (
+            <Button
+              onClick={() => {
+                void pickLocalDirectory().then((src) => {
+                  if (src !== null) void activate(src)
+                })
+              }}
+            >
+              选择文件夹（目录授权）
+            </Button>
+          ) : (
+            <span className="text-xs text-ss-text-faint">
+              当前浏览器不支持目录授权，请使用下方「选择文件夹」兜底。
+            </span>
+          )}
+          <Button variant="ghost" onClick={() => fileInputRef.current?.click()}>
+            选择文件夹（兜底）
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="hidden"
+            multiple
+            // @ts-expect-error 非标准属性，全平台兜底选择目录
+            webkitdirectory="true"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? [])
+              if (files.length > 0) {
+                void activate(createFileMapSource(files, files[0]?.name ?? '本地导入'))
+              }
+              e.target.value = ''
+            }}
+          />
+          {activeSource !== null && (
+            <Button variant="ghost" onClick={deactivate}>
+              断开当前数据源
+            </Button>
+          )}
+        </div>
+      </GamePanel>
+
+      {status === 'loading' && (
+        <GamePanel className="p-4 text-sm text-ss-text-dim">正在读取数据包…</GamePanel>
+      )}
+      {status === 'error' && (
+        <GamePanel className="p-4">
+          <p className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ss-danger">
+            {error}
+          </p>
+        </GamePanel>
+      )}
+      {manifest !== null && (
+        <GamePanel>
+          <GamePanelHeader>
+            <GamePanelTitle>数据包信息</GamePanelTitle>
+            <span className="text-xs text-ss-text-faint">{activeSource?.id}</span>
+          </GamePanelHeader>
+          <div className="space-y-1 p-4 text-sm text-ss-text-dim">
+            <p>
+              <span className="text-ss-text-faint">名称：</span>
+              {manifest.name} <span className="text-xs">v{manifest.version}</span>
+            </p>
+            <p>
+              <span className="text-ss-text-faint">包 ID：</span>
+              <span className="font-mono text-xs">{manifest.packageId}</span>
+            </p>
+            <p>
+              <span className="text-ss-text-faint">能力：</span>
+              {Object.entries(manifest.capabilities)
+                .filter(([, v]) => v)
+                .map(([k]) => k)
+                .join(' / ')}
+            </p>
+            {manifest.attribution?.notice !== undefined && (
+              <p className="text-xs text-ss-text-faint">{manifest.attribution.notice}</p>
+            )}
+          </div>
+        </GamePanel>
+      )}
+    </div>
+  )
+}

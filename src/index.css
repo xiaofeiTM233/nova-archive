@@ -1,77 +1,93 @@
-@import 'tailwindcss';
+﻿@import 'tailwindcss';
 
 /*
  * 设计令牌（Tailwind v4 CSS-first）
- *
- * ⚠️ 当前为「占位令牌」：游戏原始 UI 截图尚未提供（docs/ui-spec.md 待建）。
- * 色板 / 字体 / 圆角 / 动效曲线全部收敛于此，截图到位后仅改本文件即可全局换肤。
+ * 取样来源：docs/ui-spec.md（2026-10-09 游戏截图 6 张）。
+ * 全站视觉参数收敛于此；调整风格只改本文件。
  */
 
 @theme {
-  /* ---- 色板（占位：深空底 + 金色描边，待截图取样） ---- */
-  --color-ss-bg-deep: #0b0e1a;
-  --color-ss-bg-panel: #141a2e;
-  --color-ss-bg-raised: #1b2340;
-  --color-ss-border: #2a3556;
-  --color-ss-border-strong: #3d4c78;
-  --color-ss-accent: #d4a94e;
-  --color-ss-accent-soft: #6d5a26;
-  --color-ss-text: #e8e4d8;
-  --color-ss-text-dim: #a9a698;
-  --color-ss-text-faint: #6f6d64;
-  --color-ss-choice: #3a4a7a;
-  --color-ss-danger: #b0455a;
-  --color-ss-link: #7fb0e8;
+  /* ---- 主色（选中态 / 发送气泡 / 标题旗标） ---- */
+  --color-ss-primary: #3f6fd6;
+  --color-ss-primary-deep: #2b55b8;
+  --color-ss-primary-ink: #21418c; /* 深蓝正文/标题文字 */
 
-  /* ---- 字体（占位：待游戏字体到位后替换） ---- */
-  --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --font-story: Georgia, 'Noto Serif SC', 'Source Han Serif SC', serif;
+  /* ---- 青色 accent（弹窗标题栏 / 战斗卡） ---- */
+  --color-ss-cyan: #27cfe2;
+  --color-ss-cyan-deep: #14a9c9;
+  --color-ss-cyan-soft: #d9f6fb;
+
+  /* ---- 金 / 粉（星级、高亮、徽章） ---- */
+  --color-ss-gold: #f7c948;
+  --color-ss-gold-soft: #fff3d1;
+  --color-ss-pink: #f26d9d;
+
+  /* ---- 性格三轴（直觉/分析/混沌） ---- */
+  --color-ss-p-aur: #f5a54a;
+  --color-ss-p-ana: #4a8fe0;
+  --color-ss-p-cha: #a97ae8;
+
+  /* ---- 卡片与浅底 ---- */
+  --color-ss-card: #ffffff;
+  --color-ss-card-border: #d3e2f6;
+  --color-ss-row-line: #e2ecf9;
+  --color-ss-tint: #eef4fc;
+  --color-ss-tint-deep: #dce9fa;
+
+  /* ---- 文字（浅底深蓝字体系） ---- */
+  --color-ss-ink: #1e3f8f;
+  --color-ss-ink-strong: #16346f;
+  --color-ss-ink-soft: #5f7bb8;
+  --color-ss-ink-faint: #93a9d4;
+  --color-ss-on-primary: #ffffff;
+
+  /* ---- 深底（页面渐变深端 / 深色胶囊） ---- */
+  --color-ss-deep: #1d3a80;
+  --color-ss-deep-2: #2b4f9e;
+  --color-ss-danger: #e05666;
+
+  /* ---- 字体（游戏为圆润黑体；字体文件到位后在此替换） ---- */
+  --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-story: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
 
   /* ---- 形状 / 阴影 / 动效 ---- */
-  --radius-game: 2px;
-  --shadow-game: 0 4px 24px rgb(0 0 0 / 0.45);
-  --shadow-game-raised: 0 8px 32px rgb(0 0 0 / 0.6);
+  --radius-game: 10px;   /* 白卡片 */
+  --radius-pill: 999px;  /* 胶囊按钮/选项卡 */
+  --radius-phone: 36px;  /* 手机外框 */
+  --shadow-game: 0 4px 14px rgb(23 52 111 / 0.16);
+  --shadow-pop: 0 12px 36px rgb(23 52 111 / 0.28);
 
   --animate-fade-in: ss-fade-in 0.25s ease-out both;
   --animate-rise-in: ss-rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 
   @keyframes ss-fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   @keyframes ss-rise-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
+  /* 页面底：拓扑页同款深蓝到浅蓝渐变 + 星点氛围 */
   body {
-    @apply bg-ss-bg-deep text-ss-text font-ui antialiased;
-    background-image: radial-gradient(
-        1200px 600px at 80% -10%,
-        rgb(212 169 78 / 0.06),
-        transparent
-      ),
-      radial-gradient(900px 500px at 10% 110%, rgb(58 74 122 / 0.12), transparent);
+    @apply font-ui text-ss-ink antialiased;
+    background-color: var(--color-ss-deep);
+    background-image:
+      radial-gradient(1100px 520px at 78% -8%, rgb(255 255 255 / 0.14), transparent 70%),
+      radial-gradient(900px 560px at 8% 108%, rgb(120 165 235 / 0.35), transparent 72%),
+      linear-gradient(168deg, var(--color-ss-deep) 0%, var(--color-ss-deep-2) 46%, #5c85cf 100%);
     background-attachment: fixed;
+    min-height: 100dvh;
   }
 
   ::selection {
-    @apply bg-ss-accent-soft text-ss-text;
+    @apply bg-ss-cyan-soft text-ss-ink-strong;
   }
 }

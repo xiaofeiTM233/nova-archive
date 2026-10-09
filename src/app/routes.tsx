@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+﻿import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { HeartlinkPage } from '@/features/heartlink/HeartlinkPage'
+import { StylePage } from '@/features/style/StylePage'
 import { HomePage } from '@/features/home/HomePage'
 import { LibraryPage } from '@/features/library/LibraryPage'
 import { ReaderPage } from '@/features/reader/ReaderPage'
@@ -15,6 +16,7 @@ export function AppRoutes() {
       <Route path="/reader" element={<ReaderPage />} />
       <Route path="/heartlink" element={<HeartlinkPage />} />
       <Route path="/search" element={<SearchPage />} />
+      <Route path="/style" element={<StylePage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

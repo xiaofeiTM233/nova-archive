@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+﻿import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
@@ -29,13 +29,13 @@ export function ReaderPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg text-ss-text">阅读器</h1>
+      <h1 className="text-lg font-semibold text-white drop-shadow">阅读器</h1>
       <GamePanel>
         <GamePanelHeader>
           <GamePanelTitle>选择篇目（{storyIndex.length} 篇）</GamePanelTitle>
         </GamePanelHeader>
         <select
-          className="m-4 w-full max-w-md rounded-game border border-ss-border bg-ss-bg-deep px-3 py-2 text-sm text-ss-text"
+          className="m-4 w-full max-w-md rounded-game border border-ss-card-border bg-ss-deep px-3 py-2 text-sm text-ss-ink"
           value={selectedId ?? ''}
           onChange={(e) => {
             const v = e.target.value
@@ -55,17 +55,17 @@ export function ReaderPage() {
         <GamePanel>
           <GamePanelHeader>
             <GamePanelTitle>{story?.title || ref.title}</GamePanelTitle>
-            <span className="text-xs text-ss-text-faint">
+            <span className="text-xs text-ss-ink-faint">
               {isLoading ? '加载中…' : `${story?.commands.length ?? ref.commandCount ?? 0} 条命令`}
             </span>
           </GamePanelHeader>
           {story !== undefined && (
             <div className="space-y-2 p-4">
               {story.summary !== '' && (
-                <p className="text-xs leading-relaxed text-ss-text-dim">{story.summary}</p>
+                <p className="text-xs leading-relaxed text-ss-ink-soft">{story.summary}</p>
               )}
               <PreviewLines story={story} />
-              <p className="pt-2 text-xs text-ss-text-faint">
+              <p className="pt-2 text-xs text-ss-ink-faint">
                 Phase 0 仅做数据管线冒烟预览；打字机播放、选项分支、回放将在 Phase 1 实现。
               </p>
             </div>
@@ -95,12 +95,12 @@ function PreviewLines({ story }: { story: NonNullable<ReturnType<typeof useStory
     }
   }
   if (lines.length === 0) {
-    return <p className="text-sm text-ss-text-dim">本篇前部没有可预览的对话。</p>
+    return <p className="text-sm text-ss-ink-soft">本篇前部没有可预览的对话。</p>
   }
   return (
     <ul className="space-y-1.5 font-story text-sm leading-relaxed">
       {lines.map((l, i) => (
-        <li key={i} className="animate-fade-in text-ss-text/90">
+        <li key={i} className="animate-fade-in text-ss-ink/90">
           {l}
         </li>
       ))}

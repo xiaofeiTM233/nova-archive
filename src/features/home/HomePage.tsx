@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+﻿import { Link } from 'react-router-dom'
 
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
@@ -17,17 +17,17 @@ export function HomePage() {
   return (
     <div className="space-y-6">
       <GamePanel className="p-6">
-        <h1 className="text-2xl font-semibold tracking-wide text-ss-text">
-          星塔旅人 <span className="text-ss-accent">剧情档案</span>
+        <h1 className="text-2xl font-semibold tracking-wide text-ss-ink">
+          星塔旅人 <span className="text-ss-primary">剧情档案</span>
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ss-text-dim">
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ss-ink-soft">
           纯文本剧情站：主线全章节拓扑、分支抉择回放与 Heartlink 短信模拟。
           本软件不内置任何游戏数据——请先在「设置」中导入本地数据包或配置远程数据源。
         </p>
         <div className="mt-4 flex items-center gap-3">
           <Link
             to="/settings"
-            className="rounded-game border border-ss-accent/70 bg-ss-bg-raised px-4 py-2 text-sm text-ss-accent transition-colors hover:border-ss-accent"
+            className="rounded-game border border-ss-primary/70 bg-ss-tint px-4 py-2 text-sm text-ss-primary transition-colors hover:border-ss-primary"
           >
             {status === 'ready' ? '管理数据源' : '去配置数据源 →'}
           </Link>
@@ -38,7 +38,7 @@ export function HomePage() {
         <GamePanel>
           <GamePanelHeader>
             <GamePanelTitle>当前数据包</GamePanelTitle>
-            <span className="text-xs text-ss-text-faint">v{manifest.version}</span>
+            <span className="text-xs text-ss-ink-faint">v{manifest.version}</span>
           </GamePanelHeader>
           <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 p-4 text-sm sm:grid-cols-3">
             <Info label="名称" value={manifest.name} />
@@ -54,12 +54,12 @@ export function HomePage() {
       <div className="grid gap-4 sm:grid-cols-2">
         {FEATURES.map((f) => (
           <Link key={f.to} to={f.to} className="group">
-            <GamePanel className="h-full p-4 transition-colors group-hover:border-ss-border-strong">
+            <GamePanel className="h-full p-4 transition-colors group-hover:border-ss-primary">
               <div className="flex items-baseline justify-between">
-                <h3 className="text-sm font-medium text-ss-text">{f.title}</h3>
-                <span className="text-xs text-ss-text-faint">{f.phase}</span>
+                <h3 className="text-sm font-medium text-ss-ink">{f.title}</h3>
+                <span className="text-xs text-ss-ink-faint">{f.phase}</span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-ss-text-dim">{f.desc}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-ss-ink-soft">{f.desc}</p>
             </GamePanel>
           </Link>
         ))}
@@ -71,8 +71,8 @@ export function HomePage() {
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline gap-2">
-      <span className="text-xs text-ss-text-faint">{label}</span>
-      <span className="text-ss-text">{value}</span>
+      <span className="text-xs text-ss-ink-faint">{label}</span>
+      <span className="text-ss-ink">{value}</span>
     </div>
   )
 }

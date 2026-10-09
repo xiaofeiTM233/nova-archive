@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react'
+﻿import type { HTMLAttributes } from 'react'
 
 import { cn } from '@/lib/cn'
 
@@ -7,7 +7,7 @@ export function GamePanel({ className, ...props }: HTMLAttributes<HTMLDivElement
   return (
     <div
       className={cn(
-        'rounded-game border border-ss-border bg-ss-bg-panel/85 shadow-game',
+        'rounded-game border border-ss-card-border bg-ss-card/85 shadow-game',
         'animate-fade-in',
         className,
       )}
@@ -20,7 +20,7 @@ export function GamePanelHeader({ className, ...props }: HTMLAttributes<HTMLDivE
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-ss-border px-4 py-2.5',
+        'flex items-center justify-between gap-3 border-b border-ss-card-border px-4 py-2.5',
         className,
       )}
       {...props}
@@ -32,7 +32,7 @@ export function GamePanelTitle({ className, ...props }: HTMLAttributes<HTMLHeadi
   return (
     <h2
       className={cn(
-        'text-sm font-medium tracking-wide text-ss-accent',
+        'text-sm font-medium tracking-wide text-ss-primary',
         className,
       )}
       {...props}

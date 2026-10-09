@@ -1,9 +1,9 @@
-# 《星塔旅人》粉丝工具 · 开发计划（Plan v2）
+# 《星塔旅人》粉丝工具 · 开发计划（Plan v3）
 
 > 项目代号：`nova-archive`
 > 状态：待确认 —— 确认后进入 Phase 0
-> 关联文档：[`docs/data-model.md`](./data-model.md)（数据模型与数据包规范，**本计划的核心产出**）
-> v2 变更：依据原始 Lua 数据勘察 + `stellasora-archive` / `heartlibrary` 参考项目分析，重写数据模型与功能覆盖范围。
+> 关联文档：[`docs/data-model.md`](./data-model.md)（数据模型与数据包规范 v3，**本计划的核心产出**）
+> v3 变更：按你的确认收敛——**schema 随包（非数据）**、**Heartlink 即 pm 剧本的手机视图**、**只做剧情相关（去掉图鉴/数值）**、**不涉及多版本数据（CBT2 归数据侧）**。
 
 ---
 
@@ -15,21 +15,30 @@
 4. **视觉还原优先**，素材由你提供，我不擅自画图。
 5. 技术栈 React + Vite + TS、Tailwind + shadcn/ui、Zustand、TanStack Query（按需）、React Flow（按需）、PWA、纯静态 serverless 部署。
 6. 当前仅简中，预留多语言。
+7. **范围**：只做剧情相关（见 §0.1）。
+8. **多版本数据（正式版 / CBT2 / …）属数据侧**，不影响数据模型。
+
+### 0.1 本轮确认的四点（已落进数据模型）
+- **指令 schema 随数据包携带**：schema 是结构定义、不是具体游戏数据，合规且必要（否则 UI 无法读懂参数语义）。
+- **Heartlink 就是 pm**：`pm*` 剧本即手机聊天命令流，Heartlink 是 `entry:"phone"` 的播放视图，不设独立数据集；联系人姓名/签名/地标/头像取自 `AvgContacts`。
+- **只做剧情相关**：不做图鉴/数值/养成类（CG 图鉴、秘纹唱片、词典、成就、怪物、物品、命运卡、好感奖励等）。
+- **不涉及多版本**：模型与数据来源解耦，CBT2 等只是「另一个数据包」。
 
 ---
 
-## 1. 本次勘察发现（v2 的事实依据）
+## 1. 本次勘察发现（事实依据）
 
 ### 1.1 原始数据（详见 `data-model.md` §2、§6）
-- **AVG 指令 schema 完整存在**：`tmp_avgcmddefine.lua` 定义 **57 条指令**（`name`/`category`/`allow`/逐参数 `类型+输入类型+选项集+中文标签`），配 `tmp_paramoption.lua` 枚举集。**这意味着参数语义无需猜测**——软件可精确理解每条命令每个位置的含义。
-- **说话人注册表** `avgcharacter.json`（584 条）：`id/name/name_bg_color/reuse/surfix`，是剧本 `avg1_*`、`avg3_*` 显示名的权威来源（非普通语言表）。
-- **剧本无损**：`arcx_out/lua_full/game/ui/avg/_cn/config/*.lua`（596 篇）↔ 现有 JSON 的 `{cmd,param}` 逐字段对应，命令流本身无丢失，**丢的是参数语义**。
-- **文本表 170 个**（`data/language/zh_cn`，扁平键 `表名.行.列`）；另有 3 个**未纳入**的关键 JSON：`bubbledata.json`(2.7MB 气泡台词+时长)、`voreslen.json`(语音名→时长)、`bubbleoffset.json`。
-- **未提取**：369 个 protobuf 数值表（`data/bin/*.bytes`）、剧情桥接表 `story.bytes` 等、`chat.bytes`、以及全部资源二进制（在游戏安装目录，不在工作区）。
+- **AVG 指令 schema 完整存在**：`tmp_avgcmddefine.lua` 定义 **57 条指令**（`name`/`category`/`allow`/逐参数 `类型+输入类型+选项集+中文标签`），配 `tmp_paramoption.lua` 枚举集。**参数语义无需猜测**——软件可精确理解每条命令每个位置的含义。
+- **说话人注册表** `avgcharacter.json`（584 条）：`id/name/name_bg_color/reuse/surfix`，是剧本 `avg1_*`、`avg3_*` 显示名的权威来源。
+- **手机联系人表** `AvgContacts.lua`：`{icon, id, name[], signature[], landmark[]}`，含角色联系人与**群聊**（999「工作永远做不完」/998/997/996）；`SetPhone.param[2]` 即此表 id。**签名的地标来源就是它**。
+- **剧本无损**：`arcx_out/lua_full/game/ui/avg/_cn/config/*.lua`（596 篇）↔ 现有 JSON 的 `{cmd,param}` 逐字段对应，命令流无丢失，**丢的是参数语义**；`pm*.lua.json` 实测就是手机聊天流（与 heartlibrary 数据逐字段一致）。
+- **文本表 170 个**（`data/language/zh_cn`，扁平键 `表名.行.列`）；`pm*` 自身 `title/summary` 为 `null`，标题需由 `story/storyset*` 表补出。
+- **未提取**（按「只做剧情相关」取舍后影响有限）：369 个 protobuf 数值表、剧情桥接表 `story.bytes`、以及全部资源二进制（在游戏安装目录，不在工作区）。
 
 ### 1.2 参考项目
-- **stellasora-archive**：9 大类 **623 篇**（主线194/角色120/活动105/秘闻24/故事集53/NPC羁绊8/序章2/战斗气泡6/委托111）；编译管线 `lua→命令IR→语义passes→PageDoc→多端渲染`；DAG 拓扑布局纯函数；`_diagnostics.json` 异常登记；离线检索索引内嵌。→ 我们**覆盖同样 9 大类（由数据包声明，不写死）**，并额外做交互式阅读器/分支回放/短信/图鉴。
-- **heartlibrary**：数据按角色组织 `data/{charId}_{name}/chat_XX.json`，索引含 `signature`(个性签名) 与 `landmark`(地标)；聊天只用 5 条指令；`SetPhoneMsg.type` = 0对方文本/1本人文本/2系统/3对方表情/4本人表情；占位符 `==PLAYER_NAME==`；玩家 id `avg3_100`。→ Heartlink 模型与之一致，但**参数键名统一为 `param`**，签名/地标并入角色档案。
+- **stellasora-archive**：9 大类 **623 篇**（主线194/角色120/活动105/秘闻24/故事集53/NPC羁绊8/序章2/战斗气泡6/委托111）；编译管线 `lua→命令IR→语义passes→PageDoc→多端渲染`；DAG 拓扑布局纯函数；`_diagnostics.json` 异常登记；离线检索索引内嵌。→ 我们**覆盖同样 9 大类（由数据包声明，不写死）**，并额外做交互式阅读器/分支回放/短信视图。
+- **heartlibrary**：其 `data/{charId}_{name}/chat_XX.json` 与本地 `pm*.lua.json` 内容一致，证明**它就是 pm 的手机视图**；`signature`/`landmark` 取自 `AvgContacts`；`SetPhoneMsg.type` = 0对方文本/1本人文本/2系统/3对方表情/4本人表情；占位符 `==PLAYER_NAME==`；玩家 id `avg3_100`。
 
 ---
 
@@ -39,7 +48,7 @@
 
 ```
 ┌───────────────────────────────────────────────────────────┐
-│ UI 层 features/*（阅读器 / 短信 / 档案库 / 分支图 / 图鉴）    │
+│ UI 层 features/*（档案库 / 阅读器 / 短信 / 分支图 / 检索）   │
 ├───────────────────────────────────────────────────────────┤
 │ 状态层 core/store（Zustand：数据源 / 播放器 / 进度 / 设置）  │
 ├───────────────────────────────────────────────────────────┤
@@ -71,7 +80,6 @@ nova-archive/
 │  │  ├─ reader/                    # 剧情阅读器（台词/标题卡/场景卡/自动播放/回顾）
 │  │  ├─ heartlink/                 # 短信模拟器（手机外框/会话/气泡/选项）
 │  │  ├─ branch-graph/              # 分支拓扑（React Flow，懒加载）
-│  │  ├─ catalog/                   # 图鉴：角色档案 / 秘纹 / 词典 / CG…
 │  │  ├─ search/                    # 全文检索
 │  │  └─ settings/                  # 数据源管理 / 偏好 / 诊断报告
 │  ├─ core/
@@ -109,9 +117,8 @@ nova-archive/
 - **剧本** `stories/{id}.json`：`{id,title,summary,category,entry,commands:[{cmd,param}]}` **无损**；`meta` 附出场角色/场景卡/跨篇跳转等索引。
 - **指令字典** `schema/commands.json` + `schema/option-sets.json`：由 `AvgCmdDefine` 转出，让参数按「位置→类型/标签/选项集」被精确解读。
 - **派生层**（运行时）：`RichText`、`DerivedLine`（intro/sceneHeading/talk/bubble/phoneMsg/choice…）、`ChoiceGroup`（normal/major/personality/phone 四套统一）、`BranchGraph`（DAG + 跨篇边）。
-- **角色** `characters/characters.json`：`speakers`（584 条注册表）+ `Character`（身份/皮肤/立绘/好感/档案/CG/短信档案）。
-- **Heartlink** `heartlink/index.json` + `heartlink/{charId}/chat_{seq}.json`：5 指令命令流，`param` 统一键名，`type` 六态消息。
-- **图鉴** `catalogs/{type}.json`：通用 `CatalogEntity{type,id,title,subtitle,body,tags,relations,meta}`，覆盖 CG/秘纹唱片/词典/成就/怪物/物品/命运卡/约会/好感等级。
+- **角色与联系人** `characters/characters.json`（584 条说话人注册表 + 精简角色展示信息）+ `contacts.json`（`AvgContacts` 归一化，含群聊，提供姓名/签名/地标/头像）。
+- **Heartlink**：**无独立数据集** = `entry:"phone"` 的 pm 篇目的播放视图；会话入口由「篇目 + contacts」运行时派生。
 - **文本与资源**：`text/{locale}/*.json` 扁平键值；`assets/asset-map.json` 资源 id→URL（可插拔、可缺失）。
 - **诊断**：`Diagnostic[]`（未知指令、缺参数等），导入时向用户透明呈现。
 
@@ -152,12 +159,12 @@ nova-archive/
 
 ### Phase 0 · 基础设施
 依赖：Tailwind v4、shadcn/ui、Zustand、TanStack Query、React Router、zod、idb、vite-plugin-pwa。
-- 路由骨架 + 应用壳（首页 / 档案库 / 阅读器 / Heartlink / 图鉴 / 搜索 / 设置）
+- 路由骨架 + 应用壳（首页 / 档案库 / 阅读器 / Heartlink / 搜索 / 设置）
 - 数据层骨架：`manifest` 契约 + zod 校验 + `DataSource`（远程/本地）+ IndexedDB 缓存
 - 主题令牌体系 + 首批游戏语义组件（依截图）
 - `docs/data-model.md` 定稿 + `scripts/` 数据包构建工具雏形（供你生成数据库）
 - PWA 基座
-**交付物**：可运行空壳 + 数据包规范 v2 定稿 + 数据构建脚本雏形
+**交付物**：可运行空壳 + 数据包规范 v3 定稿 + 数据构建脚本雏形
 
 ### Phase 1 · 剧情阅读器 MVP（核心）
 - 派生层：`RichText` 解析、`DerivedLine` 生成、`ChoiceGroup` 统一（4 套选项）、分支落点分析
@@ -181,8 +188,8 @@ nova-archive/
 - 全文检索：本地建索引（Web Worker + IndexedDB），句级命中可跳转
 **交付物**：任一篇分支图 + 全文搜索可用
 
-### Phase 4 · 图鉴/档案 + 打磨交付
-- 图鉴模块：角色档案、秘纹唱片（散文）、词典、CG、成就/怪物（通用 `CatalogEntity` 渲染）
+### Phase 4 · 打磨与交付
+- 联系人群聊会话支持（999/998/997/996 群聊视图）
 - PWA 离线完善；设置页（播放速度/字号/主题微调/多数据源切换）
 - 无素材时优雅降级终检
 - 部署：纯静态（Cloudflare Pages / Vercel / GitHub Pages）；`tsc --strict` + ESLint 零错误
@@ -201,24 +208,27 @@ nova-archive/
 | 5 | **远程数据源 CORS** | 文档指导托管方式（Pages/支持 CORS 的 OSS）；提供数据包构建 CLI |
 | 6 | **大数据量性能**（596/623 篇） | 目录只载 `collections`，篇目按需懒取；索引建在 Web Worker；IndexedDB 二次秒开 |
 | 7 | **React Flow 体积/移动端** | 路由级懒加载；移动端简化视图 |
-| 8 | **schema 演进**（CBT2/多语言/新字段） | `schemaVersion` 版本化 + zod 迁移管道；宽松解析 + 诊断 |
+| 8 | **schema 演进**（多语言/新字段/新版本数据） | `schemaVersion` 版本化 + zod 迁移管道；宽松解析 + 诊断 |
 | 9 | **版权合规** | 仓库不含游戏资产/文本；明确免责；数据包规范提示用户自负 |
-| 10 | **数值类表未提取**（369 protobuf） | 本工具定位剧情阅读，P2 暂不纳入；如需要另接 `DataBinConvert` |
+| 10 | **pm 篇目标题为空**（`title/summary` 为 null） | 标题一律由 `story/storyset*` 文本表补出；缺失时回退 id 并记诊断 |
 
 ---
 
-## 7. 需要你提供 / 确认
+## 7. 已确认决策（本轮收敛）
 
-**P0（阻塞 Phase 0 视觉）**
-1. 游戏原始 UI 截图：主菜单、剧情播放界面（含选项）、章节选单、**手机 Heartlink 界面**
+| # | 事项 | 结论 |
+|---|---|---|
+| 1 | 指令 schema 位置 | **随数据包携带**（schema 是结构定义、非游戏内容数据，合规且必要） |
+| 2 | Heartlink 数据来源 | **就是 pm 剧本**；Heartlink = `entry:"phone"` 的播放视图；姓名/签名/地标取自 `AvgContacts` |
+| 3 | 数据范围 | **只做剧情相关**；不做图鉴/数值/养成类 |
+| 4 | 数值类 protobuf 表 | 不纳入 |
+| 5 | 多版本数据（CBT2 等） | 属数据不属模型；任意版本只是「另一个数据包」 |
+
+**仍需你提供（P0，阻塞 Phase 0 视觉）**
+1. 游戏原始 UI 截图：主菜单、剧情播放界面（含选项）、章节选单、**手机 Heartlink 界面**（会话列表/聊天页/选项/表情）
 2. 游戏字体（文件或字体名）
 
-**待确认的关键决策（见 `data-model.md` §7）**
-1. 数据包是否随包附带**指令 schema 字典**？（推荐是；否则软件需内置一份，属"游戏内容内置"例外，需你拍板）
-2. Heartlink 数据来源：**从 `pm*` 剧情自动抽取** 还是单独维护？
-3. 图鉴类（秘纹/词典/CG/成就/怪物）是否纳入 v1？
-4. 数值类 protobuf 表是否需要？（倾向暂不纳入）
-5. 是否支持 CBT2 旧版（114 篇）与正式版并存？
+**P1（不阻塞）**：背景 / 立绘 / 头像 / BGM / 表情图 / 手机 UI 边框 等资源，供 `asset-map.json` 使用。
 
 ---
 

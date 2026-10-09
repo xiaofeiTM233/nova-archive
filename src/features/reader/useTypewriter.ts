@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 
 /** 打字机：返回已显示文本与是否打完；skip() 直接补完。 */
 export function useTypewriter(

@@ -1,0 +1,260 @@
+/**
+ * 数据源实现 —— 本地导入与远程配置共用一套「读 JSON + 校验 + 缓存」管线。
+ *
+ * - RemoteSource：托管在任意静态站点（GitHub Pages / Cloudflare Pages / OSS）的数据包
+ * - pickLocalDirectory：File System Access API 目录授权（Chromium 系）
+ * - createFileMapSource：webkitdirectory 文件选择（全平台兜底）
+ *
+ * 差异只在「如何按路径拿到文件内容」，读取/校验/缓存逻辑全部复用。
+ */
+import {
+  cacheGet,
+  cacheGetStory,
+  cachePut,
+  cachePutStory,
+} from '@/core/data/cache'
+import {
+  checkSchemaVersion,
+  validateManifest,
+  validateStory,
+} from '@/core/data/schema'
+import type {
+  Collection,
+  ContactsDoc,
+  DataPackageManifest,
+  DataSource,
+  Locale,
+  SpeakersDoc,
+  Story,
+  StoryRef,
+} from '@/core/data/types'
+
+type ReadJson = (path: string) => Promise<unknown>
+type ReadText = (path: string) => Promise<string>
+
+export interface PackageSourceOptions {
+  id: string
+  name: string
+  kind: 'remote' | 'local'
+  readJson: ReadJson
+  readText?: ReadText
+}
+
+function normalizePath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '')
+}
+
+class PackageSource implements DataSource {
+  readonly kind: 'remote' | 'local'
+  readonly id: string
+  readonly name: string
+
+  private readonly readJson: ReadJson
+  private readonly readText?: ReadText
+  private manifestPromise: Promise<DataPackageManifest> | null = null
+
+  constructor(opts: PackageSourceOptions) {
+    this.id = opts.id
+    this.name = opts.name
+    this.kind = opts.kind
+    this.readJson = opts.readJson
+    this.readText = opts.readText
+  }
+
+  private async fetchJsonCached(path: string): Promise<unknown> {
+    const key = `${this.id}:${path}`
+    const cached = await cacheGet<unknown>(key)
+    if (cached !== undefined) return cached
+    const json = await this.readJson(path)
+    await cachePut(key, json)
+    return json
+  }
+
+  async getManifest(): Promise<DataPackageManifest> {
+    this.manifestPromise ??= (async () => {
+      let json: unknown
+      try {
+        json = await this.readJson('manifest.json')
+      } catch (err) {
+        throw new Error(
+          `无法读取 manifest.json：${err instanceof Error ? err.message : String(err)}`,
+          { cause: err },
+        )
+      }
+      const result = validateManifest(json)
+      if (!result.ok) {
+        throw new Error(`manifest.json 校验失败：\n- ${result.errors.join('\n- ')}`)
+      }
+      const versionError = checkSchemaVersion(result.value)
+      if (versionError) throw new Error(versionError)
+      return result.value
+    })()
+    try {
+      return await this.manifestPromise
+    } catch (err) {
+      this.manifestPromise = null // 失败不缓存，允许重试
+      throw err
+    }
+  }
+
+  async getCollections(): Promise<Collection[]> {
+    const manifest = await this.getManifest()
+    const json = await this.fetchJsonCached(manifest.paths.collections)
+    return (json as { collections?: Collection[] }).collections ?? []
+  }
+
+  async getStoryIndex(): Promise<StoryRef[]> {
+    const manifest = await this.getManifest()
+    const json = await this.fetchJsonCached(manifest.paths.storyIndex)
+    return (json as { stories?: StoryRef[] }).stories ?? []
+  }
+
+  async getStory(idOrRef: string | StoryRef): Promise<Story> {
+    const ref = typeof idOrRef === 'string' ? await this.resolveRef(idOrRef) : idOrRef
+    const file = normalizePath(ref.file)
+
+    const cached = await cacheGetStory<Story>(this.id, ref.id)
+    if (cached) return cached
+
+    const json = await this.readJson(file)
+    const result = validateStory(json)
+    if (!result.ok) {
+      throw new Error(`剧本 ${ref.id}（${file}）校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    await cachePutStory(this.id, ref.id, result.value)
+    return result.value
+  }
+
+  async getSpeakers(): Promise<SpeakersDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.speakers) throw new Error('该数据包不含说话人名字表')
+    return (await this.fetchJsonCached(manifest.paths.speakers)) as SpeakersDoc
+  }
+
+  async getContacts(): Promise<ContactsDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.contacts) throw new Error('该数据包不含联系人表')
+    return (await this.fetchJsonCached(manifest.paths.contacts)) as ContactsDoc
+  }
+
+  async getTextTable(locale: Locale, name: string): Promise<Record<string, string>> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.textDir) throw new Error('该数据包不含文本表')
+    const base = manifest.paths.textDir.replace(/\/$/, '')
+    return (await this.fetchJsonCached(
+      `${base}/${locale}/${name}.json`,
+    )) as Record<string, string>
+  }
+
+  /** 预留给 Lua 输入源（Phase 1 解析器接入） */
+  readRaw(path: string): Promise<string> {
+    if (!this.readText) throw new Error('该数据源不支持读取原始文本')
+    return this.readText(path)
+  }
+
+  private async resolveRef(id: string): Promise<StoryRef> {
+    const index = await this.getStoryIndex()
+    const ref = index.find((r) => r.id === id)
+    if (!ref) throw new Error(`篇目不存在：${id}`)
+    return ref
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 文件访问器                                                           */
+/* ------------------------------------------------------------------ */
+
+async function fetchJson(url: string): Promise<unknown> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}（${url}）`)
+  return res.json()
+}
+
+async function fetchText(url: string): Promise<string> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}（${url}）`)
+  return res.text()
+}
+
+/** 远程数据包：baseUrl 指向 manifest.json 所在目录 */
+export function createRemoteSource(baseUrl: string, name?: string): DataSource {
+  const root = baseUrl.replace(/\/+$/, '')
+  return new PackageSource({
+    id: `remote:${root}`,
+    name: name ?? root,
+    kind: 'remote',
+    readJson: (path) => fetchJson(`${root}/${normalizePath(path)}`),
+    readText: (path) => fetchText(`${root}/${normalizePath(path)}`),
+  })
+}
+
+/** 目录句柄递归取文件（File System Access API） */
+async function readJsonFromDirectory(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<unknown> {
+  const segments = normalizePath(path).split('/')
+  const fileName = segments.pop()
+  if (!fileName) throw new Error(`非法路径：${path}`)
+  let dir = root
+  for (const seg of segments) {
+    dir = await dir.getDirectoryHandle(seg)
+  }
+  const fileHandle = await dir.getFileHandle(fileName)
+  const file = await fileHandle.getFile()
+  return JSON.parse(await file.text())
+}
+
+function getDirectoryPicker():
+  | ((opts?: { mode?: 'read' }) => Promise<FileSystemDirectoryHandle>)
+  | null {
+  if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) return null
+  return (
+    window as unknown as {
+      showDirectoryPicker?: (opts?: { mode?: 'read' }) => Promise<FileSystemDirectoryHandle>
+    }
+  ).showDirectoryPicker ?? null
+}
+
+/** 当前浏览器是否支持目录授权（设置页据此显示对应入口） */
+export function supportsDirectoryPicker(): boolean {
+  return getDirectoryPicker() !== null
+}
+
+/** 本地数据包：目录授权。返回 null 表示当前浏览器不支持 */
+export async function pickLocalDirectory(): Promise<DataSource | null> {
+  const picker = getDirectoryPicker()
+  if (!picker) return null
+  const dir = await picker({ mode: 'read' })
+  return new PackageSource({
+    id: `local:dir:${dir.name}`,
+    name: dir.name,
+    kind: 'local',
+    readJson: (path) => readJsonFromDirectory(dir, path),
+  })
+}
+
+/** 本地数据包：文件选择兜底（webkitdirectory），全平台可用 */
+export function createFileMapSource(files: File[], name = '本地导入'): DataSource {
+  const map = new Map<string, File>()
+  for (const file of files) {
+    const rel =
+      (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
+    map.set(normalizePath(rel).replace(/^[^/]+\//, ''), file) // 去掉顶层目录前缀
+  }
+  return new PackageSource({
+    id: `local:files:${name}:${map.size}`,
+    name,
+    kind: 'local',
+    readJson: async (path) => {
+      const file = map.get(normalizePath(path))
+      if (!file) throw new Error(`文件不存在：${path}`)
+      return JSON.parse(await file.text())
+    },
+    readText: async (path) => {
+      const file = map.get(normalizePath(path))
+      if (!file) throw new Error(`文件不存在：${path}`)
+      return file.text()
+    },
+  })
+}

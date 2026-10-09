@@ -1,0 +1,246 @@
+/**
+ * 领域类型 —— 与 docs/data-model.md §4 对齐（数据包契约）。
+ * 软件不内置任何游戏内容；一切文本/目录/角色名/联系人来自数据包。
+ */
+
+export type Locale = 'zh-CN' | (string & {})
+
+/* ------------------------------------------------------------------ */
+/* manifest                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface DataPackageManifest {
+  schemaVersion: 3
+  packageId: string
+  name: string
+  version: string
+  gameVersion?: string
+  generatedAt?: string
+  defaultLocale: Locale
+  locales: Locale[]
+  capabilities: PackageCapabilities
+  paths: DataPackagePaths
+  attribution?: {
+    sourceName?: string
+    sourceUrl?: string
+    license?: string
+    notice?: string
+  }
+}
+
+export interface PackageCapabilities {
+  stories: boolean
+  /** 是否含 pm 短信剧情（Heartlink 可用） */
+  phone: boolean
+  /** 说话人名字表（无则台词只能显示原始 id） */
+  speakers: boolean
+  /** 手机联系人/群聊文本 */
+  contacts: boolean
+  /** 指令 schema 字典（schema 非数据，推荐随包） */
+  commandSchema: boolean
+  /** 可选资源映射 */
+  assets: boolean
+  /** 预置检索索引 */
+  search: boolean
+  /** 是否带预计算分支图 */
+  branches: boolean
+}
+
+export interface DataPackagePaths {
+  collections: string
+  storyIndex: string
+  storiesDir: string
+  commandSchema?: string
+  optionSets?: string
+  speakers?: string
+  contacts?: string
+  textDir?: string
+  assetMap?: string
+  searchIndex?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* 目录树                                                              */
+/* ------------------------------------------------------------------ */
+
+/** 与 stellasora-archive 的 9 大类一一对应 */
+export type CollectionKind =
+  | 'mainline'
+  | 'character'
+  | 'activity'
+  | 'secret'
+  | 'sidestory'
+  | 'npc-bond'
+  | 'prologue'
+  | 'battle-bubble'
+  | 'commission'
+
+export interface Collection {
+  id: string
+  kind: CollectionKind
+  title: string
+  description?: string
+  order: number
+  grouping: GroupingKind
+  groups: ContentGroup[]
+  storyCount: number
+}
+
+export type GroupingKind =
+  | 'chapter'
+  | 'affinity'
+  | 'activity-period'
+  | 'settlement-type'
+  | 'storyset'
+  | 'flat'
+
+export interface ContentGroup {
+  id: string
+  title: string
+  subtitle?: string
+  era?: string
+  order: number
+  /** 活动三级分组（期 → 阶段） */
+  stages?: ContentGroup[]
+  stories: StoryRef[]
+}
+
+/** 篇目引用（轻量；正文按需加载） */
+export interface StoryRef {
+  id: string
+  title: string
+  summary?: string
+  orderLabel?: string
+  file: string
+  category: StoryCategory
+  entry: StoryEntryKind
+  /** 归属编号（如角色剧情 103），仅用于分组，非角色实体 */
+  ownerId?: string
+  /** entry=phone 时关联手机联系人 */
+  contactId?: string
+  chapterId?: string
+  episodeId?: string
+  jumpTargets?: string[]
+  hasBranch?: boolean
+  commandCount?: number
+  tags?: string[]
+}
+
+export type StoryCategory =
+  | 'mainline'
+  | 'special'
+  | 'character'
+  | 'cg'
+  | 'bubble'
+  | 'event'
+  | 'dating'
+  | 'secret'
+  | 'sidestory'
+  | 'npc-bond'
+  | 'prologue'
+  | 'battle-bubble'
+  | 'commission'
+
+/** 呈现形态：决定用哪个视图播放 */
+export type StoryEntryKind = 'avg' | 'phone' | 'bubble' | 'battle' | 'caption' | 'mixed'
+
+/* ------------------------------------------------------------------ */
+/* 剧本命令流（无损）                                                   */
+/* ------------------------------------------------------------------ */
+
+export type StoryParam = string | number | boolean | null
+
+/** 与原始 Lua 一一对应；允许尾部多余槽位 */
+export interface StoryCommand {
+  cmd: string
+  param: StoryParam[]
+}
+
+/** stories/{id}.json（JSON 输入源；Lua 输入源由解析器直接产生 Command IR） */
+export interface Story {
+  id: string
+  title: string
+  summary: string
+  category: StoryCategory
+  entry: StoryEntryKind
+  locale: Locale
+  commands: StoryCommand[]
+  meta?: StoryIndexMeta
+}
+
+/** 生成期索引信息（供列表/检索，非必要） */
+export interface StoryIndexMeta {
+  episodeId?: string
+  speakerIds?: string[]
+  contactId?: string
+  sceneHeadings?: SceneHeading[]
+  jumpTargets?: string[]
+  choiceGroups?: string[]
+}
+
+export interface SceneHeading {
+  time: string
+  month: string
+  date: string
+  place: string
+  subPlace?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* 说话人 / 联系人（纯文本，最小化）                                     */
+/* ------------------------------------------------------------------ */
+
+export interface SpeakersDoc {
+  /** 说话人 id → 显示名，含主角（"avg1_103": "琥珀"） */
+  names: Record<string, string>
+  /** 主角名可被玩家改写；正文占位符在渲染时替换 */
+  player?: {
+    speakerIds: string[]
+    defaultName: string
+    placeholders: string[]
+  }
+}
+
+export interface ContactsDoc {
+  contacts: Contact[]
+}
+
+export interface Contact {
+  id: string
+  kind: 'character' | 'group'
+  name: string
+  signature?: string
+  landmark?: string
+  /** 会话内出现的说话人（用于把篇目归到该会话） */
+  speakerIds?: string[]
+}
+
+/* ------------------------------------------------------------------ */
+/* 诊断                                                                */
+/* ------------------------------------------------------------------ */
+
+export interface Diagnostic {
+  level: 'info' | 'warn' | 'error'
+  code: string
+  message: string
+  storyId?: string
+  cmd?: string
+  commandIndex?: number
+}
+
+/* ------------------------------------------------------------------ */
+/* 数据源统一接口                                                       */
+/* ------------------------------------------------------------------ */
+
+export interface DataSource {
+  readonly kind: 'remote' | 'local'
+  readonly id: string
+  readonly name: string
+  getManifest(): Promise<DataPackageManifest>
+  getCollections(): Promise<Collection[]>
+  getStoryIndex(): Promise<StoryRef[]>
+  getStory(idOrRef: string | StoryRef): Promise<Story>
+  getSpeakers?(): Promise<SpeakersDoc>
+  getContacts?(): Promise<ContactsDoc>
+  getTextTable?(locale: Locale, name: string): Promise<Record<string, string>>
+}

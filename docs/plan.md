@@ -1,410 +1,235 @@
-# 《星塔旅人》粉丝工具 · 开发计划（Plan v1）
+# 《星塔旅人》粉丝工具 · 开发计划（Plan v2）
 
-> 项目代号：`nova-archive`（工作目录名）
+> 项目代号：`nova-archive`
 > 状态：待确认 —— 确认后进入 Phase 0
+> 关联文档：[`docs/data-model.md`](./data-model.md)（数据模型与数据包规范，**本计划的核心产出**）
+> v2 变更：依据原始 Lua 数据勘察 + `stellasora-archive` / `heartlibrary` 参考项目分析，重写数据模型与功能覆盖范围。
 
 ---
 
 ## 0. 需求确认（我的理解）
 
-1. **纯前端软件，数据完全外置**：不内置任何剧情文本 / 角色数据 / 图片 / 音频。用户本地导入或配置远程数据源。
-2. **两大核心功能**：
-   - **剧情档案阅读器**（参考 stellasora-archive）：主线 / 特别篇 / 角色个人剧情 / CG / 气泡剧场 / 活动剧情，带分支抉择可视化与回放。
-   - **Heartlink 短信模拟器**（参考 heartlibrary）：高度还原游戏内手机短信界面，多话切换、选项分支、逐条播放、回放。
-3. **视觉还原优先**：仿游戏内 UI 风格；素材由用户提供，软件不擅自画图。
-4. 技术栈：React + Vite + TS、Tailwind + shadcn/ui（深度定制）、Zustand、TanStack Query（按需）、React Flow（按需）、PWA 友好、可部署 serverless（纯静态）。
-5. 已有数据勘察基础（见 §1），数据格式以现有解包产物为准设计适配层。
+1. **只做前端软件，数据完全外置**，不内置任何游戏文本/角色/图片/音频。
+2. **Format 由我定**：现有 `{cmd,param}` JSON 是上一个 AI 的产物，非最终格式；**原始 Lua 才是真源**，我据其设计数据模型；你后续按此模型构建剧情数据库。
+3. 核心功能：**剧情档案阅读器**（含分支可视化与回放）+ **Heartlink 短信模拟器**（高度还原手机界面）。
+4. **视觉还原优先**，素材由你提供，我不擅自画图。
+5. 技术栈 React + Vite + TS、Tailwind + shadcn/ui、Zustand、TanStack Query（按需）、React Flow（按需）、PWA、纯静态 serverless 部署。
+6. 当前仅简中，预留多语言。
 
 ---
 
-## 1. 数据勘察结论（计划的事实依据）
+## 1. 本次勘察发现（v2 的事实依据）
 
-已扫描工作区上级目录，可用数据资产：
+### 1.1 原始数据（详见 `data-model.md` §2、§6）
+- **AVG 指令 schema 完整存在**：`tmp_avgcmddefine.lua` 定义 **57 条指令**（`name`/`category`/`allow`/逐参数 `类型+输入类型+选项集+中文标签`），配 `tmp_paramoption.lua` 枚举集。**这意味着参数语义无需猜测**——软件可精确理解每条命令每个位置的含义。
+- **说话人注册表** `avgcharacter.json`（584 条）：`id/name/name_bg_color/reuse/surfix`，是剧本 `avg1_*`、`avg3_*` 显示名的权威来源（非普通语言表）。
+- **剧本无损**：`arcx_out/lua_full/game/ui/avg/_cn/config/*.lua`（596 篇）↔ 现有 JSON 的 `{cmd,param}` 逐字段对应，命令流本身无丢失，**丢的是参数语义**。
+- **文本表 170 个**（`data/language/zh_cn`，扁平键 `表名.行.列`）；另有 3 个**未纳入**的关键 JSON：`bubbledata.json`(2.7MB 气泡台词+时长)、`voreslen.json`(语音名→时长)、`bubbleoffset.json`。
+- **未提取**：369 个 protobuf 数值表（`data/bin/*.bytes`）、剧情桥接表 `story.bytes` 等、`chat.bytes`、以及全部资源二进制（在游戏安装目录，不在工作区）。
 
-| 资产 | 位置（上级目录） | 说明 |
-|---|---|---|
-| 剧本 JSON ×596 | `StellaSora_剧情文本/剧本JSON/*.lua.json` | `{ id, title, summary, commands:[{cmd, param}] }` 命令流格式 |
-| 剧本 Markdown ×597 | `StellaSora_剧情文本/剧本/*.md` | 可读版（参考，不作为软件输入） |
-| 说话人映射 | `StellaSora_剧情文本/说话人映射.json` | `avg1_103 → 琥珀` 等 |
-| 文本表 ×170 | `StellaSora_剧情文本/文本表/*.json` | `story.json`、`chapter.json`、`character.json`、`uitext.json` 等（UI 文案/章节结构/角色信息的权威来源） |
-| 索引 | `StellaSora_剧情文本/索引.md` | 596 篇目录（文件名规律：stm 主线 / stsp 特别篇 / pm 角色个人 / cg CG / bbm 气泡剧场 / stev 活动 / dp 约会） |
-| CBT2 版 | `StellaSora_CBT2_剧情文本/` | 114 篇旧版剧本（可选支持） |
-| 参考实现 | `stella-story-player/` | 已有的纯文本播放器（可参考其分支跳转语义实现，但它默认把数据打进包内——我们不做） |
-
-**命令流指令集**（全量统计，596 篇共约 40 万条指令，70 种指令）关键项：
-
-- **对话类**：`SetTalk`（台词，param 含说话人键 + 富文本标记如 `==RT==`换行 `==W==`停顿）、`SetMainRoleTalk`（主角说话）、`SetBubble`（气泡对话）、`SetIntro`（话数标题卡）、`SetSceneHeading`（场景时间卡）
-- **选项分支**（4 套语义）：
-  - `SetChoiceBegin / SetChoiceJumpTo / SetChoiceRollover / SetChoiceEnd` —— 普通剧情选项
-  - `SetMajorChoice*` —— 大选项（带图标项的地图式选择）
-  - `SetPersonalityChoice*` —— 性格倾向选项
-  - `SetPhoneMsgChoice*` —— 短信内选项
-  - 跳转语义：选项组 id + 所选下标，`JumpTo` 指令把播放点移回/移向对应分支段（参考实现已验证可行）
-- **Heartlink 短信**：`SetPhone`（开启会话，含联系人 id）、`SetPhoneMsg`（消息，10733 条）、`SetPhoneMsgChoice*`、`SetPhoneThinking`（"对方正在输入"）
-- **舞台演出类**：`SetBg / CtrlBg / SetStage / CtrlStage / SetChar / CtrlChar / SetCharL2D / CtrlL2D / SetFrontObj / SetFx / SetBGM / SetAudio / SetFilm / PlayVideo` 等
-- **流程控制**：`Wait / Clear / SetGoOn / SetEnd / JUMP_AVG_ID`（跨篇跳转，如进入 B 分支篇目）、`IfUnlock / IfUnlockElse / IfUnlockEnd`（条件，如解锁检查）
-- 其余低频指令约 20 种（`SetHeartBeat`、`NewCharIntro`、`GetEvidence` 等）
-
-**结论**：数据本质是"类字节码命令流"。软件应以**无损原始层 + 语义解释层**双层建模，未知指令安全忽略并记日志，保证向前兼容。
+### 1.2 参考项目
+- **stellasora-archive**：9 大类 **623 篇**（主线194/角色120/活动105/秘闻24/故事集53/NPC羁绊8/序章2/战斗气泡6/委托111）；编译管线 `lua→命令IR→语义passes→PageDoc→多端渲染`；DAG 拓扑布局纯函数；`_diagnostics.json` 异常登记；离线检索索引内嵌。→ 我们**覆盖同样 9 大类（由数据包声明，不写死）**，并额外做交互式阅读器/分支回放/短信/图鉴。
+- **heartlibrary**：数据按角色组织 `data/{charId}_{name}/chat_XX.json`，索引含 `signature`(个性签名) 与 `landmark`(地标)；聊天只用 5 条指令；`SetPhoneMsg.type` = 0对方文本/1本人文本/2系统/3对方表情/4本人表情；占位符 `==PLAYER_NAME==`；玩家 id `avg3_100`。→ Heartlink 模型与之一致，但**参数键名统一为 `param`**，签名/地标并入角色档案。
 
 ---
 
 ## 2. 整体架构与目录结构
 
-### 2.1 架构分层
+### 2.1 分层
 
 ```
-┌─────────────────────────────────────────────────┐
-│  UI 层（features/*，游戏风格组件，只消费语义数据）  │
-├─────────────────────────────────────────────────┤
-│  状态层（Zustand：播放器状态 / 阅读进度 / 设置）    │
-├─────────────────────────────────────────────────┤
-│  引擎层（core/player：命令流解释器 = 状态机）       │
-├─────────────────────────────────────────────────┤
-│  数据层（core/data：Schema + 适配器 + 数据源提供方）│
-├─────────────────────────────────────────────────┤
-│  平台层（IndexedDB 缓存 / PWA / 文件系统访问 API） │
-└─────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────┐
+│ UI 层 features/*（阅读器 / 短信 / 档案库 / 分支图 / 图鉴）    │
+├───────────────────────────────────────────────────────────┤
+│ 状态层 core/store（Zustand：数据源 / 播放器 / 进度 / 设置）  │
+├───────────────────────────────────────────────────────────┤
+│ 派生层 core/derive（命令流 + 指令字典 + 角色表 → DerivedLine / ChoiceGroup / BranchGraph）│
+├───────────────────────────────────────────────────────────┤
+│ 引擎层 core/player（解释器状态机：step/jump/choice/seek）    │
+├───────────────────────────────────────────────────────────┤
+│ 数据层 core/data（Schema(zod) + DataSource(远程/本地) + 缓存）│
+├───────────────────────────────────────────────────────────┤
+│ 平台层（IndexedDB / File System Access API / PWA Worker）   │
+└───────────────────────────────────────────────────────────┘
 ```
 
-关键原则：
-- **数据层与 UI 层严格分离**：`features/*` 不直接触碰原始 JSON，只消费 `core/data` 产出的强类型模型。
-- **引擎与渲染解耦**：命令解释器输出"渲染指令事件流"（显示台词、切背景、弹选项……），UI 订阅渲染。这样换皮（阅读器模式 / 短信模式）不改引擎。
-- **数据包驱动一切内容**：目录结构、分类、说话人名字、资源映射全部来自数据包。
+**关键原则**
+- 数据层/UI 层严格分离；`features/*` 只消费强类型模型。
+- **派生层是核心抽象**：命令流 → `DerivedLine[]`（阅读器）、`ChoiceGroup`（选项）、`BranchGraph`（拓扑）、检索条目，一套输入多端复用（对应 archive 的 IR 思想）。
+- 引擎与渲染解耦：解释器产出渲染事件，阅读器与短信视图各自订阅、各换皮。
+- **一切内容由数据包驱动**：目录、分类、指令字典、角色名、文案均来自数据包。
 
 ### 2.2 目录结构
 
 ```
 nova-archive/
-├─ public/
-│  └─ icons/                      # PWA 图标（用户提供）
+├─ public/icons/                    # PWA 图标（用户提供）
 ├─ src/
-│  ├─ app/                        # 应用壳
-│  │  ├─ routes.tsx                # 路由（React Router 或 TanStack Router）
-│  │  ├─ App.tsx
-│  │  └─ providers.tsx            # Query / Theme / I18n Provider
+│  ├─ app/                          # 应用壳：路由、Provider、布局
 │  ├─ features/
-│  │  ├─ library/                 # ① 档案库：目录浏览、筛选、篇目详情
-│  │  │  ├─ components/
-│  │  │  └─ hooks/
-│  │  ├─ reader/                   # ② 剧情阅读器（核心）
-│  │  │  ├─ components/            # 台词框、名牌、选项卡、标题卡、场景卡…
-│  │  │  ├─ ReaderScreen.tsx
-│  │  │  └─ hooks/                 # 打字机、自动播放、快进
-│  │  ├─ heartlink/                # ③ 短信模拟器
-│  │  │  ├─ components/            # 手机外框、气泡、会话列表、输入框…
-│  │  │  └─ HeartlinkScreen.tsx
-│  │  ├─ branch-graph/             # ④ 分支可视化（React Flow，懒加载）
-│  │  ├─ search/                   # ⑤ 全文检索
-│  │  └─ settings/                  # ⑥ 数据源管理、偏好
+│  │  ├─ library/                   # 档案库：9 大类目录树、篇目详情
+│  │  ├─ reader/                    # 剧情阅读器（台词/标题卡/场景卡/自动播放/回顾）
+│  │  ├─ heartlink/                 # 短信模拟器（手机外框/会话/气泡/选项）
+│  │  ├─ branch-graph/              # 分支拓扑（React Flow，懒加载）
+│  │  ├─ catalog/                   # 图鉴：角色档案 / 秘纹 / 词典 / CG…
+│  │  ├─ search/                    # 全文检索
+│  │  └─ settings/                  # 数据源管理 / 偏好 / 诊断报告
 │  ├─ core/
 │  │  ├─ data/
-│  │  │  ├─ schema.ts               # zod schema：数据包契约
-│  │  │  ├─ types.ts               # 领域类型（Story, StoryIndex…）
-│  │  │  ├─ adapters/              # 原始命令流 → 领域模型
-│  │  │  │  ├─ command-parser.ts   # cmd/param → 强类型指令联合
-│  │  │  │  ├─ branch-analyzer.ts  # 命令流 → 分支图（DAG）
-│  │  │  │  └─ text-markup.ts      # ==RT==/==W== 富文本解析
-│  │  │  ├─ providers/
-│  │  │  │  ├─ remote-source.ts    # 远程 manifest + 文件拉取
-│  │  │  │  ├─ local-source.ts     # File System Access API / zip 导入
-│  │  │  │  └─ index.ts            # DataSource 统一接口
-│  │  │  └─ cache.ts               # IndexedDB 持久化（离线）
-│  │  ├─ player/
-│  │  │  ├─ interpreter.ts          # 命令流状态机（step/jump/branch）
-│  │  │  ├─ render-events.ts        # 引擎输出事件定义
-│  │  │  └─ commands/              # 各指令 handler 注册表
-│  │  ├─ store/
-│  │  │  ├─ dataSourceStore.ts     # 当前数据源、加载状态
-│  │  │  ├─ playerStore.ts         # 播放器运行时状态
-│  │  │  └─ progressStore.ts       # 阅读进度（persist 到 IndexedDB）
-│  │  └─ ui/                        # 设计系统 token 与基础组件（游戏风格）
-│  │     ├─ theme.css               # @theme 游戏色彩/字体/圆角 token
-│  │     └─ primitives/            # GameButton, GamePanel, GameDialog…
-│  ├─ components/ui/                 # shadcn/ui（深度改造版）
-│  ├─ lib/                          # utils / cn / i18n（zh-CN，预留扩展）
-│  └─ main.tsx
-├─ scripts/
-│  └─ build-index.mjs              # （可选）数据打包辅助 CLI，方便用户组装数据包
+│  │  │  ├─ schema/                 # zod schema + TS 类型（对齐 data-model.md）
+│  │  │  ├─ sources/                # remote-source / local-source / zip-source
+│  │  │  ├─ cache.ts                # IndexedDB 持久化（离线）
+│  │  │  └─ diagnostics.ts          # 导入诊断收集
+│  │  ├─ derive/
+│  │  │  ├─ richtext.ts             # ==RT==/==W==/<size> 解析
+│  │  │  ├─ lines.ts                # 命令流 → DerivedLine[]
+│  │  │  ├─ choices.ts              # 4 套选项统一 + 分支落点分析
+│  │  │  └─ branch-graph.ts         # 命令流 → BranchGraph DAG
+│  │  ├─ player/                    # 解释器状态机 + 渲染事件
+│  │  ├─ store/                     # Zustand stores
+│  │  └─ ui/                        # 设计令牌 theme.css + 游戏语义组件 primitives/
+│  ├─ components/ui/                # shadcn/ui（深度改造）
+│  └─ lib/                          # utils / cn / i18n(zh-CN)
+├─ scripts/                         # （可选）数据包构建小工具（见 data-model.md §5）
 └─ docs/
    ├─ plan.md                       # 本文档
-   └─ data-package.md              # 数据包格式规范文档（供用户制作数据包）
+   ├─ data-model.md                 # ★ 数据模型与数据包规范
+   ├─ ui-spec.md                    # 视觉规格表（截图取样后逐步填写）
+   └─ deployment.md                 # 部署说明（Phase 4）
 ```
 
 ---
 
-## 3. 核心数据接口（TypeScript 初步设计）
+## 3. 核心数据模型（摘要，详见 `docs/data-model.md`）
 
-### 3.1 原始层（无损）
+> 完整 TS 类型见 `docs/data-model.md` §4。以下为核心结论。
 
-```ts
-/** 剧本原始命令（与解包 JSON 逐字段对应，未知指令也保留） */
-interface RawStoryCommand {
-  cmd: string;
-  param: unknown[];
-}
+- **数据包入口** `manifest.json`：`schemaVersion` + 能力声明 `capabilities` + `paths` 清单。软件只认这个契约，其余按需懒加载。
+- **内容目录** `catalog/collections.json`：`Collection[9 大类] → ContentGroup[]（章节/好感/活动期/结算类型）→ StoryRef[]`（轻量引用）。
+- **剧本** `stories/{id}.json`：`{id,title,summary,category,entry,commands:[{cmd,param}]}` **无损**；`meta` 附出场角色/场景卡/跨篇跳转等索引。
+- **指令字典** `schema/commands.json` + `schema/option-sets.json`：由 `AvgCmdDefine` 转出，让参数按「位置→类型/标签/选项集」被精确解读。
+- **派生层**（运行时）：`RichText`、`DerivedLine`（intro/sceneHeading/talk/bubble/phoneMsg/choice…）、`ChoiceGroup`（normal/major/personality/phone 四套统一）、`BranchGraph`（DAG + 跨篇边）。
+- **角色** `characters/characters.json`：`speakers`（584 条注册表）+ `Character`（身份/皮肤/立绘/好感/档案/CG/短信档案）。
+- **Heartlink** `heartlink/index.json` + `heartlink/{charId}/chat_{seq}.json`：5 指令命令流，`param` 统一键名，`type` 六态消息。
+- **图鉴** `catalogs/{type}.json`：通用 `CatalogEntity{type,id,title,subtitle,body,tags,relations,meta}`，覆盖 CG/秘纹唱片/词典/成就/怪物/物品/命运卡/约会/好感等级。
+- **文本与资源**：`text/{locale}/*.json` 扁平键值；`assets/asset-map.json` 资源 id→URL（可插拔、可缺失）。
+- **诊断**：`Diagnostic[]`（未知指令、缺参数等），导入时向用户透明呈现。
 
-interface RawStory {
-  id: string;              // "stm01_01.lua"
-  title: string;           // "第一话 梦醒时分"
-  summary: string;          // 章节概要（章节选单同款文案）
-  commands: RawStoryCommand[];
-}
-```
-
-### 3.2 数据包契约（外置数据的统一入口）
-
-```ts
-/** manifest.json —— 数据包自描述 */
-interface DataManifest {
-  schemaVersion: 1;              // 数据包格式版本，软件据此做兼容
-  name: string;                  // "StellaSora 剧情存档"
-  version: string;               // 数据包版本，如 "2026.10.07"
-  locale: 'zh-CN';               // 简中（预留多语言：string[]）
-  capabilities: {                // 能力声明，软件按需启用功能
-    stories: boolean;            // 剧本
-    heartlink: boolean;          // 短信数据
-    textTables: boolean;        // 文本表（UI 文案、章节结构等）
-    assets: boolean;            // 资源映射（背景/立绘/音频，用户可选提供）
-  };
-}
-
-/** index.json —— 篇目目录 */
-interface StoryIndexEntry {
-  id: string;                   // "stm01_01"
-  fileName: string;             // "stm01_01.lua.json"
-  title: string;
-  summary?: string;
-  category: StoryCategory;       // 见下
-  chapterGroup?: string;        // 所属章节组（主线按章归组）
-  characterId?: string;         // 角色剧情归属
-  tags?: string[];
-}
-
-type StoryCategory =
-  | 'mainline'      // stm 主线
-  | 'special'       // stsp 特别篇
-  | 'character'     // pm 角色个人剧情
-  | 'cg'            // cg CG 剧情
-  | 'bubble'        // bbm 气泡小剧场
-  | 'event'         // stev 活动
-  | 'dating';       // dp 约会
-
-/** 数据源统一接口（本地导入与远程配置共用） */
-interface DataSource {
-  readonly kind: 'remote' | 'local';
-  readonly id: string;
-  readonly name: string;
-  getManifest(): Promise<DataManifest>;
-  getIndex(): Promise<StoryIndexEntry[]>;
-  getStory(id: string): Promise<RawStory>;
-  getCharmap(): Promise<Record<string, string>>;        // avg1_103 → 琥珀
-  getTextTable(name: string): Promise<unknown>;          // 文本表按名取
-  getAssetUrl?(ref: string): Promise<string | null>;     // 资源映射（可缺省）
-}
-```
-
-### 3.3 语义层（解释引擎的输入输出）
-
-```ts
-/** 强类型指令（discriminated union，仅覆盖已确认语义的指令） */
-type StoryCommand =
-  | { t: 'talk'; speakerId: string; text: RichText; voice?: string }
-  | { t: 'mainRoleTalk'; speakerId?: string; text: RichText }
-  | { t: 'bubble'; speakerId: string; text: RichText; tag?: string }
-  | { t: 'phoneMsg'; speakerId: string; text: RichText }
-  | { t: 'phoneSession'; contactId: string }              // SetPhone
-  | { t: 'phoneThinking'; text: RichText }                 // 正在输入
-  | { t: 'choice'; group: ChoiceGroup }                   // 4 类选项统一
-  | { t: 'jump'; target: JumpTarget }                     // SetChoiceJumpTo / JUMP_AVG_ID
-  | { t: 'bg'; resource: string; effect?: string }
-  | { t: 'bgm' | 'audio'; resource: string }
-  | { t: 'stage'; /* 场景切换 */ }
-  | { t: 'wait'; seconds: number }
-  | { t: 'goOn' }                                          // 点击继续
-  | { t: 'clear' }
-  | { t: 'end' }
-  | { t: 'intro'; episode: string; title: string; summary: RichText }
-  | { t: 'sceneHeading'; time: string; date: string; place: string }
-  | { t: 'unknown'; raw: RawStoryCommand };                // 安全兜底
-
-interface RichText {
-  segments: Array<
-    | { type: 'text'; value: string }
-    | { type: 'lineBreak' }        // ==RT==
-    | { type: 'pause' }             // ==W== 打字机停顿
-    | { type: 'size'; value: number; children: RichText }   // <size=47>
-  >;
-}
-
-interface ChoiceGroup {
-  kind: 'normal' | 'major' | 'personality' | 'phoneMsg';
-  groupId: string;
-  options: ChoiceOption[];        // 文案来自 SetChoiceBegin param 数组
-}
-
-/** 分支分析产物：命令流 → DAG，供可视化与"回放任意选择" */
-interface BranchGraph {
-  nodes: Array<{
-    id: string;                    // 命令下标或选项组 id
-    kind: 'linear' | 'choice' | 'jumpTarget';
-    label?: string;
-    commandIndex: number;
-  }>;
-  edges: Array<{ from: string; to: string; label?: string }>; // label = 选项文案
-}
-```
-
-### 3.4 引擎输出（渲染事件，UI 只认这个）
-
-```ts
-type RenderEvent =
-  | { e: 'showDialogue'; speakerName: string; text: RichText }
-  | { e: 'showPhoneMessage'; from: 'me' | string; text: RichText }
-  | { e: 'showChoices'; group: ChoiceGroup }
-  | { e: 'changeBg'; resource: string | null }
-  | { e: 'playBgm'; resource: string | null }
-  | { e: 'showTitleCard'; title: string; episode: string; summary: RichText }
-  | { e: 'showSceneHeading'; text: string }
-  | { e: 'waitForClick' } | { e: 'wait'; seconds: number }
-  | { e: 'end' };
-```
-
-> 以上为初步设计，进入实现前会用 zod 写出完整校验 schema，确保导入数据即时报错、错误信息友好。
+**设计取舍**：剧情命令流**无损存储**，语义在**运行时派生**（不烘进数据）；参数**按序号取值并容忍尾部多余槽位**（实测存在预留位）。
 
 ---
 
-## 4. UI 风格还原技术策略
+## 4. UI 风格还原策略
 
-### 4.1 依赖你提供素材（我不会擅自画图）
-
+### 4.1 依赖你提供的素材
 | 素材 | 用途 | 优先级 |
 |---|---|---|
-| 游戏原始 UI 截图（主界面/剧情对话/章节选单/手机短信界面） | 视觉规格取样 | **P0，Phase 0 前提供** |
-| 游戏字体文件（或确认字体名） | 对话正文、标题 | P0 |
-| 背景 / 立绘 / 头像 / BGM（可选） | 演出增强；不提供则以纯文本+氛围色优雅降级 | P1 |
-| 图标（关闭、设置、播放控制等） | UI 控件 | P1（无则用简洁线条图标替代并说明） |
+| 游戏原始 UI 截图：主菜单、剧情播放界面（含选项）、章节选单、**手机 Heartlink 界面**（会话列表/聊天页/选项/表情） | 视觉规格取样 | **P0** |
+| 游戏字体文件（或字体名） | 正文/标题 | P0 |
+| 背景 / 立绘 / 头像 / BGM / 表情图 / 手机 UI 边框 | 演出与还原 | P1 |
+| 图标（关闭/设置/播放控制等） | UI 控件 | P1 |
 
-### 4.2 Tailwind 主题策略（CSS-first，Tailwind v4）
+> 素材到位前：数据层与骨架先行，视觉用**占位令牌 + 灰度样式**，绝不"近似自创"。
 
-```css
-/* core/ui/theme.css 示意 */
-@theme {
-  /* 游戏取色：待截图到位后用取色器确定，先占位 */
-  --color-ss-bg-deep:   #0b0e1a;   /* 深空底 */
-  --color-ss-bg-panel:  #141a2e;
-  --color-ss-accent:    #d4a94e;   /* 金色描边 */
-  --color-ss-text:      #e8e4d8;
-  --color-ss-choice:    #3a4a7a;
-
-  --font-story: "SourceHanSerif", serif;    /* 剧情正文（待定） */
-  --font-ui: "SourceHanSans", sans-serif;
-
-  --radius-game: 2px;     /* 游戏多为锐利小圆角 */
-  --shadow-game: 0 4px 24px rgb(0 0 0 / 0.45);
-}
-```
-
-- 所有游戏视觉参数（色板 / 字号阶梯 / 圆角 / 阴影 / 动效时长曲线）收敛为 **语义 token**，不散落任意值；确需任意值（微调定位）允许但不许成片。
-- 建立一份 `docs/ui-spec.md`「视觉规格表」：每张你提供的截图 → 提取参数（取色、间距、字号）→ 记录入表 → 实现。保证还原有据可查、可复查。
-- 对话框 / 选项卡 / 标题卡做成 `core/ui/primitives` 里的**游戏语义组件**（`GameDialog`、`ChoiceList`、`TitleCard`…），shadcn/ui 仅用于底层无风格行为（弹层、滚动条、焦点管理），样式全部覆写。
+### 4.2 主题与组件策略
+- Tailwind v4 **CSS-first**：`@theme` 定义语义令牌（色板/字号阶梯/圆角/阴影/动效曲线），值待截图取样确定。
+- 建立 `docs/ui-spec.md`：每张截图 → 取样参数（取色/间距/字号/圆角/动效）→ 入库 → 实现，**还原有据可查**。
+- 游戏语义组件置于 `core/ui/primitives`：`GameDialog`（台词框+名牌+打字机）、`ChoiceList`（普通/大选项/性格）、`TitleCard`、`SceneCard`、`PhoneFrame`/`ChatBubble`/`ChatList`、`GameButton`/`GamePanel`。shadcn/ui 仅提供无样式行为（弹层/滚动/焦点），样式全部覆写。
 
 ### 4.3 Heartlink 还原要点
-
-- 固定 **手机容器视口**（如 375×812 居中，桌面端展示手机外框），内部 100% 还原游戏手机界面：会话列表、聊天气泡（左右、圆角、颜色）、时间戳、"正在输入…"动效、选项消息样式。
-- 播放交互：逐条自动播放（可调速）+ 点击快进；`SetPhoneMsgChoice` 弹出为游戏内样式的选项按钮。
-- 多话切换 = 同一联系人（角色）下多 `SetPhone` 会话列表。
+- 固定手机容器（如 375×812，桌面展示手机外框），内部 100% 还原：会话列表、聊天气泡（左/右、颜色、圆角）、时间戳、"正在输入…"、表情消息、系统消息、选项消息。
+- 逐条自动播放（可调速）+ 点击快进 + 回放；`SetPhoneMsgChoice*` 呈游戏内样式选项按钮。
+- 角色档案卡展示 `signature` 与 `landmark`。
 
 ### 4.4 剧情阅读器还原要点
-
-- 舞台布局：背景层（`SetBg`/`CtrlBg` 背景图或氛围渐变降级）→ 立绘层（有素材时）→ 台词框层（游戏同款：底部对话框 + 说话人名牌 + 打字机）。
-- `SetIntro` 标题卡、`SetSceneHeading` 场景卡按游戏样式做全屏过场。
-- 自动播放 / 快进 / 回顾（对话记录） / 从任意句重播 / 章节内进度持久化。
+- 舞台：背景层（`SetBg`/`CtrlBg` 资源或氛围渐变降级）→ 立绘层（有素材时）→ 台词框层。
+- `SetIntro` 标题卡、`SetSceneHeading` 场景卡做游戏样式全屏过场；`SetTalk` 12 种 `TalkType`（角色说/主角说想/底部字幕/单人左右/双人左右/居中字幕/CG对话/全屏字幕/L2D对话）分别布局。
+- 特效：`SetTalkShake` 震屏、`SetHeartBeat` 心跳、`SetFilm` 电影模式、`SetTrans` 转场。
 
 ---
 
-## 5. 阶段划分与交付物
+## 5. 功能模块与阶段
 
-### Phase 0 · 基础设施（1 个里程碑）
-**目标**：骨架能跑、风格能定。
-- [ ] 依赖引入：Tailwind v4、shadcn/ui、Zustand、TanStack Query、React Router、zod、idb（IndexedDB 封装）
-- [ ] 路由骨架 + 应用壳（首页 / 档案库 / 阅读器 / Heartlink / 设置，占位页）
-- [ ] 数据层骨架：`DataManifest` / `DataSource` 接口 + zod 校验 + IndexedDB 缓存
-- [ ] 主题 token 体系 + 首批游戏语义组件（基于你提供的截图）
-- [ ] PWA 基座（vite-plugin-pwa）
-- **交付物**：可运行的空壳应用 + `docs/data-package.md` 数据包规范 v1 + `docs/ui-spec.md` 视觉规格表初版
-- **Commit 策略**：每完成一项独立提交（中文 commit message）
+### Phase 0 · 基础设施
+依赖：Tailwind v4、shadcn/ui、Zustand、TanStack Query、React Router、zod、idb、vite-plugin-pwa。
+- 路由骨架 + 应用壳（首页 / 档案库 / 阅读器 / Heartlink / 图鉴 / 搜索 / 设置）
+- 数据层骨架：`manifest` 契约 + zod 校验 + `DataSource`（远程/本地）+ IndexedDB 缓存
+- 主题令牌体系 + 首批游戏语义组件（依截图）
+- `docs/data-model.md` 定稿 + `scripts/` 数据包构建工具雏形（供你生成数据库）
+- PWA 基座
+**交付物**：可运行空壳 + 数据包规范 v2 定稿 + 数据构建脚本雏形
 
 ### Phase 1 · 剧情阅读器 MVP（核心）
-**目标**：能完整读一篇主线剧情，含选项分支。
-- [ ] 命令解析器：原始命令流 → 强类型指令（覆盖 talk/bubble/choice/jump/bg/wait/intro/sceneHeading 等高频指令，未知指令日志降级）
-- [ ] 播放引擎状态机：step / 选选项 → jump / 回放 / seek 到任意句
-- [ ] 档案库：目录浏览（按分类/章节组/角色筛选）→ 篇目详情（概要、入口）
-- [ ] 阅读器 UI：标题卡、场景卡、台词框（打字机、名牌、`==RT==` 换行）、选项分支交互、自动播放/快进/对话记录
-- [ ] 阅读进度持久化（读到哪篇哪句）
-- [ ] 数据源管理：远程 URL 配置 + 本地文件夹导入（File System Access API，降级 zip 上传）
-- **交付物**：导入本地数据后可完整阅读 stm01_01（含分支选择与重选）
+- 派生层：`RichText` 解析、`DerivedLine` 生成、`ChoiceGroup` 统一（4 套选项）、分支落点分析
+- 播放引擎：step / 选择→jump / 回放 / seek 至任意句
+- 档案库：9 大类目录树 + 篇目详情（分组按数据包声明）
+- 阅读器 UI：标题卡、场景卡、台词框（打字机、名牌、`==RT==` 换行、`TalkType` 布局）、选项交互、自动播放/快进/回顾
+- 数据源管理：远程 URL + 本地文件夹（File System Access API，降级 zip/多文件）
+- 阅读进度持久化
+**交付物**：导入数据包后可完整阅读含分支的主线篇章，并回放不同选择
 
 ### Phase 2 · Heartlink 短信模拟器
-**目标**：高度还原手机短信体验。
-- [ ] `SetPhone / SetPhoneMsg / SetPhoneThinking / SetPhoneMsgChoice*` 指令接入引擎
-- [ ] 手机容器 UI + 会话列表 + 聊天流（逐条播放、调速、回放）
-- [ ] 短信内选项交互（游戏内样式按钮）
-- [ ] 从篇目中提取"含 Heartlink 的剧情"清单，作为 Heartlink 入口目录
-- **交付物**：pm10301 等角色剧情中短信段落完整可播
+- `SetPhoneMsg*` 五指令接入引擎；按 `SetGroupId` 聚合话题
+- 手机容器 UI + 会话列表 + 聊天流（逐条播放/调速/回放）+ 表情/系统消息
+- 短信内选项交互；角色档案卡（签名/地标）
+- "含短信剧情的角色"入口目录
+**交付物**：任意角色短信剧情完整可播，选项可回放
 
-### Phase 3 · 分支可视化 + 检索
-- [ ] `branch-analyzer`：命令流 → BranchGraph DAG（基于 4 套 choice/jump 语义 + `JUMP_AVG_ID` 跨篇跳转标注）
-- [ ] React Flow 分支图页（懒加载）：节点点击 → 跳到对应句开始回放；已选路径高亮
-- [ ] 全文检索：本地对已导入剧本建立倒排索引（IndexedDB），句级命中 → 点击从该句播放
-- **交付物**：任一篇剧情的分支图 + 全文搜索可用
+### Phase 3 · 分支拓扑 + 检索
+- `branch-graph`：命令流 → DAG（含 `JUMP_AVG_ID` 跨篇边、`SetChoiceRollover` 跳出、`IfTrue/EndIf` 条件）
+- React Flow 拓扑页（懒加载）：节点点击回放；已选路径高亮；移动端降级为线性分支列表
+- 全文检索：本地建索引（Web Worker + IndexedDB），句级命中可跳转
+**交付物**：任一篇分支图 + 全文搜索可用
 
-### Phase 4 · 打磨与交付
-- [ ] PWA 离线完善（数据缓存策略、离线可用性验证）
-- [ ] 设置页完善：播放速度、字号、主题微调、数据源切换/多源管理
-- [ ] 无游戏素材时的优雅降级终检（氛围色背景 + 排版规则）
-- [ ] 部署：纯静态产物（Vercel / Cloudflare Pages / GitHub Pages 任选，serverless 兼容）
-- [ ] 构建校验：`tsc --strict` 零错误、ESLint 零错误、Lighthouse 基本分
-- **交付物**：可部署的正式版 v0.1 + 部署文档
+### Phase 4 · 图鉴/档案 + 打磨交付
+- 图鉴模块：角色档案、秘纹唱片（散文）、词典、CG、成就/怪物（通用 `CatalogEntity` 渲染）
+- PWA 离线完善；设置页（播放速度/字号/主题微调/多数据源切换）
+- 无素材时优雅降级终检
+- 部署：纯静态（Cloudflare Pages / Vercel / GitHub Pages）；`tsc --strict` + ESLint 零错误
+**交付物**：可部署正式版 v0.1 + 部署文档
 
 ---
 
 ## 6. 潜在风险与应对
 
-| # | 风险 | 影响 | 应对 |
-|---|---|---|---|
-| 1 | **指令语义不全**：70 种指令中低频指令（`IfUnlock`、`CheckBE`、`SetPPGlobal` 等）参数含义靠推测 | 个别剧情播放行为不符游戏 | ① 语义表逐条标注"已验证/推测/未知"三档；② 引擎对未知指令一律安全跳过 + 控制台日志；③ 参考上级目录反编译源码（`decompiled_full/`）核对；④ 你提供游戏内行为描述时优先按描述实现 |
-| 2 | **素材依赖人**：截图/字体/图不齐则视觉还原无从落地 | 阻塞 Phase 0 视觉部分 | Phase 0 的数据层/骨架先行，视觉 token 分批合入；素材到位前用占位 token + 灰度样式，不做"近似自创" |
-| 3 | **File System Access API 兼容性**（Firefox/Safari 不支持） | 本地导入体验打折 | 三级降级：目录授权 → zip 上传 → 单/多文件选择；远程 URL 全平台可用 |
-| 4 | **远程数据源 CORS** | 用户自建源可能无法跨域 | 文档给出支持的托管方式（GitHub Pages/支持 CORS 的对象存储）；提供 `scripts/` 下的数据包生成 CLI 降低自建门槛 |
-| 5 | **大数据量性能**：596 篇全量导入时索引构建慢、内存压力 | 首次导入体验差 | 按需懒加载篇目（只载 index，单篇进入时才取）；索引构建放 Web Worker；IndexedDB 持久化后二次秒开 |
-| 6 | **React Flow 移动端体验** + 包体积 | 分支图在手机上难用 | 路由级懒加载，不影响主功能；分支图设计桌面优先，移动端提供简化的线性列表模式 |
-| 7 | **schema 演进**：数据包格式会变（CBT2 数据、多语言、后续字段） | 老数据包打不开 | `schemaVersion` 版本化 + zod 迁移管道；宽松解析：多余字段忽略、缺失字段给默认值并警告 |
-| 8 | **版权合规** | 粉丝工具风险 | 仓库不含任何游戏资产与文本；明确免责声明；数据包规范文档提示用户自行负责 |
-| 9 | **打字机与富文本混排**（`<size>`、`==W==` 停顿、震屏 `SetTalkShake`） | 还原细节复杂 | 富文本先解析为 AST 再驱动打字机；未覆盖标记先纯文本展示，逐版本补齐 |
+| # | 风险 | 应对 |
+|---|---|---|
+| 1 | **指令语义**：57 条指令中部分低频项（`SetPPGlobal`、`GetEvidence`、`CheckBE*`）语义未完全验证 | 指令字典三档标注（已验证/推测/未知）；未知/未实现指令安全跳过 + 诊断日志；参照反编译源码与你提供的游戏行为 |
+| 2 | **参数多余槽位**（实测 `SetBubble` 定义 5 参实存 8 值） | 按序号取值 + 容忍尾部扩展；不严格等长校验 |
+| 3 | **素材依赖人**（截图/字体/资源） | 数据层先行，视觉分批合入；素材前用占位令牌，不近似自创 |
+| 4 | **File System Access API 兼容性** | 三级降级：目录授权 → zip → 多文件；远程 URL 全平台可用 |
+| 5 | **远程数据源 CORS** | 文档指导托管方式（Pages/支持 CORS 的 OSS）；提供数据包构建 CLI |
+| 6 | **大数据量性能**（596/623 篇） | 目录只载 `collections`，篇目按需懒取；索引建在 Web Worker；IndexedDB 二次秒开 |
+| 7 | **React Flow 体积/移动端** | 路由级懒加载；移动端简化视图 |
+| 8 | **schema 演进**（CBT2/多语言/新字段） | `schemaVersion` 版本化 + zod 迁移管道；宽松解析 + 诊断 |
+| 9 | **版权合规** | 仓库不含游戏资产/文本；明确免责；数据包规范提示用户自负 |
+| 10 | **数值类表未提取**（369 protobuf） | 本工具定位剧情阅读，P2 暂不纳入；如需要另接 `DataBinConvert` |
 
 ---
 
-## 7. 需要你现在/稍后提供的东西
+## 7. 需要你提供 / 确认
 
-**Phase 0 开工前（阻塞视觉部分）**：
-1. 游戏原始 UI 截图：主菜单、剧情播放界面（含选项）、章节选单、**手机 Heartlink 界面**（会话列表 + 聊天页 + 选项样式）
-2. 游戏字体（文件，或告知字体名）
+**P0（阻塞 Phase 0 视觉）**
+1. 游戏原始 UI 截图：主菜单、剧情播放界面（含选项）、章节选单、**手机 Heartlink 界面**
+2. 游戏字体（文件或字体名）
 
-**不阻塞，但有了更好**：
-3. 背景/立绘/头像/BGM 素材包（资源映射表格式我来定，随 `docs/data-package.md` 给出）
-4. UI 图标素材
-
----
-
-## 8. 验收标准（每个 Phase 的"完成"定义）
-
-- 所有阶段：`npm run build`（含 `tsc --strict`）+ `npm run lint` 零错误；每个功能模块有独立 commit
-- Phase 1：导入本地数据 → 完整阅读一篇含分支的主线 → 做出选择 → 回放另一选择
-- Phase 2：从角色剧情进入 Heartlink → 逐条播放短信 → 选短信内选项 → 回放
-- Phase 3：打开任一篇分支图 → 点击节点跳转回放；搜索关键词命中任意句并可跳转
-- Phase 4：断网刷新后应用仍可进入并阅读已缓存数据
+**待确认的关键决策（见 `data-model.md` §7）**
+1. 数据包是否随包附带**指令 schema 字典**？（推荐是；否则软件需内置一份，属"游戏内容内置"例外，需你拍板）
+2. Heartlink 数据来源：**从 `pm*` 剧情自动抽取** 还是单独维护？
+3. 图鉴类（秘纹/词典/CG/成就/怪物）是否纳入 v1？
+4. 数值类 protobuf 表是否需要？（倾向暂不纳入）
+5. 是否支持 CBT2 旧版（114 篇）与正式版并存？
 
 ---
 
-*以上计划确认后，我将从 Phase 0 开始实施。若有任何调整意见（阶段顺序、技术选型、数据接口设计），请直接指出。*
+## 8. 验收标准
+
+- 每阶段：`npm run build`（含 `tsc --strict`）+ `npm run lint` 零错误；每功能模块独立 commit（中文）
+- Phase 1：导入数据包 → 完整阅读含分支主线 → 选择 → 回放另一选择
+- Phase 2：进入任意角色短信 → 逐条播放 → 选短信选项 → 回放
+- Phase 3：分支图节点点击跳转回放；关键词搜索命中任意句并可跳转
+- Phase 4：断网刷新仍可进入并阅读已缓存数据
+
+---
+
+*确认后我将从 Phase 0 开始实施，并先用 `scripts/` 产出一个小规模样例数据包（取几篇主线 + 一个角色短信）以便端到端联调。*

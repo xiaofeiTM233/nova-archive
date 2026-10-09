@@ -1,0 +1,9 @@
+﻿node_modules
+dist
+dev-dist
+*.local
+.DS_Store
+
+# 数据包永远不入库（软件不含任何游戏数据）
+data-package
+public/sample-package

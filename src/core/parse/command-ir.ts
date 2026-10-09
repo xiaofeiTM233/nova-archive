@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ③ 命令 IR —— 对齐 reference/upstream-archive/command_ir.py
  * 给每条命令一个「文档序稳定 idx」作为唯一身份：
  * 分支跳转 / 回放定位 / 检索命中 / 动画帧折叠全部用 idx 表达。

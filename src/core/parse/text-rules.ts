@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 文本规则 —— 对齐 reference/upstream-archive/text_rules.py 的职责子集。
  *
  * - decodeBytes：词法层把 \ddd 还原成了单字节字符，这里做 latin-1 → UTF-8 重解码。

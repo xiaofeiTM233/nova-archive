@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ① Lua 词法 —— 对齐 reference/upstream-archive/lua_lexer.py
  * `\ddd` / `\xNN` 转义按单字节还原（String.fromCharCode），
  * 字节串随后在 text-rules.decodeBytes 做 latin-1 → UTF-8 重解码。

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ② Lua 语法 —— 对齐 reference/upstream-archive/lua_parser.py
  * 只解析数据表：数组项 / 命名键 / 括号键 / true-false-nil / return 前缀。
  */

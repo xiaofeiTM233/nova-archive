@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes } from 'react'
+﻿import { forwardRef, type ButtonHTMLAttributes } from 'react'
 
 import { cn } from '@/lib/cn'
 
@@ -19,13 +19,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={cn(
         'inline-flex items-center justify-center gap-1.5 rounded-game border font-ui',
         'transition-colors duration-150 select-none',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ss-accent',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ss-primary',
         'disabled:cursor-not-allowed disabled:opacity-45',
         size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-4 py-2 text-sm',
         variant === 'primary' &&
-          'border-ss-accent/70 bg-gradient-to-b from-ss-bg-raised to-ss-bg-panel text-ss-accent shadow-game hover:border-ss-accent hover:from-ss-bg-panel hover:to-ss-bg-raised active:translate-y-px',
+          'border-ss-primary/70 bg-gradient-to-b from-ss-tint to-ss-card text-ss-primary shadow-game hover:border-ss-primary hover:from-ss-card hover:to-ss-tint active:translate-y-px',
         variant === 'ghost' &&
-          'border-transparent bg-transparent text-ss-text-dim hover:bg-ss-bg-raised hover:text-ss-text',
+          'border-transparent bg-transparent text-ss-ink-soft hover:bg-ss-tint hover:text-ss-ink',
         variant === 'danger' &&
           'border-ss-danger/70 bg-transparent text-ss-danger hover:bg-ss-danger/15',
         className,

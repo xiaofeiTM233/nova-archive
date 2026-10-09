@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 数据源实现 —— 本地导入与远程配置共用一套「读 JSON + 校验 + 缓存」管线。
  *
  * - RemoteSource：托管在任意静态站点（GitHub Pages / Cloudflare Pages / OSS）的数据包

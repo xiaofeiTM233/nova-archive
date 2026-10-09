@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+/*
+ * 设计令牌（Tailwind v4 CSS-first）
+ *
+ * ⚠️ 当前为「占位令牌」：游戏原始 UI 截图尚未提供（docs/ui-spec.md 待建）。
+ * 色板 / 字体 / 圆角 / 动效曲线全部收敛于此，截图到位后仅改本文件即可全局换肤。
+ */
+
+@theme {
+  /* ---- 色板（占位：深空底 + 金色描边，待截图取样） ---- */
+  --color-ss-bg-deep: #0b0e1a;
+  --color-ss-bg-panel: #141a2e;
+  --color-ss-bg-raised: #1b2340;
+  --color-ss-border: #2a3556;
+  --color-ss-border-strong: #3d4c78;
+  --color-ss-accent: #d4a94e;
+  --color-ss-accent-soft: #6d5a26;
+  --color-ss-text: #e8e4d8;
+  --color-ss-text-dim: #a9a698;
+  --color-ss-text-faint: #6f6d64;
+  --color-ss-choice: #3a4a7a;
+  --color-ss-danger: #b0455a;
+  --color-ss-link: #7fb0e8;
+
+  /* ---- 字体（占位：待游戏字体到位后替换） ---- */
+  --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-story: Georgia, 'Noto Serif SC', 'Source Han Serif SC', serif;
+
+  /* ---- 形状 / 阴影 / 动效 ---- */
+  --radius-game: 2px;
+  --shadow-game: 0 4px 24px rgb(0 0 0 / 0.45);
+  --shadow-game-raised: 0 8px 32px rgb(0 0 0 / 0.6);
+
+  --animate-fade-in: ss-fade-in 0.25s ease-out both;
+  --animate-rise-in: ss-rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes ss-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes ss-rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-ss-bg-deep text-ss-text font-ui antialiased;
+    background-image: radial-gradient(
+        1200px 600px at 80% -10%,
+        rgb(212 169 78 / 0.06),
+        transparent
+      ),
+      radial-gradient(900px 500px at 10% 110%, rgb(58 74 122 / 0.12), transparent);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    @apply bg-ss-accent-soft text-ss-text;
+  }
+}

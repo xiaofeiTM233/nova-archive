@@ -19,12 +19,19 @@ export function ChatBubble(props: {
       )}
       <div
         className={cn(
-          'max-w-[70%] px-3.5 py-2 text-sm leading-relaxed shadow-game animate-rise-in',
+          'relative max-w-[70%] px-3.5 py-2 text-sm leading-relaxed shadow-game animate-rise-in',
           recv
             ? 'rounded-game rounded-bl-sm bg-white text-ss-ink'
             : 'rounded-game rounded-br-sm bg-ss-primary text-white',
         )}
       >
+        <span
+          className={cn(
+            'absolute bottom-0 size-3 rotate-45 rounded-[2px]',
+            recv ? '-left-1 bg-white' : '-right-1 bg-ss-primary',
+          )}
+          aria-hidden
+        />
         {props.text}
       </div>
       {!recv && props.showAvatar !== false && (

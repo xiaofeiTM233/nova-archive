@@ -80,7 +80,7 @@ export function ReaderPage() {
   const prev = useCallback(() => {
     const back = backStack.current.pop()
     if (back !== undefined) {
-      setBackCount((c) => Math.max(0, backStack.current.length))
+      setBackCount(backStack.current.length)
       setHistory((h) => h.slice(0, -1))
       runFrom(back)
     }

@@ -1,0 +1,81 @@
+﻿/**
+ * 四套选项方言解析 —— 对齐 reference/upstream-archive/passes.py fork_options。
+ * 输入为 JSON 命令的 param 数组（plain array），按方言分别取位。
+ */
+export interface ChoiceOption {
+  title: string
+  desc: string
+  ev: string
+}
+
+export type ForkKind = 'major' | 'personality' | 'generic' | 'phone'
+
+export const FORK_DEFS: Record<string, ForkKind> = {
+  SetMajorChoice: 'major',
+  SetPersonalityChoice: 'personality',
+  SetChoiceBegin: 'generic',
+  SetPhoneMsgChoiceBegin: 'phone',
+}
+
+export interface ForkResult {
+  prompt: string
+  options: ChoiceOption[]
+}
+
+type Param = unknown[]
+
+function slot(p: Param, i: number, empty = ''): string {
+  const v = i < p.length ? p[i] : undefined
+  return typeof v === 'string' ? v : empty
+}
+
+function slotArr(p: Param, i: number): Param {
+  const v = i < p.length ? p[i] : undefined
+  return Array.isArray(v) ? (v as Param) : []
+}
+
+export function forkOptions(kind: ForkKind, p: Param): ForkResult {
+  const strings = p.filter((x): x is string => typeof x === 'string')
+  if (kind === 'major') {
+    const options: ChoiceOption[] = []
+    const prefabs: number[] = []
+    strings.forEach((s, i) => {
+      if (s.startsWith('AvgChoice_')) prefabs.push(i)
+    })
+    for (let n = 0; n < prefabs.length; n++) {
+      const seg = strings.slice(prefabs[n] + 1, n + 1 < prefabs.length ? prefabs[n + 1] : undefined)
+      if (seg.length === 0) continue
+      const title = seg[0]
+      const desc = seg.length > 1 && !/^[EC][A-Za-z0-9_]*$/.test(seg[1]) ? seg[1] : ''
+      const ev = seg.slice(1).find((s) => /^E[A-Za-z0-9_]+$/.test(s)) ?? ''
+      if (title) options.push({ title, desc, ev })
+    }
+    const prompt = [...strings].reverse().find((s) => !s.startsWith('AvgChoice_') && !s.startsWith('avg_emoji') && /[？?]/.test(s)) ?? ''
+    return { prompt, options }
+  }
+// __FORKS2__
+  if (kind === 'phone') {
+    const options: ChoiceOption[] = []
+    for (let i = 1; i <= 3; i++) {
+      const t = slot(p, i)
+      if (t) options.push({ title: t, desc: '', ev: '' })
+    }
+    return { prompt: '', options }
+  }
+  if (kind === 'generic') {
+    const columns = [3, 10, 12, 13].map((i) => slotArr(p, i))
+    const options: ChoiceOption[] = []
+    for (let i = 0; i < 4; i++) {
+      const t = slot(columns[0], i) || slot(columns[1], i) || slot(columns[2], i) || slot(columns[3], i)
+      if (t) options.push({ title: t, desc: '', ev: '' })
+    }
+    return { prompt: slot(p, 9), options }
+  }
+  // personality：直觉/分析/混沌三轴，另带男主姓名槽（10-12）
+  const options: ChoiceOption[] = []
+  for (let i = 0; i < 3; i++) {
+    const t = slot(p, i + 2)
+    if (t) options.push({ title: t, desc: '', ev: '' })
+  }
+  return { prompt: slot(p, 8), options }
+}

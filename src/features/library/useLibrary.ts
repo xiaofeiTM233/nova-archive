@@ -49,3 +49,13 @@ export function useCollectionTree(): {
     error: q.error instanceof Error ? q.error.message : null,
   }
 }
+
+export function useSpeakers() {
+  const ready = useSourceReady()
+  const source = useDataSourceStore((s) => s.activeSource)
+  return useQuery({
+    queryKey: ['speakers', source?.id ?? 'none'],
+    queryFn: () => source!.getSpeakers!(),
+    enabled: ready && source?.getSpeakers !== undefined,
+  })
+}

@@ -1,0 +1,196 @@
+﻿/**
+ * 语义 passes：命令流 → Beat[]（全分支静态视图）—— 对齐 reference/upstream-archive passes.extract_beats。
+ * 供「全文模式」阅读、检索与后续分支拓扑使用；播放模式走 core/player 解释器。
+ */
+import { plainText } from '@/core/parse/text-rules'
+import type { StoryCommand } from '@/core/data/types'
+import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
+
+export type Beat =
+  | { k: 'talk'; speaker: string; text: string; thought: boolean; sticker: boolean; channel: 'talk' | 'msg' | 'bubble' }
+  | { k: 'bubble'; speaker: string; text: string }
+  | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: ChoiceOption[] }
+  | { k: 'branch_open'; option: string }
+  | { k: 'merge'; count: number; forks: number; silent: string[] }
+  | { k: 'wave'; no: string }
+  | { k: 'scene'; time: string; date: string; place: string }
+
+export interface StoryMetaText {
+  recap: string
+  episode: string
+  title: string
+}
+
+export interface ExtractResult {
+  meta: StoryMetaText
+  beats: Beat[]
+}
+
+export interface ExtractContext {
+  /** 说话人 id → 显示名 */
+  speakers: Record<string, string>
+}
+
+interface Frame {
+  group: string
+  titles: string[]
+  cur: number | null
+  opened: Set<number>
+}
+
+const CLOSE_SUFFIX: Array<[string, string]> = [
+  ['ChoiceJumpTo', 'jump'],
+  ['ChoiceRollover', 'roll'],
+  ['ChoiceEnd', 'end'],
+]
+
+// __BEATS2__
+function isResourceName(s: string): boolean {
+  if (s.length < 3) return false
+  return /^[A-Za-z][A-Za-z0-9_]*(\/[A-Za-z0-9_]+)*$/.test(s)
+}
+
+function slots(c: StoryCommand): string[] {
+  const idx = c.cmd === 'SetBubble' ? [2, 5, 8, 9] : [2, 6, 7, 8]
+  return idx.map((i) => {
+    const v = c.param[i]
+    return typeof v === 'string' ? v : ''
+  })
+}
+
+function compile(c: StoryCommand): string {
+  const parts = slots(c).map((s) => plainText(s))
+  return parts.find((s) => s !== '') ?? ''
+}
+
+function nameOf(ctx: ExtractContext, id: unknown): string {
+  const key = typeof id === 'string' ? id : ''
+  return ctx.speakers[key] ?? key
+}
+
+// __BEATS3__
+export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): ExtractResult {
+  const beats: Beat[] = []
+  const stack: Frame[] = []
+  const pendingClose: Array<{ titles: string[]; opened: Set<number> }> = []
+  let lastMarker: string | null = null
+  const meta: StoryMetaText = { recap: '', episode: '', title: '' }
+
+  const frameFor = (group: string): Frame | undefined =>
+    [...stack].reverse().find((f) => f.group === group)
+  const active = (): [Frame, number] | undefined => {
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const f = stack[i]
+      if (f.cur !== null) return [f, f.cur]
+    }
+    return undefined
+  }
+
+  for (let ci = 0; ci < commands.length; ci++) {
+    const c = commands[ci]
+    const head = typeof c.param[0] === 'string' ? c.param[0] : ''
+    const kind = FORK_DEFS[c.cmd]
+    if (kind) {
+      const r = forkOptions(kind, c.param)
+      const options = r.options.filter((o) => o.title !== '')
+      if (options.length > 0) {
+        beats.push({ k: 'choice', kind, groupId: head, idx: ci, prompt: r.prompt, options })
+        lastMarker = null
+        if (kind !== 'phone') {
+          stack.push({ group: head, titles: options.map((o) => o.title), cur: null, opened: new Set() })
+        }
+      }
+      continue
+    }
+    const closer = CLOSE_SUFFIX.find(([suffix]) => c.cmd.endsWith(suffix))
+    if (closer) {
+      const act = closer[1]
+      const fr = frameFor(head)
+      if (fr) {
+        if (act === 'jump') {
+          const v = c.param[1]
+          fr.cur = typeof v === 'number' ? v : Number.parseInt(String(v ?? ''), 10)
+          if (Number.isNaN(fr.cur)) fr.cur = null
+        } else if (act === 'roll') {
+          fr.cur = null
+        } else {
+          stack.splice(stack.indexOf(fr), 1)
+          if (fr.opened.size > 0) pendingClose.push({ titles: fr.titles, opened: fr.opened })
+          lastMarker = null
+          if (stack.length === 0 && pendingClose.length > 0) {
+            const total = pendingClose.reduce((s, p) => s + p.opened.size, 0)
+            const silent: string[] = []
+            for (const p of pendingClose) {
+              p.titles.forEach((t, i) => {
+                if (!p.opened.has(i + 1) && !silent.includes(t)) silent.push(t)
+              })
+            }
+            beats.push({ k: 'merge', count: total, forks: pendingClose.length, silent })
+            pendingClose.length = 0
+          }
+        }
+      }
+      continue
+    }
+// __BEATS4__
+    if (c.cmd === 'SetTalk' || c.cmd === 'SetPhoneMsg') {
+      if (c.param.length < 3) continue
+      const text = compile(c)
+      if (text === '') continue
+      const talkType = String(c.param[0])
+      const spk = c.param[1]
+      const sticker = c.cmd === 'SetPhoneMsg' && isResourceName(text)
+      if (c.cmd === 'SetTalk' && isResourceName(text)) continue
+      const fr = active()
+      if (fr) {
+        const [f, kk] = fr
+        const marker = f.group + ':' + String(kk)
+        if (marker !== lastMarker) {
+          const title = kk - 1 < f.titles.length ? f.titles[kk - 1] : '分支' + String(kk)
+          beats.push({ k: 'branch_open', option: title })
+          lastMarker = marker
+        }
+        f.opened.add(kk)
+      }
+      beats.push({
+        k: 'talk',
+        speaker: nameOf(ctx, spk),
+        text,
+        thought: talkType === '2' && c.cmd === 'SetTalk',
+        sticker,
+        channel: c.cmd === 'SetPhoneMsg' ? 'msg' : 'talk',
+      })
+      continue
+    }
+    if (c.cmd === 'SetBubble') {
+      if (c.param.length < 3) continue
+      const text = plainText(String(c.param[2] ?? ''))
+      if (text === '' || isResourceName(text)) continue
+      beats.push({ k: 'bubble', speaker: nameOf(ctx, c.param[0]), text })
+      continue
+    }
+    if (c.cmd === 'SetGroupId') {
+      beats.push({ k: 'wave', no: head })
+      continue
+    }
+    if (c.cmd === 'SetSceneHeading') {
+      const s = [...c.param, '', '', '', '', ''].slice(0, 5).map((v) => (typeof v === 'string' ? plainText(v) : ''))
+      beats.push({
+        k: 'scene',
+        time: s[0],
+        date: [s[1], s[2]].filter(Boolean).join(' '),
+        place: [s[3], s[4]].filter(Boolean).join(' '),
+      })
+      continue
+    }
+    if (c.cmd === 'SetIntro') {
+      const s = c.param.map((v) => (typeof v === 'string' ? v : ''))
+      if (s.length >= 4) {
+        meta.recap = plainText(s[3])
+        meta.episode = plainText(s[1])
+        meta.title = plainText(s[2])
+      }
+    }
+  }
+  return { meta, beats }
+}

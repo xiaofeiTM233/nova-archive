@@ -42,6 +42,7 @@ export function ReaderPage() {
   const [fullText, setFullText] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const backStack = useRef<PlayerSnapshot[]>([])
+  const [backCount, setBackCount] = useState(0)
   const startedFor = useRef<string | null>(null)
 
   const skip = useMemo(() => (story ? computeSkipSet(story.commands) : new Set<number>()), [story])
@@ -79,6 +80,7 @@ export function ReaderPage() {
   const prev = useCallback(() => {
     const back = backStack.current.pop()
     if (back !== undefined) {
+      setBackCount((c) => Math.max(0, backStack.current.length))
       setHistory((h) => h.slice(0, -1))
       runFrom(back)
     }
@@ -87,6 +89,8 @@ export function ReaderPage() {
   const onChoose = useCallback(
     (i: number) => {
       if (event?.choice === undefined || story === undefined) return
+      backStack.current.push(snap)
+      setBackCount(backStack.current.length)
       const ns = pickChoice(story.commands, snap, event.choice.groupId, i)
       runFrom(ns)
     },
@@ -97,6 +101,7 @@ export function ReaderPage() {
     if (storyId === null) return
     clearProgress(storyId)
     backStack.current = []
+    setBackCount(0)
     setHistory([])
     setSnap(createSnapshot())
     setEvent(null)
@@ -130,6 +135,7 @@ export function ReaderPage() {
     }
     if (event === null || event.kind === 'choice' || event.kind === 'end') return
     backStack.current.push(snap)
+    setBackCount(backStack.current.length)
     next()
   }, [blocked, tw, event, snap, next])
 
@@ -223,7 +229,7 @@ export function ReaderPage() {
               </div>
 // __READER6__
               <div className="flex flex-wrap items-center gap-2">
-                <Ctl onClick={prev} disabled={backStack.current.length === 0}>◀ 上一句</Ctl>
+                <Ctl onClick={prev} disabled={backCount === 0}>◀ 上一句</Ctl>
                 <Ctl onClick={stepOrSkip} disabled={event?.kind === 'choice' || event?.kind === 'end'}>
                   {blocked ? '跳过打字 ▸▸' : '下一句 ▶'}
                 </Ctl>

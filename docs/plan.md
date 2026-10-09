@@ -37,7 +37,7 @@
 - **未提取**（按「只做剧情相关」取舍后影响有限）：369 个 protobuf 数值表、剧情桥接表 `story.bytes`、以及全部资源二进制（在游戏安装目录，不在工作区）。
 
 ### 1.2 参考项目
-- **stellasora-archive**：9 大类 **623 篇**（主线194/角色120/活动105/秘闻24/故事集53/NPC羁绊8/序章2/战斗气泡6/委托111）；编译管线 `lua→命令IR→语义passes→PageDoc→多端渲染`；DAG 拓扑布局纯函数；`_diagnostics.json` 异常登记；离线检索索引内嵌。→ 我们**覆盖同样 9 大类（由数据包声明，不写死）**，并额外做交互式阅读器/分支回放/短信视图。
+- **stellasora-archive**：9 大类 **623 篇**（主线194/角色120/活动105/秘闻24/故事集53/NPC羁绊8/序章2/战斗气泡6/委托111）；**解析管线**（源码在上级目录 `reference/upstream-archive/`：`lua_lexer`/`lua_parser`/`command_ir`/`passes`）——真正的 Lua 数据表解析器 + 命令 IR + 语义 passes（分支帧栈、动画帧折叠、四套选项方言）；DAG 拓扑布局纯函数；`_diagnostics.json` 异常登记；离线检索索引内嵌。→ 我们**移植该解析管线**（见 [`docs/parser.md`](./parser.md)），并覆盖同样 9 大类（由数据包声明，不写死），额外做交互式阅读器/分支回放/短信视图。
 - **heartlibrary**：其 `data/{charId}_{name}/chat_XX.json` 与本地 `pm*.lua.json` 内容一致，证明**它就是 pm 的手机视图**；`signature`/`landmark` 取自 `AvgContacts`；`SetPhoneMsg.type` = 0对方文本/1本人文本/2系统/3对方表情/4本人表情；占位符 `==PLAYER_NAME==`；玩家 id `avg3_100`。
 
 ---
@@ -52,7 +52,7 @@
 ├───────────────────────────────────────────────────────────┤
 │ 状态层 core/store（Zustand：数据源 / 播放器 / 进度 / 设置）  │
 ├───────────────────────────────────────────────────────────┤
-│ 派生层 core/derive（命令流 + 指令字典 + 角色表 → DerivedLine / ChoiceGroup / BranchGraph）│
+│ 解析/派生层 core/parse + core/passes（Lua → 命令 IR → Beat[]，供各视图共用）    │
 ├───────────────────────────────────────────────────────────┤
 │ 引擎层 core/player（解释器状态机：step/jump/choice/seek）    │
 ├───────────────────────────────────────────────────────────┤
@@ -64,7 +64,8 @@
 
 **关键原则**
 - 数据层/UI 层严格分离；`features/*` 只消费强类型模型。
-- **派生层是核心抽象**：命令流 → `DerivedLine[]`（阅读器）、`ChoiceGroup`（选项）、`BranchGraph`（拓扑）、检索条目，一套输入多端复用（对应 archive 的 IR 思想）。
+- **解析层是核心**：`Lua 词法→语法→命令 IR→语义 passes` 产出 **`Beat[]`**（阅读器 / 手机视图 / 分支图 / 检索共用），对应 archive 的 IR 思想；详见 [`docs/parser.md`](./parser.md)。
+- **直接吃原始解包 Lua**：用真正的 Lua 数据表解析器（含 `\ddd` 转义解码），不依赖旧 AI 的正则 JSON。
 - 引擎与渲染解耦：解释器产出渲染事件，阅读器与短信视图各自订阅、各换皮。
 - **一切内容由数据包驱动**：目录、分类、指令字典、角色名、文案均来自数据包。
 
@@ -88,12 +89,19 @@ nova-archive/
 │  │  │  ├─ sources/                # remote-source / local-source / zip-source
 │  │  │  ├─ cache.ts                # IndexedDB 持久化（离线）
 │  │  │  └─ diagnostics.ts          # 导入诊断收集
-│  │  ├─ derive/
-│  │  │  ├─ richtext.ts             # ==RT==/==W==/<size> 解析
-│  │  │  ├─ lines.ts                # 命令流 → DerivedLine[]
-│  │  │  ├─ choices.ts              # 4 套选项统一 + 分支落点分析
-│  │  │  └─ branch-graph.ts         # 命令流 → BranchGraph DAG
-│  │  ├─ player/                    # 解释器状态机 + 渲染事件
+│  │  ├─ parse/                     # ★ 解析器（对齐 reference/upstream-archive）
+│  │  │  ├─ lua-lexer.ts            # ① 词法：Token[]（解码 \ddd 转义，带 SourcePos）
+│  │  │  ├─ lua-parser.ts           # ② 语法：LuaTable（数组/命名键/括号键）
+│  │  │  ├─ command-ir.ts           # ③ 命令 IR：Command(idx, cmd, param) 稳定身份
+│  │  │  └─ text-rules.ts           #    文本清洗 / latin1→utf8 / 资源名判定
+│  │  ├─ passes/
+│  │  │  ├─ beats.ts                # ④ 命令流 → Beat[]（分支帧栈、branch_open/merge）
+│  │  │  ├─ forks.ts                # ④ 四套选项方言（major/personality/generic/phone）
+│  │  │  ├─ fold-animations.ts      # ④ 动画帧折叠去重
+│  │  │  └─ conditions.ts           # ④ 条件标记（可选，进阶）
+│  │  ├─ graph/
+│  │  │  └─ layout.ts               # ⑤ DAG 分层拓扑布局（纯函数）
+│  │  ├─ player/                    # 解释器状态机 + 渲染事件（消费 Beat[]）
 │  │  ├─ store/                     # Zustand stores
 │  │  └─ ui/                        # 设计令牌 theme.css + 游戏语义组件 primitives/
 │  ├─ components/ui/                # shadcn/ui（深度改造）
@@ -102,6 +110,7 @@ nova-archive/
 └─ docs/
    ├─ plan.md                       # 本文档
    ├─ data-model.md                 # ★ 数据模型与数据包规范
+   ├─ parser.md                     # ★ 解析管线设计（对齐参考实现）
    ├─ ui-spec.md                    # 视觉规格表（截图取样后逐步填写）
    └─ deployment.md                 # 部署说明（Phase 4）
 ```
@@ -110,13 +119,13 @@ nova-archive/
 
 ## 3. 核心数据模型（摘要，详见 `docs/data-model.md`）
 
-> 完整 TS 类型见 `docs/data-model.md` §4。以下为核心结论。
+> 完整 TS 类型见 `docs/data-model.md` §4；解析算法见 `docs/parser.md`。以下为核心结论。
 
 - **数据包入口** `manifest.json`：`schemaVersion` + 能力声明 `capabilities` + `paths` 清单。软件只认这个契约，其余按需懒加载。
 - **内容目录** `catalog/collections.json`：`Collection[9 大类] → ContentGroup[]（章节/好感/活动期/结算类型）→ StoryRef[]`（轻量引用）。
 - **剧本** `stories/{id}.json`：`{id,title,summary,category,entry,commands:[{cmd,param}]}` **无损**；`meta` 附出场角色/场景卡/跨篇跳转等索引。
 - **指令字典** `schema/commands.json` + `schema/option-sets.json`：由 `AvgCmdDefine` 转出，让参数按「位置→类型/标签/选项集」被精确解读。
-- **派生层**（运行时）：`RichText`、`DerivedLine`（intro/sceneHeading/talk/bubble/phoneMsg/choice…）、`ChoiceGroup`（normal/major/personality/phone 四套统一）、`BranchGraph`（DAG + 跨篇边）。
+- **解析与派生**（运行时，见 [`docs/parser.md`](./parser.md)）：`Lua 词法 → LuaTable → Command IR(idx 稳定身份) → Beat[]`；其中分支归属用**帧栈**（Begin/JumpTo/Rollover/End）、动画帧折叠去重、四套选项方言分别取位、文本槽位合并；拓扑用纯函数 DAG 布局。
 - **说话人与联系人（纯文本，最小化）**：`speakers.json`（扁平「说话人 id → 名字」+ 主角名占位配置）、`contacts.json`（`AvgContacts` 归一化，含群聊，只有姓名/签名/地标文本）。**无注册表、无角色实体、无立绘/头像/表情/皮肤。**
 - **Heartlink**：**无独立数据集** = `entry:"phone"` 的 pm 篇目的播放视图；会话入口由「篇目 + contacts」运行时派生。
 - **文本与资源**：`text/{locale}/*.json` 扁平键值；`assets/asset-map.json` 资源 id→URL（可插拔、可缺失）。
@@ -167,8 +176,8 @@ nova-archive/
 **交付物**：可运行空壳 + 数据包规范 v3 定稿 + 数据构建脚本雏形
 
 ### Phase 1 · 剧情阅读器 MVP（核心）
-- 派生层：`RichText` 解析、`DerivedLine` 生成、`ChoiceGroup` 统一（4 套选项）、分支落点分析
-- 播放引擎：step / 选择→jump / 回放 / seek 至任意句
+- **解析器移植**（对齐 `reference/upstream-archive`）：`lua-lexer`（含 `\ddd` 转义解码）→ `lua-parser` → `command-ir`（稳定 idx）→ `passes`（`beats` 帧栈分支归属 / 四套选项方言 / 动画帧折叠 / 文本槽位合并）；用工作区 `config/*.lua` 对拍
+- 播放引擎：step / 选择→jump / 回放 / seek 至任意句（一律用 `idx` 定位）
 - 档案库：9 大类目录树 + 篇目详情（分组按数据包声明）
 - 阅读器 UI：标题卡、场景卡、台词框（打字机、名牌、`==RT==` 换行、`TalkType` 布局）、选项交互、自动播放/快进/回顾
 - 数据源管理：远程 URL + 本地文件夹（File System Access API，降级 zip/多文件）

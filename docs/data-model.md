@@ -240,10 +240,19 @@ export type StoryEntryKind =
   | 'mixed';
 ```
 
-### 4.3 剧本命令流（无损）+ 指令 schema 字典
+### 4.3 剧本输入与命令流（无损）+ 指令 schema 字典
+
+**两种输入源，二者归一到同一命令 IR**（详见 [`docs/parser.md`](./parser.md)）：
+
+| 来源 | 文件 | 处理 |
+|---|---|---|
+| **原始解包 Lua**（推荐，真源） | `stories/{id}.lua` | 软件内 `lua-lexer` + `lua-parser` 直接解析 → Command IR |
+| 预导出 JSON | `stories/{id}.json` | 直接读 `{cmd,param}` → Command IR |
+
+> 支持直接吃原始 Lua，**不再依赖上一个 AI 导出的 JSON**（那份用正则，丢了分支/短信/气泡/时间地点）。
 
 ```ts
-/** stories/{id}.json */
+/** stories/{id}.json（JSON 输入源；Lua 输入源由解析器直接产生 Command IR） */
 export interface Story {
   id: string;
   title: string;
@@ -252,7 +261,7 @@ export interface Story {
   entry: StoryEntryKind;
   locale: Locale;
   commands: StoryCommand[];
-  meta?: StoryMeta;                      // 生成期提炼的索引信息（可选）
+  meta?: StoryIndexMeta;                 // 生成期提炼的索引信息（可选）
 }
 
 export type StoryParam = string | number | boolean | null;
@@ -263,7 +272,8 @@ export interface StoryCommand {
   param: StoryParam[];
 }
 
-export interface StoryMeta {
+/** 生成期索引信息（供列表/检索，非必要） */
+export interface StoryIndexMeta {
   episodeId?: string;
   speakerIds?: string[];                 // 出场说话人 id（供检索/统计，可选）
   contactId?: string;                    // entry=phone 时所属手机联系人
@@ -314,9 +324,39 @@ export interface CommandOptionSets { [optionSet: string]: string[] }
 // MsgType: ["收到消息","直接回复消息","选项回复消息","收到 图片/表情","回复 图片/表情","系统消息"]
 ```
 
-### 4.4 派生语义层（运行时，多视图共用）
+### 4.4 派生语义层 `Beat[]`（运行时，多视图共用）
+
+> **解析器与全部算法见 [`docs/parser.md`](./parser.md)**（对齐 `reference/upstream-archive/`）。
+> 命令流经「Lua 词法 → 语法 → 命令 IR → 语义 passes」得到 `Beat[]`：阅读器 / 手机视图 / 分支图 / 检索共用同一份产物。
 
 ```ts
+/** 原始命令流 → Beat[] 的产物 */
+export interface ExtractResult { meta: StoryMeta; beats: Beat[] }
+export interface StoryMeta { recap: string; episode: string; title: string }
+
+export type Beat =
+  | { k: 'talk'; speaker: string; text: string; thought: boolean; sticker: boolean; channel: 'talk' | 'msg' }
+  | { k: 'bubble'; speaker: string; text: string }
+  | { k: 'choice'; kind: ForkKind; prompt: string; options: BeatOption[] }
+  | { k: 'branch_open'; option: string }                       // 进入某分支首句
+  | { k: 'merge'; count: number; forks: number; silent: string[] }  // 分支合流
+  | { k: 'wave'; no: string }                                  // SetGroupId 分话/分段
+  | { k: 'scene'; time: string; date: string; place: string }  // SetSceneHeading
+  | { k: 'marker'; kind: string; label?: string };             // 条件标记（可选）
+
+export interface BeatOption { title: string; desc: string; ev: string }  // ev = 跳转证据 id
+export type ForkKind = 'major' | 'personality' | 'generic' | 'phone';
+```
+
+**要点**（详见 parser.md §5）：
+- **分支归属靠帧栈**：Begin 压帧、`*ChoiceJumpTo` 设当前分支、`*ChoiceRollover` 清空、`*ChoiceEnd` 出栈；台词归到最内层活跃分支。phone 方言不入帧栈。
+- **动画帧折叠**：淡化动画产生的同句多帧用签名比较去重，只留最终状态。
+- **四套选项方言分别取位**（major / personality / generic / phone 的 param 布局不同）。
+- **文本槽位合并**：`SetBubble` 取 `2/5/8/9`，其余取 `2/6/7/8`。
+- 分支跳转、回放定位、检索命中**统一用命令的文档序 `idx`**（稳定身份）。
+
+```ts
+/** 富文本：渲染期由清洗后的文本 + 引擎标记解析得到 */
 export type RichText = RichTextNode[];
 export type RichTextNode =
   | { type: 'text'; value: string }
@@ -324,46 +364,6 @@ export type RichTextNode =
   | { type: 'lineBreak' }                                  // ==RT==
   | { type: 'pause' }                                      // ==W==
   | { type: 'size'; value: number; children: RichText };   // <size=47>
-
-/** 可读单元（阅读器 / 短信共用） */
-export type DerivedLine =
-  | { kind: 'intro'; episodeId?: string; episode: string; title: string; summary: RichText; icon?: string }
-  | { kind: 'sceneHeading'; heading: SceneHeading }
-  | { kind: 'talk'; talkType: TalkType; speakerId: string; speakerName: string; text: RichText }
-  | { kind: 'mainRoleTalk'; speakerId: string; speakerName: string; text: RichText }
-  | { kind: 'bubble'; speakerId: string; speakerName: string; text: RichText; side: 'L' | 'R'; voice?: string; groupId?: string }
-  | { kind: 'phoneMsg'; msgType: PhoneMsgType; speakerId: string; speakerName: string; text: RichText; emojiRef?: string; voice?: string; groupId?: string }
-  | { kind: 'phoneThinking'; speakerId?: string; text: RichText }
-  | { kind: 'caption'; text: RichText }
-  | { kind: 'choice'; group: ChoiceGroup }
-  | { kind: 'film'; on: boolean }
-  | { kind: 'command'; raw: StoryCommand };
-
-export type TalkType =
-  | 'character' | 'mainRole' | 'mainRoleThink' | 'bottomCaption'
-  | 'singleLeft' | 'singleRight' | 'doubleLeft' | 'doubleRight'
-  | 'centerCaption' | 'cg' | 'fullCaption' | 'l2d';
-
-/** SetPhoneMsg.type 归一化 */
-export type PhoneMsgType = 'recv' | 'send' | 'sendChoice' | 'recvEmoji' | 'sendEmoji' | 'system';
-
-/** 四套选项统一（普通 / 路线 / 性格 / 手机） */
-export interface ChoiceGroup {
-  kind: 'normal' | 'major' | 'personality' | 'phone';
-  groupId: string;
-  options: ChoiceOption[];
-  presentation?: { mask?: boolean; side?: 'center' | 'left' | 'right'; role?: 'none' | 'mainRole' };
-  branches?: Record<number, number>;                      // 选项序号 → 命令下标
-}
-
-export interface ChoiceOption {
-  index: number;
-  text: string;
-  visible?: 'always' | 'afterLast' | 'afterAll';
-  icon?: string; title?: string; description?: string;    // major
-  unlockConditionId?: string; evidenceId?: string; disabled?: boolean;
-  personality?: 'intuition' | 'analysis' | 'chaos';       // personality
-}
 ```
 
 ```ts

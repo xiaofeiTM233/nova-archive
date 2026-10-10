@@ -102,7 +102,7 @@ export function HeartlinkPage() {
                       : 'bg-white/80 text-ss-ink-soft hover:bg-white')
                   }
                 >
-                  {ch.order} {ch.title}
+                  第{ch.order}话
                 </button>
               ))}
               <span className="text-xs text-white/70">

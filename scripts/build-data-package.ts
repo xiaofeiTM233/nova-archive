@@ -219,13 +219,112 @@ function buildCollections(refs) {
 
 // __PART5__
 
+/**
+ * 解码游戏 Chat 表（心链会话目录，protobuf）。
+ * 自动在 unpacked/data 的 hash bin 中定位（含 ≥3 个 PM 剧本名者），提取：
+ *   field2=AddressBookId（联系人）、field3=AVGId（如 PM10301）、
+ *   field4=AVGGroupId（分段序号）、field9/10=解锁条件与参数。
+ * 这是 pm 剧本 → 联系人 的权威映射（文件名猜测仅作回退）。
+ */
+function decodeChatTable(dataDir) {
+  const result = new Map()
+  if (dataDir === undefined) return result
+  let binName = null
+  for (const f of readdirSync(dataDir)) {
+    if (!f.endsWith('.bin')) continue
+    const t = readFileSync(join(dataDir, f)).toString('latin1')
+    const uniq = new Set([...t.matchAll(/PM\d{5}/g)].map((m) => m[0]))
+    if (uniq.size >= 3) {
+      binName = f
+      break
+    }
+  }
+  if (binName === null) {
+    diagnostics0.push({ level: 'warn', code: 'CHAT_TABLE_NOT_FOUND', message: '未在 --data 目录找到 Chat 表 bin（含 PM 剧本名），pm 联系人映射回退为文件名猜测' })
+    return result
+  }
+  const buf = readFileSync(join(dataDir, binName))
+  function varintAt(p) {
+    let v = 0
+    let shift = 0
+    for (;;) {
+      const b = buf[p++]
+      v += (b & 0x7f) * Math.pow(2, shift)
+      if ((b & 0x80) === 0) break
+      shift += 7
+      if (shift > 42) throw new Error('varint too long')
+    }
+    return [v, p]
+  }
+  function decodeRow(from) {
+    const fields = []
+    let p = from
+    for (;;) {
+      if (p >= buf.length) return { fields, next: buf.length }
+      const b0 = buf[p]
+      if (b0 === 0) return { fields, next: p }
+      const w = b0 & 7
+      const save = p
+      try {
+        const [tag, p1] = varintAt(p)
+        const f = tag >> 3
+        p = p1
+        if (w === 0) { const [v, p2] = varintAt(p); fields.push({ f, v }); p = p2 }
+        else if (w === 2) { const [len, p2] = varintAt(p); if (p2 + len > buf.length) throw new Error('oob'); fields.push({ f, v: buf.slice(p2, p2 + len).toString('utf8') }); p = p2 + len }
+        else if (w === 5) { fields.push({ f, v: 0 }); p += 4 }
+        else if (w === 1) { fields.push({ f, v: 0 }); p += 8 }
+        else throw new Error('wire' + w)
+      } catch {
+        return { fields, next: save }
+      }
+    }
+  }
+  const seen = new Set()
+  let p = buf.indexOf(Buffer.from([0x08]))
+  while (p >= 0 && p < buf.length) {
+    const r = decodeRow(p)
+    const rec = {}
+    for (const f of r.fields) rec[f.f] = f.v
+    const avg = typeof rec[3] === 'string' ? rec[3] : ''
+    if (avg.startsWith('PM') && seen.has(avg) === false) {
+      seen.add(avg)
+      result.set(avg.toLowerCase(), {
+        contactId: String(rec[2] ?? ''),
+        groupSeq: typeof rec[4] === 'string' ? rec[4] : undefined,
+        unlockCond: rec[9],
+        unlockParam: typeof rec[10] === 'string' ? rec[10] : undefined,
+      })
+    }
+    p = r.next
+    if (p < buf.length && buf[p] !== 0x08) {
+      const next = buf.indexOf(Buffer.from([0x08]), p + 1)
+      if (next < 0) break
+      p = next
+    }
+  }
+  console.log('Chat 表：' + binName + '，' + result.size + ' 个会话')
+  return result
+}
+
+const diagnostics0 = []
+
 function main() {
   const args = parseArgs(process.argv)
   const outDir = args.out ?? 'data-package'
-  const diagnostics = []
+  const diagnostics = diagnostics0
 
   mkdirSync(join(outDir, 'stories'), { recursive: true })
   mkdirSync(join(outDir, 'catalog'), { recursive: true })
+
+  // 联系人先建：pm 标题需要联系人名
+  const contacts = buildContacts(args.preset)
+  const contactName = (cid) => {
+    const c = contacts !== null ? contacts.find((x) => x.id === cid) : undefined
+    return c !== undefined && c.name !== '' ? c.name : cid
+  }
+
+  // Chat 表（pm → 联系人 权威映射）
+  const chatMap = decodeChatTable(args.data)
 
   const refs = []
   if (args.lua !== undefined) {
@@ -234,9 +333,17 @@ function main() {
       const id = f.replace(/\.lua(\.txt)?$/i, '')
       try {
         const s = parseStoryFile(join(args.lua, f), id)
+        const isPhone = s.refs.entry === 'phone'
+        const chat = isPhone ? chatMap.get(id.toLowerCase()) : undefined
+        const contactId = isPhone ? (chat !== undefined ? chat.contactId : s.refs.contactId ?? ownerIdOf(id)) : s.refs.contactId
+        let title = s.title
+        if (isPhone && (title === '' || title === undefined)) {
+          const seq = id.slice(-2)
+          title = contactName(contactId) + ' · 第' + seq + '话'
+        }
         writeJson(join(outDir, 'stories', id + '.json'), {
           id: s.id,
-          title: s.title,
+          title,
           summary: s.summary,
           category: categoryOf(id),
           entry: s.refs.entry,
@@ -245,19 +352,20 @@ function main() {
           meta: {
             episodeId: s.episodeId,
             speakerIds: s.speakerIds,
-            contactId: s.refs.contactId ?? (s.refs.entry === 'phone' ? ownerIdOf(id) : undefined),
+            contactId,
             sceneHeadings: s.sceneHeadings,
           },
         })
         refs.push({
           id: s.id,
-          title: s.title || s.id,
+          title: title || s.id,
           summary: s.summary,
           file: 'stories/' + id + '.json',
           category: categoryOf(id),
           entry: s.refs.entry,
           ownerId: ownerIdOf(id),
-          contactId: s.refs.contactId ?? (s.refs.entry === 'phone' ? ownerIdOf(id) : undefined),
+          contactId,
+          orderLabel: isPhone ? id.slice(-2) : undefined,
           episodeId: s.episodeId,
           hasBranch: s.hasBranch,
           commandCount: s.commands.length,
@@ -270,7 +378,6 @@ function main() {
 
   const speakers = buildSpeakers(args.preset)
   if (speakers !== null) writeJson(join(outDir, 'speakers.json'), speakers)
-  const contacts = buildContacts(args.preset)
   if (contacts !== null) writeJson(join(outDir, 'contacts.json'), { contacts })
 
   if (args.lang !== undefined) {

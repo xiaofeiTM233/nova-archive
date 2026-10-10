@@ -232,8 +232,11 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
         {[...colPills.entries()].map(([d, times]) => (
           <div
             key={'t' + String(d)}
-            className="absolute flex items-center gap-1"
-            style={{ left: PAD + d * COL_W - 10, top: 4, width: COL_W + 20 }}
+            className="absolute top-4 flex items-center gap-1"
+            style={{
+              left: PAD + d * COL_W + CARD_W / 2,
+              transform: 'translateX(-50%)',
+            }}
           >
             {times.map((t, k) => (
               <span

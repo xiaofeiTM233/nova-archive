@@ -64,7 +64,9 @@ class PackageSource implements DataSource {
   }
 
   private async fetchJsonCached(path: string): Promise<unknown> {
-    const key = `${this.id}:${path}`
+    // 缓存 key 掺入数据包版本/构建时间：数据包重建后自动失效，不再吃到旧 JSON
+    const manifest = await this.getManifest()
+    const key = `${this.id}:${manifest.version}:${manifest.generatedAt}:${path}`
     const cached = await cacheGet<unknown>(key)
     if (cached !== undefined) return cached
     const json = await this.readJson(path)

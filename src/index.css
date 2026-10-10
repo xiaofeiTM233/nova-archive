@@ -90,4 +90,15 @@
   ::selection {
     @apply bg-ss-cyan-soft text-ss-ink-strong;
   }
+
+  /* Ruby 注音（<r=注音>本体</r>） */
+  ruby {
+    ruby-align: center;
+  }
+  ruby rt {
+    font-size: 0.55em;
+    color: var(--color-ss-cyan-deep);
+    font-weight: 600;
+    transform: translateY(-0.35em);
+  }
 }

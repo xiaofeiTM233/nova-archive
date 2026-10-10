@@ -2,8 +2,10 @@
  * 语义 passes：命令流 → Beat[]（全分支静态视图）—— 对齐 reference/upstream-archive passes.extract_beats。
  * 供「全文模式」阅读、检索与后续分支拓扑使用；播放模式走 core/player 解释器。
  */
+import { bareText } from '@/core/parse/markup'
 import { plainText } from '@/core/parse/text-rules'
 import type { StoryCommand } from '@/core/data/types'
+import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
 
 export type Beat =
@@ -58,8 +60,9 @@ function slots(c: StoryCommand): string[] {
   })
 }
 
+/** 取第一个非空槽位的「原始标记文本」（渲染时再由 markup 解析）。 */
 function compile(c: StoryCommand): string {
-  const parts = slots(c).map((s) => plainText(s))
+  const parts = slots(c)
   return parts.find((s) => s !== '') ?? ''
 }
 
@@ -71,6 +74,7 @@ function nameOf(ctx: ExtractContext, id: unknown): string {
 // __BEATS3__
 export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): ExtractResult {
   const beats: Beat[] = []
+  const skip = computeSkipSet(commands)
   const stack: Frame[] = []
   const pendingClose: Array<{ titles: string[]; opened: Set<number> }> = []
   let lastMarker: string | null = null
@@ -135,12 +139,13 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
 // __BEATS4__
     if (c.cmd === 'SetTalk' || c.cmd === 'SetPhoneMsg') {
       if (c.param.length < 3) continue
+      if (skip.has(ci)) continue
       const text = compile(c)
-      if (text === '') continue
+      if (bareText(text) === '') continue
       const talkType = String(c.param[0])
       const spk = c.param[1]
-      const sticker = c.cmd === 'SetPhoneMsg' && isResourceName(text)
-      if (c.cmd === 'SetTalk' && isResourceName(text)) continue
+      const sticker = c.cmd === 'SetPhoneMsg' && isResourceName(bareText(text))
+      if (c.cmd === 'SetTalk' && isResourceName(bareText(text))) continue
       const fr = active()
       if (fr) {
         const [f, kk] = fr
@@ -164,8 +169,8 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
     }
     if (c.cmd === 'SetBubble') {
       if (c.param.length < 3) continue
-      const text = plainText(String(c.param[2] ?? ''))
-      if (text === '' || isResourceName(text)) continue
+      const text = String(c.param[2] ?? '')
+      if (bareText(text) === '' || isResourceName(bareText(text))) continue
       beats.push({ k: 'bubble', speaker: nameOf(ctx, c.param[0]), text })
       continue
     }

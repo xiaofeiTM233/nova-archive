@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button'
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
 import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
+import { useReaderStore } from '@/core/store/readerStore'
 import {
   createFileMapSource,
   pickLocalDirectory,
@@ -22,6 +23,8 @@ export function SettingsPage() {
     activate,
     deactivate,
   } = useDataSourceStore()
+  const playerName = useReaderStore((s) => s.playerName)
+  const setPlayerName = useReaderStore((s) => s.setPlayerName)
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -124,6 +127,26 @@ export function SettingsPage() {
                 )
               })}
             </ul>
+          )}
+        </div>
+      </GamePanel>
+
+      <GamePanel>
+        <GamePanelHeader>
+          <GamePanelTitle>阅读偏好</GamePanelTitle>
+        </GamePanelHeader>
+        <div className="flex flex-wrap items-center gap-3 p-4 text-sm">
+          <label className="text-ss-ink">主角名（替换 ==PLAYER_NAME== 占位符）</label>
+          <input
+            className="w-40 rounded-game border border-ss-card-border bg-ss-tint px-3 py-1.5 text-ss-ink placeholder:text-ss-ink-faint"
+            placeholder="默认取数据包设置"
+            value={playerName}
+            onChange={(e) => setPlayerName(e.target.value)}
+          />
+          {playerName !== '' && (
+            <Button size="sm" variant="ghost" onClick={() => setPlayerName('')}>
+              恢复默认
+            </Button>
           )}
         </div>
       </GamePanel>

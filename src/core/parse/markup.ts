@@ -1,0 +1,144 @@
+﻿/**
+ * 魔术字 / 占位符 / Unity 富文本解析 —— 覆盖数据中实测出现的全部标记：
+ * - ==RT== 换行  ==W== 打字停顿  ==PLAYER_NAME== 主角名占位
+ * - ==SEXn== 文本变体分段（如男/女文案），配合变体切换
+ * - 可忽略标记：==A1== ==A2== ==A4== ==B== ==P== ==Off== ==NOT_IN_LOG==（演出/动画用途）
+ * - <r=注音>本体</r> Ruby 注音；<size=N>；<color=x>；<align=x>；
+ *   <alpha=#x> <margin=x> <b> <i> 为透明包裹（只留内容）；<br> 换行
+ */
+export type RtkNode =
+  | { t: 'text'; v: string }
+  | { t: 'br' }
+  | { t: 'ruby'; note: string; children: RtkNode[] }
+  | { t: 'size'; v: number; children: RtkNode[] }
+  | { t: 'color'; v: string; children: RtkNode[] }
+  | { t: 'align'; v: string; children: RtkNode[] }
+  | { t: 'ph'; key: string }
+
+const IGNORABLE = new Set(['A1', 'A2', 'A4', 'B', 'P', 'Off', 'NOT_IN_LOG'])
+
+export interface MarkupPlaceholders {
+  PLAYER_NAME?: string
+  [key: string]: string | undefined
+}
+
+// __MK2__
+const TAG = /<(\/?)(r|size|color|align|alpha|margin|b|i)(?:=([^>]*))??>/g
+const MARK = /==([A-Za-z_][A-Za-z0-9_]*)==/g
+const WRAP = new Set(['alpha', 'margin', 'b', 'i'])
+
+interface Frame {
+  kind: 'ruby' | 'size' | 'color' | 'align'
+  note?: string
+  v?: string | number
+  children: RtkNode[]
+}
+
+function splitNext(raw: string, from: number): { at: number; len: number; kind: 'tag' | 'mark'; m: RegExpExecArray } | null {
+  TAG.lastIndex = from
+  const t = TAG.exec(raw)
+  MARK.lastIndex = from
+  const k = MARK.exec(raw)
+  if (t !== null && (k === null || t.index <= k.index)) {
+    return { at: t.index, len: t[0].length, kind: 'tag', m: t }
+  }
+  if (k !== null) return { at: k.index, len: k[0].length, kind: 'mark', m: k }
+  return null
+}
+
+// __MK3__
+/** 解析为富文本节点树。未知标记按字面保留；占位符可由 placeholders 替换。 */
+export function parseMarkup(raw: string): RtkNode[] {
+  const root: RtkNode[] = []
+  const stack: Frame[] = []
+  const top = (): RtkNode[] => (stack.length > 0 ? stack[stack.length - 1].children : root)
+  const push = (n: RtkNode): void => {
+    top().push(n)
+  }
+  let i = 0
+  while (i < raw.length) {
+    const next = splitNext(raw, i)
+    if (next === null) {
+      const rest = raw.slice(i)
+      if (rest !== '') push({ t: 'text', v: rest })
+      break
+    }
+    if (next.at > i) push({ t: 'text', v: raw.slice(i, next.at) })
+    i = next.at + next.len
+    if (next.kind === 'mark') {
+      const key = next.m[1]
+      if (key === 'RT') push({ t: 'br' })
+      else if (key === 'PLAYER_NAME') push({ t: 'ph', key })
+      else if (IGNORABLE.has(key) || key === 'W') {
+        /* 忽略 */
+      } else push({ t: 'text', v: next.m[0] })
+      continue
+    }
+    const closing = next.m[1] === '/'
+    const name = next.m[2]
+    const arg = (next.m[3] ?? '').trim()
+    if (closing) {
+      const f = stack.pop()
+      if (f !== undefined) {
+        if (f.kind === 'ruby') push({ t: 'ruby', note: f.note ?? '', children: f.children })
+        else if (f.kind === 'size') push({ t: 'size', v: Number(f.v ?? 0), children: f.children })
+        else if (f.kind === 'color') push({ t: 'color', v: String(f.v ?? ''), children: f.children })
+        else if (f.kind === 'align') push({ t: 'align', v: String(f.v ?? ''), children: f.children })
+        else f.children.forEach((x) => push(x))
+      }
+      continue
+    }
+    if (name === 'r') {
+      stack.push({ kind: 'ruby', note: arg, children: [] })
+    } else if (name === 'size') {
+      stack.push({ kind: 'size', v: Number(arg) || 0, children: [] })
+    } else if (name === 'color') {
+      stack.push({ kind: 'color', v: arg, children: [] })
+    } else if (name === 'align') {
+      stack.push({ kind: 'align', v: arg, children: [] })
+    } else if (WRAP.has(name)) {
+      stack.push({ kind: 'ruby', note: '\u0000wrap', children: [] })
+    } else if (name === 'br') {
+      push({ t: 'br' })
+    }
+  }
+  while (stack.length > 0) {
+    const f = stack.pop()
+    if (f === undefined) continue
+    if (f.kind === 'ruby' && f.note !== '\u0000wrap') push({ t: 'ruby', note: f.note ?? '', children: f.children })
+    else if (f.kind === 'size') push({ t: 'size', v: Number(f.v ?? 0), children: f.children })
+    else if (f.kind === 'color') push({ t: 'color', v: String(f.v ?? ''), children: f.children })
+    else if (f.kind === 'align') push({ t: 'align', v: String(f.v ?? ''), children: f.children })
+    else top().push(...f.children)
+  }
+  return root
+}
+/** 文本变体分段（==SEXn== 分隔）；无变体时返回单段。 */
+export function splitVariants(raw: string): string[] {
+  if (!raw.includes('==SEX')) return [raw]
+  const parts = raw.split(/==SEX\d+==/)
+  const segs = parts.filter((s) => s !== '')
+  return segs.length > 0 ? segs : [raw]
+}
+
+/** 求纯文本（ruby 取本体、占位符替换、变体取第 variant 段）。 */
+export function plainOfRaw(raw: string, ph: MarkupPlaceholders = {}, variant = 0): string {
+  const segs = splitVariants(raw)
+  const seg = segs[Math.min(variant, segs.length - 1)] ?? ''
+  const walk = (nodes: RtkNode[]): string =>
+    nodes
+      .map((n) => {
+        if (n.t === 'text') return n.v
+        if (n.t === 'br') return '\n'
+        if (n.t === 'ruby') return walk(n.children)
+        if (n.t === 'ph') return ph[n.key] ?? '==' + n.key + '=='
+        return walk(n.children)
+      })
+      .join('')
+  return walk(parseMarkup(seg)).replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/** 资源名/空文本判定用的极简剥离。 */
+export function bareText(raw: string, ph: MarkupPlaceholders = {}): string {
+  return plainOfRaw(raw, ph).replace(/\s+/g, '')
+}

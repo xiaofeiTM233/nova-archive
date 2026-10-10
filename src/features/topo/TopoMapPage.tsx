@@ -141,6 +141,13 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
   })
   const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
 
+  // 每列顶部时间胶囊（游戏样式）：取该列最接近主线(lane 0)节点的时间
+  const colTime = new Map<number, string>()
+  for (const n of [...nodes].sort((a, b) => Math.abs(a.lane) - Math.abs(b.lane))) {
+    if (n.time === undefined) continue
+    if (!colTime.has(n.depth)) colTime.set(n.depth, n.time)
+  }
+
   // 拖拽平移：按住左键拖动背景即滚动；位移超过阈值则吞掉节点 click
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<{ startX: number; scrollLeft: number; moved: boolean } | null>(null)
@@ -230,6 +237,18 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             )
           })}
         </svg>
+        {/* 顶部时间胶囊（每列一个，游戏样式） */}
+        {[...colTime.entries()].map(([d, t]) => (
+          <div
+            key={'t' + String(d)}
+            className="absolute flex justify-center"
+            style={{ left: PAD + d * COL_W, top: 4, width: CARD_W }}
+          >
+            <span className="rounded-pill bg-ss-deep/45 px-2.5 py-0.5 text-10px font-medium text-white/95 shadow-game">
+              {t}
+            </span>
+          </div>
+        ))}
         {/* 节点层（游戏样式卡片：剧情=白卡蓝图标，战斗=青渐变剑标） */}
         {nodes.map((n) => {
           const p = pos(n)

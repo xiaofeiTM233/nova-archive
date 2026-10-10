@@ -1,20 +1,19 @@
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
-import { TopoNode } from '@/core/ui/primitives/topo-node'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
-/** 网格尺寸（对齐游戏选章线路） */
-const COL_W = 212
-const ROW_H = 96
-const CARD_W = 176
-const CARD_H = 58
-const TOP_H = 44 // 顶部时间胶囊行（每列一个）
-const PAD = 20
+/** SA 式画布网格尺寸 */
+const COL_W = 232
+const ROW_H = 104
+const CARD_W = 196
+const CARD_H = 76
+const PAD = 28
 
 // __TP2__
 export function TopoMapPage() {
@@ -29,146 +28,204 @@ export function TopoMapPage() {
     enabled: ready && source?.getMainlineTopo !== undefined,
   })
 
-  if (status !== 'ready') return <NeedSource error={error} status={status} />
-  if (topoQ.isLoading) {
-    return (
-      <div className="space-y-4">
-        <PageBanner title="线路图" />
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">加载中…</GamePanel>
-      </div>
-    )
-  }
   const chapters = topoQ.data?.chapters ?? []
-  if (chapters.length === 0) {
-    return (
-      <div className="space-y-4">
-        <PageBanner title="线路图" />
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          数据包不含线路图数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。
-        </GamePanel>
-      </div>
-    )
-  }
-
+  const [active, setActive] = useState(0)
+  const activeIdx = Math.min(active, chapters.length - 1)
+  const activeCh = activeIdx >= 0 ? chapters[activeIdx] : null
   const open = (id: string): void => {
     void navigate('/reader?story=' + encodeURIComponent(id))
   }
 
   return (
     <div className="space-y-4">
-      <PageBanner title="线路图" />
-      <p className="text-xs text-white/70">主线剧情 · 一章一条时间线 · 分叉按车道展开 · 点击节点进入阅读</p>
-      {chapters.map((ch) => (
-        <ChapterLine key={ch.chapter} ch={ch} onOpen={open} />
-      ))}
+      <PageBanner title="主线剧情" />
+      {chapters.length === 0 ? (
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">
+          {status !== 'ready' ? (
+            <NeedSource error={error} status={status} />
+          ) : (
+            '数据包不含线路图数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。'
+          )}
+        </GamePanel>
+      ) : (
+        <GamePanel className="p-4">
+          {activeCh !== null && (
+            <>
+              {/* 标题 + 统计（对齐 SA：第一章《没有记忆的生物》） */}
+              <h2 className="text-xl font-black text-ss-ink-strong">
+                {activeCh.label}
+                {activeCh.name !== '' && <span>《{activeCh.name}》</span>}
+              </h2>
+              <p className="mt-1 text-xs text-ss-ink-faint">
+                {activeCh.era !== '' && <span>{activeCh.era} · </span>}节点 {activeCh.nodes.length} · 已收录{' '}
+                {activeCh.nodes.filter((n) => n.storyId !== undefined).length} · 战斗{' '}
+                {activeCh.nodes.filter((n) => n.kind === 'battle').length}
+              </p>
+
+              {/* 章节 tabs */}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {chapters.map((c, i) => (
+                  <button
+                    key={c.chapter}
+                    type="button"
+                    onClick={() => setActive(i)}
+                    className={
+                      'rounded-pill px-3 py-1 text-xs font-bold transition-colors ' +
+                      (i === activeIdx
+                        ? 'bg-ss-primary text-white shadow-game'
+                        : 'bg-ss-tint text-ss-ink-soft hover:bg-ss-tint-deep')
+                    }
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* 编号快捷行 */}
+              <CodeJumpRow ch={activeCh} onOpen={open} />
+
+              {/* 线路画布 */}
+              <LineCanvas ch={activeCh} onOpen={open} />
+
+              {/* 图例 */}
+              <div className="mt-2 rounded-card bg-ss-tint px-3 py-2 text-10px leading-relaxed text-ss-ink-faint">
+                图例：白卡 = 剧情节点（点击阅读）；左条为青蓝 + 剑标 = 战斗关卡；虚线描边 = 无剧本存档（暂不可点）；
+                卡内灰色胶囊 = 剧情内时间。
+              </div>
+            </>
+          )}
+        </GamePanel>
+      )}
     </div>
   )
 }
 
-function ChapterLine(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
+/** 编号快捷行：01 02 … BT01 … 点击直达该话 */
+function CodeJumpRow(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1">
+      {props.ch.nodes
+        .slice()
+        .sort((a, b) => a.depth - b.depth || Math.abs(a.lane) - Math.abs(b.lane))
+        .map((n) => (
+          <button
+            key={n.script}
+            type="button"
+            title={n.title}
+            onClick={() => {
+              if (n.storyId !== undefined) props.onOpen(n.storyId)
+            }}
+            className="min-w-8 rounded-[4px] border border-ss-row-line bg-white px-1 py-0.5 text-center text-10px font-semibold text-ss-ink-soft transition-colors hover:border-ss-primary hover:text-ss-primary"
+          >
+            {n.code}
+          </button>
+        ))}
+    </div>
+  )
+}
+
+/** SA 式线路画布：浅色网格纸 + 白卡节点 + 水平连线 */
+function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
   const { ch } = props
-  // 防御：旧形状数据（缺 depth/lane/edges）按顺序兜底，避免 NaN/undefined 崩溃
-  const nodes = ch.nodes.map((n, i) => ({
-    ...n,
-    depth: Number.isFinite(n.depth) ? n.depth : i,
-    lane: Number.isFinite(n.lane) ? n.lane : 0,
-  }))
-  const edges = Array.isArray(ch.edges) ? ch.edges : []
+  const nodes = ch.nodes
   const maxDepth = Math.max(0, ...nodes.map((n) => n.depth))
   const minLane = Math.min(0, ...nodes.map((n) => n.lane))
   const maxLane = Math.max(0, ...nodes.map((n) => n.lane))
   const width = PAD * 2 + (maxDepth + 1) * COL_W
-  const height = TOP_H + PAD * 2 + (maxLane - minLane + 1) * ROW_H
+  const height = PAD * 2 + (maxLane - minLane + 1) * ROW_H
 
   const pos = (n: MainlineNode): { x: number; y: number } => ({
     x: PAD + n.depth * COL_W,
-    y: TOP_H + PAD + (n.lane - minLane) * ROW_H,
+    y: PAD + (n.lane - minLane) * ROW_H,
   })
-  const byScript = new Map(nodes.map((n) => [n.script, n]))
-
-  // 每列顶部时间胶囊：取该列节点的的时间（主线 lane0 优先，否则首个有时间的）
-  const colTime = new Map<number, string>()
-  for (const n of [...nodes].sort((a, b) => Math.abs(a.lane) - Math.abs(b.lane))) {
-    if (n.time === undefined) continue
-    if (!colTime.has(n.depth)) colTime.set(n.depth, n.time)
-  }
+  const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
 
   return (
-    <GamePanel key={ch.chapter} className="p-4">
-      <div className="mb-3 flex flex-wrap items-baseline gap-2">
-        <h2 className="text-base font-bold text-ss-primary-ink">{ch.label}</h2>
-        {ch.name !== '' && <span className="text-sm font-semibold text-ss-ink-strong">{ch.name}</span>}
-        {ch.era !== '' && <span className="text-xs text-ss-ink-faint">{ch.era}</span>}
-        <span className="ml-auto text-xs text-ss-ink-faint">{ch.nodes.length} 节点</span>
-      </div>
-      <div className="overflow-x-auto pb-2">
-        <div className="relative" style={{ width, height }}>
-          {/* 连线层 */}
-          <svg className="absolute inset-0" width={width} height={height}>
-            {edges.map((e, i) => {
-              const a = byScript.get(e.from)
-              const b = byScript.get(e.to)
-              if (a === undefined || b === undefined) return null
-              const pa = pos(a)
-              const pb = pos(b)
-              const x1 = pa.x + CARD_W
-              const y1 = pa.y + CARD_H / 2
-              const x2 = pb.x
-              const y2 = pb.y + CARD_H / 2
-              const mx = (x1 + x2) / 2
-              return (
-                <path
-                  key={i}
-                  d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.55)"
-                  strokeWidth={2}
-                />
-              )
-            })}
-          </svg>
-          {/* 顶部时间胶囊（每列一个） */}
-          {[...colTime.entries()].map(([d, t]) => (
-            <div
-              key={d}
-              className="absolute"
-              style={{ left: PAD + d * COL_W, top: 6, width: CARD_W }}
-            >
-              <span className="block rounded-pill bg-white/20 px-2 py-0.5 text-center text-10px text-white/95">
-                {t}
-              </span>
-            </div>
-          ))}
-          {/* 节点层 */}
-          {nodes.map((n) => {
-            const p = pos(n)
-            const clickable = n.storyId !== undefined
-            const card = (
-              <TopoNode code={n.code} title={n.title} variant={n.kind === 'battle' ? 'battle' : 'story'} />
-            )
+    <div
+      className="mt-3 overflow-x-auto rounded-game border border-ss-card-border"
+      style={{
+        background:
+          'linear-gradient(to right, rgba(11,14,26,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(11,14,26,0.05) 1px, transparent 1px)',
+        backgroundSize: '24px 24px',
+        backgroundColor: '#f7f8fb',
+      }}
+    >
+      <div className="relative" style={{ width, height, minWidth: '100%' }}>
+        {/* 连线层 */}
+        <svg className="absolute inset-0" width={width} height={height}>
+          {(ch.edges ?? []).map((e, i) => {
+            const a = byScript.get(e.from)
+            const b = byScript.get(e.to)
+            if (a === undefined || b === undefined) return null
+            const pa = pos(a)
+            const pb = pos(b)
+            const x1 = pa.x + CARD_W
+            const y1 = pa.y + CARD_H / 2
+            const x2 = pb.x
+            const y2 = pb.y + CARD_H / 2
+            if (Math.abs(y1 - y2) < 2) {
+              return <line key={i} x1={x1 + 4} y1={y1} x2={x2 - 4} y2={y2} stroke="#9db4d6" strokeWidth={2} />
+            }
+            const mx = (x1 + x2) / 2
             return (
-              <div
-                key={n.script}
-                className="absolute"
-                style={{ left: p.x, top: p.y, width: CARD_W }}
-                title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
-              >
-                {clickable ? (
-                  <button
-                    type="button"
-                    onClick={() => props.onOpen(n.storyId!)}
-                    className="block cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
-                  >
-                    {card}
-                  </button>
-                ) : (
-                  <div className="cursor-default">{card}</div>
-                )}
-              </div>
+              <path
+                key={i}
+                d={`M ${x1 + 4} ${y1} H ${mx} V ${y2} H ${x2 - 4}`}
+                fill="none"
+                stroke="#9db4d6"
+                strokeWidth={2}
+              />
             )
           })}
-        </div>
+        </svg>
+        {/* 节点层 */}
+        {nodes.map((n) => {
+          const p = pos(n)
+          const clickable = n.storyId !== undefined
+          const accent = n.kind === 'battle' ? 'bg-ss-cyan-deep' : 'bg-ss-primary'
+          return (
+            <div
+              key={n.script}
+              className="absolute"
+              style={{ left: p.x, top: p.y, width: CARD_W }}
+              title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
+            >
+              <button
+                type="button"
+                disabled={!clickable}
+                onClick={() => {
+                  if (n.storyId !== undefined) props.onOpen(n.storyId)
+                }}
+                className={
+                  'relative block w-full overflow-hidden rounded-card bg-white text-left shadow-game transition-transform ' +
+                  (clickable ? 'cursor-pointer hover:scale-[1.03] ' : 'cursor-default ') +
+                  (clickable ? '' : 'border-2 border-dashed border-ss-card-border opacity-80 ')
+                }
+              >
+                <span className={'absolute inset-y-0 left-0 w-1.5 ' + accent} aria-hidden />
+                <div className="px-3 py-2 pl-4">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-10px font-bold text-ss-ink-faint">{n.code}</span>
+                    {n.kind === 'battle' && <span className="text-10px">⚔</span>}
+                    {n.kind === 'memory' && <span className="text-10px">◎</span>}
+                  </div>
+                  <p className="truncate text-sm font-bold leading-tight text-ss-ink-strong">{n.title}</p>
+                  <div className="mt-1 flex items-center justify-end gap-1.5">
+                    {n.time !== undefined && (
+                      <span className="rounded-pill bg-ss-tint-deep px-1.5 py-0.5 text-10px text-ss-ink-soft">
+                        {n.time}
+                      </span>
+                    )}
+                    <span className="rounded-[3px] border border-ss-row-line bg-ss-tint px-1 text-10px text-ss-ink-faint">
+                      {n.kind === 'battle' ? '战斗' : n.kind === 'memory' ? '追忆' : '剧情'}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          )
+        })}
       </div>
-    </GamePanel>
+    </div>
   )
 }

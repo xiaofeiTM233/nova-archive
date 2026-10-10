@@ -1,5 +1,6 @@
 ﻿import { memo, useMemo, useState } from 'react'
 
+import { useReaderStore } from '@/core/store/readerStore'
 import { parseMarkup, splitVariants, type MarkupPlaceholders, type RtkNode } from '@/core/parse/markup'
 
 function sizePx(v: number): string {
@@ -7,11 +8,16 @@ function sizePx(v: number): string {
 }
 
 // __MT_B__
-function NodeView(props: { n: RtkNode; ph: MarkupPlaceholders }) {
+function NodeView(props: {
+  n: RtkNode
+  ph: MarkupPlaceholders
+  honorSize: boolean
+  stripBreaks: boolean
+}) {
   const n = props.n
-  const inner = <NodeList nodes={n.t === 'text' || n.t === 'br' || n.t === 'ph' ? [] : n.children} ph={props.ph} />
+  const inner = <NodeList nodes={n.t === 'text' || n.t === 'br' || n.t === 'ph' ? [] : n.children} ph={props.ph} honorSize={props.honorSize} stripBreaks={props.stripBreaks} />
   if (n.t === 'text') return <>{n.v}</>
-  if (n.t === 'br') return <br />
+  if (n.t === 'br') return props.stripBreaks ? null : <br />
   if (n.t === 'ph') return <>{props.ph[n.key] ?? '==' + n.key + '=='}</>
   if (n.t === 'ruby')
     return (
@@ -20,18 +26,24 @@ function NodeView(props: { n: RtkNode; ph: MarkupPlaceholders }) {
         <rt>{n.note}</rt>
       </ruby>
     )
-  if (n.t === 'size') return <span style={{ fontSize: sizePx(n.v) }}>{inner}</span>
+  if (n.t === 'size')
+    return props.honorSize ? <span style={{ fontSize: sizePx(n.v) }}>{inner}</span> : <>{inner}</>
   if (n.t === 'color') return <span style={{ color: n.v }}>{inner}</span>
   if (n.t === 'align')
     return <span style={{ display: 'block', textAlign: n.v as 'left' | 'right' | 'center' }}>{inner}</span>
   return null
 }
 
-function NodeList(props: { nodes: RtkNode[]; ph: MarkupPlaceholders }) {
+function NodeList(props: {
+  nodes: RtkNode[]
+  ph: MarkupPlaceholders
+  honorSize: boolean
+  stripBreaks: boolean
+}) {
   return (
     <>
       {props.nodes.map((n, i) => (
-        <NodeView key={i} n={n} ph={props.ph} />
+        <NodeView key={i} n={n} ph={props.ph} honorSize={props.honorSize} stripBreaks={props.stripBreaks} />
       ))}
     </>
   )
@@ -48,6 +60,8 @@ export const MarkupText = memo(function MarkupText(props: {
     () => ({ PLAYER_NAME: props.playerName }),
     [props.playerName],
   )
+  const honorSize = useReaderStore((s) => s.honorSize)
+  const stripBreaks = useReaderStore((s) => s.stripBreaks)
   const variants = useMemo(() => splitVariants(props.raw), [props.raw])
   const [vi, setVi] = useState(0)
   const idx = Math.min(vi, variants.length - 1)
@@ -71,7 +85,7 @@ export const MarkupText = memo(function MarkupText(props: {
           ))}
         </span>
       )}
-      <NodeList nodes={nodes} ph={ph} />
+      <NodeList nodes={nodes} ph={ph} honorSize={honorSize} stripBreaks={stripBreaks} />
     </span>
   )
 })

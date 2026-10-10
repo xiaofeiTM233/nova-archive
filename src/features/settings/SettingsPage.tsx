@@ -25,6 +25,10 @@ export function SettingsPage() {
   } = useDataSourceStore()
   const playerName = useReaderStore((s) => s.playerName)
   const setPlayerName = useReaderStore((s) => s.setPlayerName)
+  const honorSize = useReaderStore((s) => s.honorSize)
+  const setHonorSize = useReaderStore((s) => s.setHonorSize)
+  const stripBreaks = useReaderStore((s) => s.stripBreaks)
+  const setStripBreaks = useReaderStore((s) => s.setStripBreaks)
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -135,19 +139,45 @@ export function SettingsPage() {
         <GamePanelHeader>
           <GamePanelTitle>阅读偏好</GamePanelTitle>
         </GamePanelHeader>
-        <div className="flex flex-wrap items-center gap-3 p-4 text-sm">
-          <label className="text-ss-ink">主角名（替换 ==PLAYER_NAME== 占位符）</label>
-          <input
-            className="w-40 rounded-game border border-ss-card-border bg-ss-tint px-3 py-1.5 text-ss-ink placeholder:text-ss-ink-faint"
-            placeholder="默认取数据包设置"
-            value={playerName}
-            onChange={(e) => setPlayerName(e.target.value)}
-          />
-          {playerName !== '' && (
-            <Button size="sm" variant="ghost" onClick={() => setPlayerName('')}>
-              恢复默认
-            </Button>
-          )}
+        <div className="space-y-3 p-4 text-sm">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-ss-ink">主角名（替换 ==PLAYER_NAME== 占位符）</label>
+            <input
+              className="w-40 rounded-game border border-ss-card-border bg-ss-tint px-3 py-1.5 text-ss-ink placeholder:text-ss-ink-faint"
+              placeholder="默认取数据包设置"
+              value={playerName}
+              onChange={(e) => setPlayerName(e.target.value)}
+            />
+            {playerName !== '' && (
+              <Button size="sm" variant="ghost" onClick={() => setPlayerName('')}>
+                恢复默认
+              </Button>
+            )}
+          </div>
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <input
+              type="checkbox"
+              className="size-4 accent-ss-primary"
+              checked={honorSize}
+              onChange={(e) => setHonorSize(e.target.checked)}
+            />
+            <span className="text-ss-ink">
+              允许魔术字改变字号
+              <span className="ml-1.5 text-xs text-ss-ink-faint">&lt;size=N&gt; 关闭后按正文字号显示</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <input
+              type="checkbox"
+              className="size-4 accent-ss-primary"
+              checked={stripBreaks}
+              onChange={(e) => setStripBreaks(e.target.checked)}
+            />
+            <span className="text-ss-ink">
+              移除换行
+              <span className="ml-1.5 text-xs text-ss-ink-faint">==RT== / &lt;br&gt; 不再断行，连接为整段</span>
+            </span>
+          </label>
         </div>
       </GamePanel>
 

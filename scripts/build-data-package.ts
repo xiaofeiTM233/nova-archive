@@ -485,9 +485,9 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
       let storyId = sid !== undefined && refIds.has(sid) ? sid : undefined
       if (storyId === undefined && (r[11] ?? 0) === 1) {
-        // BT 战斗：表内 StoryId 与脚本名不一致，按 bbm{章}_bt{序号} 约定回退匹配
-        const bt = code.toLowerCase().startsWith('bt') ? code.slice(2).toLowerCase() : ''
-        const cand = bt !== '' ? 'bbm' + bbmCh + '_' + bt : undefined
+        // BT 战斗：表内 StoryId 与脚本名不一致，按 bbm{章}_{bt01} 约定回退匹配（BT01 → bt01）
+        const bt = code.toLowerCase()
+        const cand = bt.startsWith('bt') ? 'bbm' + bbmCh + '_' + bt : undefined
         if (cand !== undefined && refIds.has(cand)) storyId = cand
       }
       const title = typeof story[r[6]] === 'string' ? story[r[6]] : ''

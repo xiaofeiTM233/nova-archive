@@ -21,10 +21,12 @@ function NodeView(props: {
   if (n.t === 'ph') return <>{props.ph[n.key] ?? '==' + n.key + '=='}</>
   if (n.t === 'ruby')
     return (
-      <ruby>
+      <span className="ss-ruby">
         {inner}
-        <rt>{n.note}</rt>
-      </ruby>
+        <span className="ss-ruby-note" aria-hidden>
+          {n.note}
+        </span>
+      </span>
     )
   if (n.t === 'size')
     return props.honorSize ? <span style={{ fontSize: sizePx(n.v) }}>{inner}</span> : <>{inner}</>

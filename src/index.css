@@ -91,17 +91,24 @@
     @apply bg-ss-cyan-soft text-ss-ink-strong;
   }
 
-  /* Ruby 注音（<r=注音>本体</r>）：标准上置，不与相邻行重叠 */
-  ruby {
-    ruby-position: over;
-    ruby-align: center;
-    margin: 0 0.15em;
+  /* Ruby 注音（<r=注音>本体</r>）：绝对定位悬浮于字上方，完全不参与排版
+     （不撑行高、不占宽度、不影响字距）；注音可能盖到上一行，属预期效果 */
+  .ss-ruby {
+    position: relative;
+    display: inline-block;
   }
-  ruby rt {
+  .ss-ruby-note {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translateX(-50%);
     font-size: 0.5em;
+    line-height: 1.15;
     color: var(--color-ss-cyan-deep);
     font-weight: 600;
     opacity: 0.95;
-    padding-bottom: 0.15em;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
   }
 }

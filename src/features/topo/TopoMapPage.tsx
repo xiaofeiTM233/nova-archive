@@ -10,24 +10,6 @@ import { useCollectionTree } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import type { StoryRef } from '@/core/data/types'
 
-/** 并行话（stm01_08_a/b/c）→ 同槽竖排小扇形。 */
-interface FanUnit {
-  base: string
-  stories: StoryRef[]
-}
-
-function toFanUnits(stories: StoryRef[]): FanUnit[] {
-  const units: FanUnit[] = []
-  for (const s of stories) {
-    const m = s.id.match(/^(.*?)[-_](?:[a-e])$/)
-    const base = m !== null ? m[1] : s.id
-    const last = units[units.length - 1]
-    if (last !== undefined && last.base === base) last.stories.push(s)
-    else units.push({ base, stories: [s] })
-  }
-  return units
-}
-
 function codeOf(s: StoryRef): string {
   if (s.orderLabel !== undefined && s.orderLabel !== '') return s.orderLabel
   const m = s.id.match(/stm\d+_(\d+)(?:[_-]([a-e]))?/)
@@ -35,7 +17,17 @@ function codeOf(s: StoryRef): string {
   return m[1] + (m[2] !== undefined ? m[2] : '')
 }
 
-const PER_ROW = 5
+/** 并行话（stm01_08_a/b/c）归并为同槽竖排。 */
+function slotsOf(stories: StoryRef[]): StoryRef[][] {
+  const slots: StoryRef[][] = []
+  for (const s of stories) {
+    const base = s.id.replace(/[-_][a-e]$/, '')
+    const last = slots[slots.length - 1]
+    if (last !== undefined && last[0].id.replace(/[-_][a-e]$/, '') === base) last.push(s)
+    else slots.push([s])
+  }
+  return slots
+}
 
 // __TP2__
 export function TopoMapPage() {
@@ -69,64 +61,49 @@ export function TopoMapPage() {
     )
   }
 
+  const open = (s: StoryRef): void => {
+    void navigate('/reader?story=' + encodeURIComponent(s.id))
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageBanner title="线路图" />
-      <p className="text-xs text-white/70">
-        主线选章 · 节点点击进入阅读 · 并行话竖排展示
-      </p>
+      <p className="text-xs text-white/70">主线选章 · 一章一条线 · 点击节点进入阅读</p>
       {mainline.groups.map((g) => {
         const n = Number.parseInt(g.id, 10)
-        const label = chap !== undefined ? (chap['StoryChapter.' + n + '.1'] ?? '') : ''
+        const label = chap !== undefined ? (chap['StoryChapter.' + n + '.1'] ?? '第 ' + g.id + ' 章') : '第 ' + g.id + ' 章'
         const name = chap !== undefined ? (chap['StoryChapter.' + n + '.2'] ?? '') : ''
         const era = chap !== undefined ? (chap['StoryChapter.' + n + '.3'] ?? '') : ''
-        const units = toFanUnits(g.stories)
-        const rows: FanUnit[][] = []
-        for (let i = 0; i < units.length; i += PER_ROW) rows.push(units.slice(i, i + PER_ROW))
+        const slots = slotsOf(g.stories)
         return (
           <GamePanel key={g.id} className="p-4">
             <div className="mb-3 flex flex-wrap items-baseline gap-2">
-              <h2 className="text-base font-bold text-ss-primary-ink">
-                {label !== '' ? label : '第 ' + g.id + ' 章'}
-              </h2>
+              <h2 className="text-base font-bold text-ss-primary-ink">{label}</h2>
               {name !== '' && <span className="text-sm font-semibold text-ss-ink-strong">{name}</span>}
               {era !== '' && <span className="text-xs text-ss-ink-faint">{era}</span>}
               <span className="ml-auto text-xs text-ss-ink-faint">{g.stories.length} 篇</span>
             </div>
-            <div className="space-y-1 overflow-x-auto pb-1">
-              {rows.map((row, ri) => (
-                <div
-                  key={ri}
-                  className={
-                    'flex min-w-max items-center ' + (ri % 2 === 1 ? 'flex-row-reverse' : '')
-                  }
-                >
-                  {row.map((u, ui) => (
-                    <div key={u.base} className="flex items-center">
-                      {ui > 0 && <TopoLink className="w-10" />}
-                      {u.stories.length === 1 ? (
-                        <NodeButton
-                          s={u.stories[0]}
-                          onClick={() => navigate('/reader?story=' + encodeURIComponent(u.stories[0].id))}
-                        />
-                      ) : (
-                        <div className="flex flex-col items-center gap-1">
-                          {u.stories.map((s, si) => (
-                            <div key={s.id} className="flex items-center gap-1">
-                              {si > 0 && <span className="h-2 w-px bg-white/60" aria-hidden />}
-                              <NodeButton
-                                s={s}
-                                onClick={() => navigate('/reader?story=' + encodeURIComponent(s.id))}
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {ri < rows.length - 1 && <TopoLink className="w-10 rotate-90" />}
-                </div>
-              ))}
+            {/* 一章一条：单行连续节点链，长章横向滚动 */}
+            <div className="overflow-x-auto pb-1">
+              <div className="flex min-w-max items-center">
+                {slots.map((slot, si) => (
+                  <div key={si} className="flex items-center">
+                    {si > 0 && <TopoLink className="w-9" />}
+                    {slot.length === 1 ? (
+                      <NodeButton s={slot[0]} onClick={() => open(slot[0])} />
+                    ) : (
+                      <div className="flex flex-col items-center">
+                        {slot.map((s, k) => (
+                          <div key={s.id} className="flex flex-col items-center">
+                            {k > 0 && <span className="h-1.5 w-0.5 bg-white/60" aria-hidden />}
+                            <NodeButton s={s} onClick={() => open(s)} />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </GamePanel>
         )

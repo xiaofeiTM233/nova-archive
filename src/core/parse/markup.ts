@@ -3,10 +3,10 @@
  * - ==RT== 换行  ==W== 打字停顿  ==PLAYER_NAME== 主角名占位
  * - ==SEXn== 文本变体分段（如男/女文案），配合变体切换
  * - 可忽略标记：==A1== ==A2== ==A4== ==B== ==P== ==Off== ==NOT_IN_LOG==（演出/动画用途）
- * - <r=注音>本体</r> Ruby 注音；<size=N>；<color=x>；<align=x>；
+ * - <r=注音>本体</r> Ruby 注音（魔术字，位置型：注音从标记位置居中上浮，
+ *   不包裹/抓取周围文字；本体可为空，此时注音悬于标记点正上方）；
+ *   <size=N>；<color=x>；<align=x>；
  *   <alpha=#x> <margin=x> <b> <i> 为透明包裹（只留内容）；<br> 换行
- *   游戏数据中还存在大量「空体」注音 <r=注音></r>（如 魔<r=mowang></r>王），
- *   语义为标注前后各 1 字构成的词（魔王/宿命/酒店…），解析时归并到相邻文本。
  */
 export type RtkNode =
   | { t: 'text'; v: string }
@@ -115,48 +115,7 @@ export function parseMarkup(raw: string): RtkNode[] {
     else if (f.kind === 'align') push({ t: 'align', v: String(f.v ?? ''), children: f.children })
     else top().push(...f.children)
   }
-  return mergeEmptyRuby(root)
-}
-
-const CJK = /[\u4e00-\u9fff]/
-
-/**
- * 归并「空体注音」<r=注音></r>：语义为标注前后各 1 字构成的词。
- * 例：魔<r=mowang></r>王 → <ruby>魔王<rt>mowang</rt></ruby>；
- * 仅一侧有汉字时取该侧；两侧都没有时丢弃（避免注音悬空撑开字距）。
- */
-function mergeEmptyRuby(nodes: RtkNode[]): RtkNode[] {
-  const out: RtkNode[] = []
-  for (let i = 0; i < nodes.length; i++) {
-    const n = nodes[i]
-    if (n.t !== 'ruby') {
-      if (n.t === 'size' || n.t === 'color' || n.t === 'align')
-        out.push({ ...n, children: mergeEmptyRuby(n.children) })
-      else out.push(n)
-      continue
-    }
-    if (n.children.length > 0) {
-      out.push(n)
-      continue
-    }
-    let base = ''
-    const prev = out.length > 0 ? out[out.length - 1] : undefined
-    const next = i + 1 < nodes.length ? nodes[i + 1] : undefined
-    if (prev !== undefined && prev.t === 'text' && prev.v !== '' && CJK.test(prev.v.slice(-1))) {
-      base += prev.v.slice(-1)
-      if (prev.v.length > 1) prev.v = prev.v.slice(0, -1)
-      else out.pop()
-    }
-    let rest: string | null = null
-    if (next !== undefined && next.t === 'text' && next.v !== '' && CJK.test(next.v.slice(0, 1))) {
-      base += next.v.slice(0, 1)
-      i++
-      rest = next.v.length > 1 ? next.v.slice(1) : null
-    }
-    if (base !== '') out.push({ t: 'ruby', note: n.note, children: [{ t: 'text', v: base }] })
-    if (rest !== null) out.push({ t: 'text', v: rest })
-  }
-  return out
+  return root
 }
 /** 文本变体分段（==SEXn== 分隔）；无变体时返回单段。 */
 export function splitVariants(raw: string): string[] {

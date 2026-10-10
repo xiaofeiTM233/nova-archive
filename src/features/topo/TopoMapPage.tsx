@@ -161,6 +161,11 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
     y: PAD + (n.lane - minLane) * ROW_H,
   })
   const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
+  const inDegree = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const e of ch.edges ?? []) m.set(e.to, (m.get(e.to) ?? 0) + 1)
+    return m
+  }, [ch.edges])
 
   // 顶部时间胶囊：按节点铺（同列多个则并排；BE 的胶囊跟其父同列）
   const colPills = new Map<number, string[]>()
@@ -247,16 +252,20 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             if (a === undefined || b === undefined) return null
             const pa = pos(a)
             const pb = pos(b)
-            // 游戏样式：父卡右中 → 子卡左中的斜直线（分叉/汇合自然呈 <> 形）
+            // 游戏样式：斜直线；多条线汇入同一子节点时，先在子卡左侧汇成一点，再一小段横线进入（> 形）
             const x1 = pa.x + CARD_W
             const y1 = pa.y + CARD_H / 2
             const x2 = pb.x
             const y2 = pb.y + CARD_H / 2
+            const inDeg = inDegree.get(e.to) ?? 0
+            const joinX = inDeg > 1 ? x2 - 14 : x2 - 2
             return (
               <g key={i}>
-                <line x1={x1 + 2} y1={y1} x2={x2 - 2} y2={y2} stroke="rgba(255,255,255,0.65)" strokeWidth={1.5} />
+                <line x1={x1 + 2} y1={y1} x2={joinX} y2={y2} stroke="rgba(255,255,255,0.65)" strokeWidth={1.5} />
+                {inDeg > 1 && (
+                  <line x1={joinX} y1={y2} x2={x2} y2={y2} stroke="rgba(255,255,255,0.65)" strokeWidth={1.5} />
+                )}
                 <circle cx={x1 + 2} cy={y1} r={2.5} fill="rgba(255,255,255,0.85)" />
-                <circle cx={x2 - 2} cy={y2} r={2.5} fill="rgba(255,255,255,0.85)" />
               </g>
             )
           })}

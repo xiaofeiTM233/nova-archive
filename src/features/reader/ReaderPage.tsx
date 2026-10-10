@@ -173,7 +173,7 @@ function Kv(props: { k: string; v: string; mono?: boolean }) {
 /** 行内小标签（对齐参考站 .line .tag：细边框 + 浅底 + 极小字）。 */
 function LineTag(props: { text: string }) {
   return (
-    <span className="rounded-[3px] border border-ss-card-border bg-ss-tint px-1 py-px align-middle text-10px leading-none font-medium text-ss-ink-soft">
+    <span className="rounded-[3px] border border-ss-row-line bg-ss-tint px-[4px] align-middle text-[10px] font-medium leading-[15px] text-ss-ink-soft">
       {props.text}
     </span>
   )
@@ -238,9 +238,7 @@ const BeatCard = memo(function BeatCard(props: {
                 {o.title}
                 {o.desc !== '' && <span className="ml-2 text-xs text-ss-ink-faint">{o.desc}</span>}
               </span>
-              <span className="shrink-0 rounded-pill bg-ss-cyan-soft px-2 py-0.5 text-10px font-bold text-ss-cyan-deep">
-                选项 {oi + 1}
-              </span>
+              {b.options.length > 1 && <LineTag text={'选项 ' + String(oi + 1)} />}
             </div>
           ))}
         </div>

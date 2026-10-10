@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { TopoNode } from '@/core/ui/primitives/topo-node'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
@@ -61,23 +62,19 @@ export function TopoMapPage() {
                   {activeCh.nodes.length} 节点 · {activeCh.nodes.filter((n) => n.storyId !== undefined).length} 已收录 ·{' '}
                   {activeCh.nodes.filter((n) => n.kind === 'battle').length} 战斗
                 </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {chapters.map((c, i) => (
-                    <button
-                      key={c.chapter}
-                      type="button"
-                      onClick={() => setActive(i)}
-                      className={
-                        'rounded-pill px-3 py-1 text-xs font-bold transition-colors ' +
-                        (i === activeIdx
-                          ? 'bg-white text-ss-primary shadow-game'
-                          : 'bg-white/10 text-white/80 hover:bg-white/25 hover:text-white')
-                      }
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
+                <Tabs
+                  value={String(activeIdx)}
+                  onValueChange={(v) => setActive(Number(v))}
+                  className="mt-3"
+                >
+                  <TabsList>
+                    {chapters.map((c, i) => (
+                      <TabsTrigger key={c.chapter} value={String(i)}>
+                        {c.label}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
                 <CodeJumpRow ch={activeCh} onOpen={open} />
                 <LineCanvas ch={activeCh} onOpen={open} />
                 <div className="mt-2 rounded-card bg-white/5 px-3 py-2 text-10px leading-relaxed text-white/50">

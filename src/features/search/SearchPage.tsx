@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useSpeakers, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
@@ -108,12 +111,9 @@ export function SearchPage() {
             <p className="mb-1 text-xs text-ss-ink-soft">
               正在建立索引… {progress.done}/{progress.total} 篇
             </p>
-            <div className="h-1.5 overflow-hidden rounded-pill bg-ss-tint-deep">
-              <div
-                className="h-full rounded-pill bg-ss-primary transition-all"
-                style={{ width: (progress.total > 0 ? (progress.done / progress.total) * 100 : 0) + '%' }}
-              />
-            </div>
+            <Progress
+              value={progress.total > 0 ? (progress.done / progress.total) * 100 : 0}
+            />
           </div>
         )}
       </GamePanel>
@@ -130,9 +130,7 @@ export function SearchPage() {
             >
               <div className="mb-0.5 flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="font-semibold text-ss-primary">{h.storyTitle}</span>
-                <span className="rounded-[3px] border border-ss-row-line bg-ss-tint px-1 text-10px text-ss-ink-soft">
-                  {h.category}
-                </span>
+                <Badge variant="outline">{h.category}</Badge>
                 {h.speaker !== '' && <span className="font-medium text-ss-ink-strong">{h.speaker}</span>}
               </div>
               <p className="truncate font-story text-sm text-ss-ink">
@@ -161,19 +159,24 @@ function FilterSelect(props: {
   allLabel: string
   options: Array<[string, string]>
 }) {
+  const display = props.value === '' ? 'all' : props.value
   return (
-    <select
-      value={props.value}
-      onChange={(e) => props.onChange(e.target.value)}
-      className="rounded-pill border border-ss-card-border bg-white px-2.5 py-1.5 text-xs text-ss-ink outline-none focus:border-ss-primary"
+    <Select
+      value={display}
+      onValueChange={(v) => props.onChange(v === 'all' ? '' : v)}
     >
-      <option value="">{props.allLabel}</option>
-      {props.options.map(([v, label]) => (
-        <option key={v} value={v}>
-          {label}
-        </option>
-      ))}
-    </select>
+      <SelectTrigger className="h-8 w-auto min-w-36 rounded-pill px-3 text-xs">
+        <SelectValue placeholder={props.allLabel} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{props.allLabel}</SelectItem>
+        {props.options.map(([v, label]) => (
+          <SelectItem key={v} value={v}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

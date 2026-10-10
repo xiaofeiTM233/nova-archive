@@ -5,6 +5,7 @@ import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble } from '@/core/ui/primitives/chat-bubble'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useStory, useSpeakers } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
@@ -208,14 +209,20 @@ function ChatFlow(props: {
           >
             {done ? '↻' : playing ? '❚❚' : '▶'}
           </button>
-          <button
-            type="button"
-            onClick={() => setSpeed((s) => (s === 1 ? 2 : s === 2 ? 4 : 1))}
-            className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-primary"
-            title="播放速度"
+          <ToggleGroup
+            type="single"
+            value={String(speed)}
+            onValueChange={(v) => {
+              if (v !== '') setSpeed(Number(v))
+            }}
+            className="rounded-pill border border-ss-row-line bg-ss-tint p-0.5"
           >
-            ×{speed}
-          </button>
+            {[1, 2, 4].map((s) => (
+              <ToggleGroupItem key={s} value={String(s)} size="sm" className="px-1.5 py-0">
+                ×{s}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           {!done && (
             <button
               type="button"

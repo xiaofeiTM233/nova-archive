@@ -67,9 +67,16 @@ export function TopoMapPage() {
 
 function ChapterLine(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
   const { ch } = props
-  const maxDepth = Math.max(0, ...ch.nodes.map((n) => n.depth))
-  const minLane = Math.min(0, ...ch.nodes.map((n) => n.lane))
-  const maxLane = Math.max(0, ...ch.nodes.map((n) => n.lane))
+  // 防御：旧形状数据（缺 depth/lane/edges）按顺序兜底，避免 NaN/undefined 崩溃
+  const nodes = ch.nodes.map((n, i) => ({
+    ...n,
+    depth: Number.isFinite(n.depth) ? n.depth : i,
+    lane: Number.isFinite(n.lane) ? n.lane : 0,
+  }))
+  const edges = Array.isArray(ch.edges) ? ch.edges : []
+  const maxDepth = Math.max(0, ...nodes.map((n) => n.depth))
+  const minLane = Math.min(0, ...nodes.map((n) => n.lane))
+  const maxLane = Math.max(0, ...nodes.map((n) => n.lane))
   const width = PAD * 2 + (maxDepth + 1) * COL_W
   const height = TOP_H + PAD * 2 + (maxLane - minLane + 1) * ROW_H
 
@@ -77,11 +84,11 @@ function ChapterLine(props: { ch: MainlineChapter; onOpen: (id: string) => void 
     x: PAD + n.depth * COL_W,
     y: TOP_H + PAD + (n.lane - minLane) * ROW_H,
   })
-  const byScript = new Map(ch.nodes.map((n) => [n.script, n]))
+  const byScript = new Map(nodes.map((n) => [n.script, n]))
 
   // 每列顶部时间胶囊：取该列节点的的时间（主线 lane0 优先，否则首个有时间的）
   const colTime = new Map<number, string>()
-  for (const n of [...ch.nodes].sort((a, b) => Math.abs(a.lane) - Math.abs(b.lane))) {
+  for (const n of [...nodes].sort((a, b) => Math.abs(a.lane) - Math.abs(b.lane))) {
     if (n.time === undefined) continue
     if (!colTime.has(n.depth)) colTime.set(n.depth, n.time)
   }
@@ -98,7 +105,7 @@ function ChapterLine(props: { ch: MainlineChapter; onOpen: (id: string) => void 
         <div className="relative" style={{ width, height }}>
           {/* 连线层 */}
           <svg className="absolute inset-0" width={width} height={height}>
-            {ch.edges.map((e, i) => {
+            {edges.map((e, i) => {
               const a = byScript.get(e.from)
               const b = byScript.get(e.to)
               if (a === undefined || b === undefined) return null
@@ -133,7 +140,7 @@ function ChapterLine(props: { ch: MainlineChapter; onOpen: (id: string) => void 
             </div>
           ))}
           {/* 节点层 */}
-          {ch.nodes.map((n) => {
+          {nodes.map((n) => {
             const p = pos(n)
             const clickable = n.storyId !== undefined
             const card = (

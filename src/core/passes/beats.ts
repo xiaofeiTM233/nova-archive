@@ -9,8 +9,8 @@ import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
 
 export type Beat =
-  | { k: 'talk'; speaker: string; text: string; thought: boolean; sticker: boolean; channel: 'talk' | 'msg' | 'bubble' }
-  | { k: 'bubble'; speaker: string; text: string }
+  | { k: 'talk'; speaker: string; speakerId: string; text: string; thought: boolean; sticker: boolean; channel: 'talk' | 'msg' | 'bubble' }
+  | { k: 'bubble'; speaker: string; speakerId: string; text: string }
   | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: ChoiceOption[] }
   | { k: 'branch_open'; option: string }
   | { k: 'merge'; count: number; forks: number; silent: string[] }
@@ -160,6 +160,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
       beats.push({
         k: 'talk',
         speaker: nameOf(ctx, spk),
+        speakerId: typeof spk === 'string' ? spk : '',
         text,
         thought: talkType === '2' && c.cmd === 'SetTalk',
         sticker,
@@ -171,7 +172,12 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
       if (c.param.length < 3) continue
       const text = String(c.param[2] ?? '')
       if (bareText(text) === '' || isResourceName(bareText(text))) continue
-      beats.push({ k: 'bubble', speaker: nameOf(ctx, c.param[0]), text })
+      beats.push({
+        k: 'bubble',
+        speaker: nameOf(ctx, c.param[0]),
+        speakerId: typeof c.param[0] === 'string' ? c.param[0] : '',
+        text,
+      })
       continue
     }
     if (c.cmd === 'SetGroupId') {

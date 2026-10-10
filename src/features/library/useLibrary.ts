@@ -27,11 +27,12 @@ export function useStoryIndex() {
   })
 }
 
-export function useStory(ref: StoryRef | null) {
+export function useStory(ref: StoryRef | string | null) {
   const ready = useSourceReady()
   const source = useDataSourceStore((s) => s.activeSource)
+  const id = typeof ref === 'string' ? ref : (ref?.id ?? null)
   return useQuery<Story>({
-    queryKey: ['story', source?.id ?? 'none', ref?.id ?? 'none'],
+    queryKey: ['story', source?.id ?? 'none', id ?? 'none'],
     queryFn: () => source!.getStory(ref!),
     enabled: ready && ref !== null,
   })
@@ -57,5 +58,15 @@ export function useSpeakers() {
     queryKey: ['speakers', source?.id ?? 'none'],
     queryFn: () => source!.getSpeakers!(),
     enabled: ready && source?.getSpeakers !== undefined,
+  })
+}
+
+export function useContacts() {
+  const ready = useSourceReady()
+  const source = useDataSourceStore((s) => s.activeSource)
+  return useQuery({
+    queryKey: ['contacts', source?.id ?? 'none'],
+    queryFn: () => source!.getContacts!(),
+    enabled: ready && source?.getContacts !== undefined,
   })
 }

@@ -9,7 +9,7 @@ import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
-const COL_W = 204
+const COL_W = 264
 const ROW_H = 92
 const CARD_W = 160
 const CARD_H = 58
@@ -242,6 +242,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               <span
                 key={k}
                 className="whitespace-nowrap rounded-pill bg-ss-deep/60 px-2 py-0.5 text-10px font-medium text-white/95 ring-1 ring-white/15"
+                style={{ flex: 'none' }}
               >
                 {t}
               </span>

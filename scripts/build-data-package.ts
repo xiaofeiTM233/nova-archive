@@ -485,12 +485,14 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         lane: laneMemo.get(r[2]) ?? 0,
       }
     }
-    const nodes = list.map((r) => {
-      const node = toNode(r)
-      const bes = beByParent.get(r[2])
-      return bes !== undefined ? { ...node, be: bes.map(toNode) } : node
-    })
     const beScripts = new Set([...beByParent.values()].flat().map((r) => r[2] ?? String(r[1])))
+    const nodes = list
+      .filter((r) => beScripts.has(r[2] ?? String(r[1])) === false)
+      .map((r) => {
+        const node = toNode(r)
+        const bes = beByParent.get(r[2])
+        return bes !== undefined ? { ...node, be: bes.map(toNode) } : node
+      })
     const nodeByScript = new Map(nodes.map((n) => [n.script, n]))
     const edges = []
     for (const r of list) {

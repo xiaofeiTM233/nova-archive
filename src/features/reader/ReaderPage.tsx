@@ -156,20 +156,38 @@ function Kv(props: { k: string; v: string; mono?: boolean }) {
 }
 
 // __RP5__
+/** 行内小标签（对齐参考站 .line .tag：细边框 + 浅底 + 极小字）。 */
+function LineTag(props: { text: string }) {
+  return (
+    <span className="rounded-[3px] border border-ss-card-border bg-ss-tint px-1 py-px align-middle text-10px leading-none font-medium text-ss-ink-soft">
+      {props.text}
+    </span>
+  )
+}
+
 const BeatCard = memo(function BeatCard(props: {
   b: ReturnType<typeof extractBeats>['beats'][number]
   playerName: string
 }) {
   const b = props.b
   if (b.k === 'talk') {
+    const tags: string[] = []
+    if (b.thought) tags.push('心声')
+    if (b.channel === 'msg') tags.push('短信')
+    if (b.sticker) tags.push('表情')
     return (
       <div className="rounded-card bg-white px-4 py-3 shadow-game animate-fade-in">
-        {!b.thought && b.channel === 'talk' && (
-          <p className="text-sm font-bold text-ss-primary">{b.speaker}</p>
-        )}
-        {b.thought && <p className="text-xs font-semibold text-ss-gold">心声 · {b.speaker}</p>}
-        {b.channel === 'msg' && <p className="text-xs font-semibold text-ss-cyan-deep">短信 · {b.speaker}</p>}
-        <p className="mt-1 whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
+        <div className="mb-1 flex flex-wrap items-center gap-1.5">
+          <span
+            className={'text-sm font-bold ' + (b.thought ? 'text-ss-ink-soft' : 'text-ss-primary')}
+          >
+            {b.speaker}
+          </span>
+          {tags.map((t) => (
+            <LineTag key={t} text={t} />
+          ))}
+        </div>
+        <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
           <MarkupText raw={b.sticker ? '［表情］' : b.text} playerName={props.playerName} />
         </p>
       </div>
@@ -178,8 +196,11 @@ const BeatCard = memo(function BeatCard(props: {
   if (b.k === 'bubble') {
     return (
       <div className="rounded-card bg-white px-4 py-3 shadow-game animate-fade-in">
-        <p className="text-sm font-bold text-ss-primary">{b.speaker}</p>
-        <p className="mt-1 whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
+        <div className="mb-1 flex flex-wrap items-center gap-1.5">
+          <span className="text-sm font-bold text-ss-primary">{b.speaker}</span>
+          <LineTag text="气泡" />
+        </div>
+        <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
           <MarkupText raw={b.text} playerName={props.playerName} />
         </p>
       </div>

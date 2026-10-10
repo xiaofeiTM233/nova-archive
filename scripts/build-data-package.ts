@@ -308,6 +308,83 @@ function decodeChatTable(dataDir) {
 
 const diagnostics0 = []
 
+/**
+ * 主线线路图数据（对齐参考站设计）：
+ * - 节点来源：story 表主线行（id 100-999 / 1000-1099），编号 col4：BT*=战斗节点，其余=剧情节点
+ * - 时间胶囊：StoryChapterTimeStamp.{storyId}.1
+ * - 章节名：StoryChapter.{n}.1/2/3
+ * - storyId 回链：同章 stm{nn}_* 脚本中按标题匹配（匹配不到则不可点）
+ * - 章节补齐：目录树中存在但 story 表无行的章（如序章 00），直接用脚本条目生成剧情节点
+ */
+function buildMainlineTopo(langDir, refs) {
+  if (langDir === undefined) return null
+  const readJson = (name) => {
+    try {
+      return JSON.parse(readFileSync(join(langDir, name), 'utf8'))
+    } catch {
+      return null
+    }
+  }
+  const story = readJson('story.json')
+  if (story === null) return null
+  const ts = readJson('storychaptertimestamp.json') ?? {}
+  const chap = readJson('storychapter.json') ?? {}
+
+  const ids = [...new Set(Object.keys(story).map((k) => Number.parseInt(k.split('.')[1])))]
+    .filter((x) => !Number.isNaN(x))
+    .filter((x) => (x >= 100 && x <= 999) || (x >= 1000 && x <= 1099))
+    .sort((a, b) => a - b)
+
+  const byChapter = new Map()
+  for (const id of ids) {
+    const ch = id <= 999 ? Math.floor(id / 100) : 10
+    byChapter.set(ch, [...(byChapter.get(ch) ?? []), id])
+  }
+
+  // 补齐：目录树里有、story 表没有的章（如序章 00）
+  const seenChapters = new Set(byChapter.keys())
+  for (const r of refs) {
+    const m = r.id.match(/^stm(\d{2})_/)
+    if (m !== null) {
+      const ch = Number.parseInt(m[1], 10)
+      if (!seenChapters.has(ch)) byChapter.set(ch, [])
+    }
+  }
+
+  const pad2 = (n) => String(n).padStart(2, '0')
+  const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((ch) => {
+    const label = chap['StoryChapter.' + ch + '.1'] ?? '第 ' + ch + ' 章'
+    const name = chap['StoryChapter.' + ch + '.2'] ?? ''
+    const era = chap['StoryChapter.' + ch + '.3'] ?? ''
+    const rowIds = byChapter.get(ch) ?? []
+    // 同章脚本候选（按标题回链）
+    const candidates = refs.filter((r) => r.id.startsWith('stm' + pad2(ch) + '_'))
+    const used = new Set()
+    const nodes = rowIds.map((id) => {
+      const code = typeof story['Story.' + id + '.4'] === 'string' ? story['Story.' + id + '.4'] : String(id)
+      const title = typeof story['Story.' + id + '.1'] === 'string' ? story['Story.' + id + '.1'] : ''
+      const time = typeof ts['StoryChapterTimeStamp.' + id + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + id + '.1'] : undefined
+      const hit = candidates.find((r) => r.title === title && !used.has(r.id))
+      if (hit !== undefined) used.add(hit.id)
+      return {
+        storyId: hit !== undefined ? hit.id : undefined,
+        code,
+        title,
+        kind: code.startsWith('BT') ? 'battle' : 'story',
+        time,
+      }
+    })
+    // story 表无行的章：全部脚本按顺序生成剧情节点
+    if (rowIds.length === 0) {
+      candidates.forEach((r, i) => {
+        nodes.push({ storyId: r.id, code: r.orderLabel ?? pad2(i + 1), title: r.title, kind: 'story' })
+      })
+    }
+    return { chapter: ch, label, name, era, nodes }
+  })
+  return { chapters }
+}
+
 function main() {
   const args = parseArgs(process.argv)
   const outDir = args.out ?? 'data-package'
@@ -389,6 +466,10 @@ function main() {
 
   writeJson(join(outDir, 'catalog', 'collections.json'), { collections: buildCollections(refs) })
   writeJson(join(outDir, 'stories', 'index.json'), { stories: refs })
+
+  // 主线线路图（story 表：编号 BT*=战斗，StoryChapterTimeStamp=时间胶囊）
+  const topo = buildMainlineTopo(args.lang, refs)
+  if (topo !== null) writeJson(join(outDir, 'catalog', 'mainline-topo.json'), topo)
 
   writeJson(join(outDir, 'manifest.json'), {
     schemaVersion: 3,

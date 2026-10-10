@@ -24,6 +24,8 @@ import type {
   DataPackageManifest,
   DataSource,
   Locale,
+  MainlineChapter,
+  MainlineTopo,
   SpeakersDoc,
   Story,
   StoryRef,
@@ -144,6 +146,17 @@ class PackageSource implements DataSource {
     return (await this.fetchJsonCached(
       `${base}/${locale}/${name}.json`,
     )) as Record<string, string>
+  }
+
+  async getMainlineTopo(): Promise<MainlineTopo> {
+    try {
+      const json = await this.fetchJsonCached('catalog/mainline-topo.json')
+      return (json as { chapters?: MainlineChapter[] }).chapters !== undefined
+        ? (json as MainlineTopo)
+        : { chapters: [] }
+    } catch {
+      return { chapters: [] } // 数据包不含线路图时优雅降级
+    }
   }
 
   /** 预留给 Lua 输入源（Phase 1 解析器接入） */

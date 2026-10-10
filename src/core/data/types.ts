@@ -232,6 +232,34 @@ export interface Diagnostic {
 /* 数据源统一接口                                                       */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* 主线线路图                                                            */
+/* ------------------------------------------------------------------ */
+
+/** 线路图节点：剧情（有脚本可点）或战斗（BT 编号，存目）。 */
+export interface MainlineNode {
+  /** 对应 AVG 脚本 id（有则可点击阅读） */
+  storyId?: string
+  /** 编号（01 / 08A / 终局 / BT03） */
+  code: string
+  title: string
+  kind: 'story' | 'battle'
+  /** 时间胶囊（StoryChapterTimeStamp） */
+  time?: string
+}
+
+export interface MainlineChapter {
+  chapter: number
+  label: string
+  name: string
+  era: string
+  nodes: MainlineNode[]
+}
+
+export interface MainlineTopo {
+  chapters: MainlineChapter[]
+}
+
 export interface DataSource {
   readonly kind: 'remote' | 'local'
   readonly id: string
@@ -243,4 +271,5 @@ export interface DataSource {
   getSpeakers?(): Promise<SpeakersDoc>
   getContacts?(): Promise<ContactsDoc>
   getTextTable?(locale: Locale, name: string): Promise<Record<string, string>>
+  getMainlineTopo?(): Promise<MainlineTopo>
 }

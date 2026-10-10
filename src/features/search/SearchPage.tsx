@@ -26,23 +26,27 @@ export function SearchPage() {
   const [filters, setFilters] = useState<SearchFilters>({ category: '', speaker: '' })
   const inputRef = useRef<HTMLInputElement | null>(null)
 
-  // 会话内只建一次；数据源/说话人表变化时重建
+  // 会话内只建一次；数据源/说话人表变化时重建（延时到宏任务，避免同步 setState）
   useEffect(() => {
     if (status !== 'ready' || source === null || refs.length === 0) return
     let alive = true
-    setIndex(null)
-    setProgress({ done: 0, total: refs.length })
-    buildSearchIndex(refs, (r) => source.getStory(r), speakerNames, (done, total) => {
-      if (alive) setProgress({ done, total })
-    }).then((idx) => {
+    const t = window.setTimeout(() => {
       if (!alive) return
-      setIndex(idx)
-      setProgress(null)
-    })
+      setIndex(null)
+      setProgress({ done: 0, total: refs.length })
+      void buildSearchIndex(refs, (r) => source.getStory(r), speakerNames, (done, total) => {
+        if (alive) setProgress({ done, total })
+      }).then((idx) => {
+        if (!alive) return
+        setIndex(idx)
+        setProgress(null)
+      })
+    }, 0)
     return () => {
       alive = false
+      window.clearTimeout(t)
     }
-  }, [source, refs, speakerNames])
+  }, [source, refs, speakerNames, status])
 
   useEffect(() => {
     inputRef.current?.focus()

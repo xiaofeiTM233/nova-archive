@@ -50,10 +50,10 @@ export function LibraryPage() {
                 </div>
                 <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
                   {g.stories.map((s) => (
-                    <li key={s.id}>
+                    <li key={s.id} className="flex items-center gap-1">
                       <Link
                         to={`/reader?story=${encodeURIComponent(s.id)}`}
-                        className="block truncate rounded-game px-2 py-1 text-sm text-ss-ink transition-colors hover:bg-ss-tint hover:text-ss-primary"
+                        className="block min-w-0 flex-1 truncate rounded-game px-2 py-1 text-sm text-ss-ink transition-colors hover:bg-ss-tint hover:text-ss-primary"
                         title={s.title}
                       >
                         {s.orderLabel !== undefined && s.orderLabel !== '' && (
@@ -61,6 +61,15 @@ export function LibraryPage() {
                         )}
                         {s.title}
                       </Link>
+                      {s.hasBranch === true && (
+                        <Link
+                          to={`/graph?story=${encodeURIComponent(s.id)}`}
+                          title="分支拓扑"
+                          className="shrink-0 rounded-pill px-1.5 py-1 text-xs text-ss-ink-faint transition-colors hover:bg-ss-tint hover:text-ss-primary"
+                        >
+                          ◆
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -1,5 +1,5 @@
 ﻿import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
@@ -119,7 +119,14 @@ export function ReaderPage() {
 // __RP3__
   return (
     <div className="space-y-4">
-      <PageBanner title={story?.title || ref.title} />
+      <PageBanner title={story?.title || ref.title}>
+        <Link
+          to={'/graph?story=' + encodeURIComponent(ref.id)}
+          className="rounded-pill bg-white/15 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/25"
+        >
+          分支拓扑 ↗
+        </Link>
+      </PageBanner>
 
       {/* 卡片一：剧情信息（基本信息 + 官方概要） */}
       <section className="overflow-hidden rounded-game border border-ss-card-border bg-white shadow-game">

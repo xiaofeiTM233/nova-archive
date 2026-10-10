@@ -170,13 +170,7 @@ function ChatFlow(props: {
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
 
-  // 换话/换数据 → 重新从零播放
-  useEffect(() => {
-    setVisibleCount(0)
-    setPlaying(true)
-  }, [props.beats])
-
-  // 逐条推进
+  // 换话由父组件以 key 重挂载实现重置；此处仅负责逐条推进
   useEffect(() => {
     if (props.beats === null || !playing) return
     if (visibleCount >= props.beats.length) return

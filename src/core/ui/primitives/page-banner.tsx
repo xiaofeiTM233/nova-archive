@@ -46,7 +46,7 @@ export function BannerTitle(props: { text: string; className?: string }) {
  * 页首：深蓝底圆角条 = 返回圆钮 + 定位旗标 + 深蓝主页方钮；
  * 左上角缀四角星装饰（对照游戏特写）。
  */
-export function PageBanner({ title }: { title: string }) {
+export function PageBanner({ title, children }: { title: string; children?: ReactNode }) {
   const navigate = useNavigate()
   return (
     <div className="relative inline-flex items-center gap-3 rounded-2xl bg-ss-deep px-3 py-2.5 pr-3.5 shadow-pop">
@@ -69,6 +69,7 @@ export function PageBanner({ title }: { title: string }) {
         </svg>
       </BannerButton>
       <BannerTitle text={title} />
+      {children}
       <button
         type="button"
         aria-label="主页"

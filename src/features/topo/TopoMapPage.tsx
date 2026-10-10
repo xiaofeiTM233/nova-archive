@@ -4,15 +4,16 @@ import { useQuery } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { TopoNode } from '@/core/ui/primitives/topo-node'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
-/** SA 式画布网格尺寸 */
-const COL_W = 232
-const ROW_H = 104
-const CARD_W = 196
-const CARD_H = 76
+/** 画布网格尺寸（卡片 = 游戏样式的 TopoNode） */
+const COL_W = 204
+const ROW_H = 92
+const CARD_W = 160
+const CARD_H = 58
 const PAD = 28
 
 // __TP2__
@@ -151,7 +152,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
       }}
     >
       <div className="relative" style={{ width, height, minWidth: '100%' }}>
-        {/* 连线层 */}
+        {/* 连线层（游戏样式：细线 + 两端圆珠） */}
         <svg className="absolute inset-0" width={width} height={height}>
           {(ch.edges ?? []).map((e, i) => {
             const a = byScript.get(e.from)
@@ -163,26 +164,40 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             const y1 = pa.y + CARD_H / 2
             const x2 = pb.x
             const y2 = pb.y + CARD_H / 2
+            const dot = (cx: number, cy: number) => (
+              <circle key={'d' + String(i) + String(cx) + String(cy)} cx={cx} cy={cy} r={3.5} fill="#8aa8d8" />
+            )
             if (Math.abs(y1 - y2) < 2) {
-              return <line key={i} x1={x1 + 4} y1={y1} x2={x2 - 4} y2={y2} stroke="#9db4d6" strokeWidth={2} />
+              return (
+                <g key={i}>
+                  <line x1={x1 + 5} y1={y1} x2={x2 - 5} y2={y2} stroke="#8aa8d8" strokeWidth={2} />
+                  {dot(x1 + 5, y1)}
+                  {dot(x2 - 5, y2)}
+                </g>
+              )
             }
             const mx = (x1 + x2) / 2
             return (
-              <path
-                key={i}
-                d={`M ${x1 + 4} ${y1} H ${mx} V ${y2} H ${x2 - 4}`}
-                fill="none"
-                stroke="#9db4d6"
-                strokeWidth={2}
-              />
+              <g key={i}>
+                <path
+                  d={`M ${x1 + 5} ${y1} H ${mx} V ${y2} H ${x2 - 5}`}
+                  fill="none"
+                  stroke="#8aa8d8"
+                  strokeWidth={2}
+                />
+                {dot(x1 + 5, y1)}
+                {dot(x2 - 5, y2)}
+              </g>
             )
           })}
         </svg>
-        {/* 节点层 */}
+        {/* 节点层（游戏样式卡片：剧情=白卡蓝图标，战斗=青渐变剑标） */}
         {nodes.map((n) => {
           const p = pos(n)
           const clickable = n.storyId !== undefined
-          const accent = n.kind === 'battle' ? 'bg-ss-cyan-deep' : 'bg-ss-primary'
+          const card = (
+            <TopoNode code={n.code} title={n.title} variant={n.kind === 'battle' ? 'battle' : 'story'} />
+          )
           return (
             <div
               key={n.script}
@@ -190,38 +205,19 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               style={{ left: p.x, top: p.y, width: CARD_W }}
               title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
             >
-              <button
-                type="button"
-                disabled={!clickable}
-                onClick={() => {
-                  if (n.storyId !== undefined) props.onOpen(n.storyId)
-                }}
-                className={
-                  'relative block w-full overflow-hidden rounded-card bg-white text-left shadow-game transition-transform ' +
-                  (clickable ? 'cursor-pointer hover:scale-[1.03] ' : 'cursor-default ') +
-                  (clickable ? '' : 'border-2 border-dashed border-ss-card-border opacity-80 ')
-                }
-              >
-                <span className={'absolute inset-y-0 left-0 w-1.5 ' + accent} aria-hidden />
-                <div className="px-3 py-2 pl-4">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-10px font-bold text-ss-ink-faint">{n.code}</span>
-                    {n.kind === 'battle' && <span className="text-10px">⚔</span>}
-                    {n.kind === 'memory' && <span className="text-10px">◎</span>}
-                  </div>
-                  <p className="truncate text-sm font-bold leading-tight text-ss-ink-strong">{n.title}</p>
-                  <div className="mt-1 flex items-center justify-end gap-1.5">
-                    {n.time !== undefined && (
-                      <span className="rounded-pill bg-ss-tint-deep px-1.5 py-0.5 text-10px text-ss-ink-soft">
-                        {n.time}
-                      </span>
-                    )}
-                    <span className="rounded-[3px] border border-ss-row-line bg-ss-tint px-1 text-10px text-ss-ink-faint">
-                      {n.kind === 'battle' ? '战斗' : n.kind === 'memory' ? '追忆' : '剧情'}
-                    </span>
-                  </div>
-                </div>
-              </button>
+              {clickable ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    props.onOpen(n.storyId!)
+                  }}
+                  className="block cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
+                >
+                  {card}
+                </button>
+              ) : (
+                <div className="cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
+              )}
             </div>
           )
         })}

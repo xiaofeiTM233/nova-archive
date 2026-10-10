@@ -91,14 +91,17 @@
     @apply bg-ss-cyan-soft text-ss-ink-strong;
   }
 
-  /* Ruby 注音（<r=注音>本体</r>） */
+  /* Ruby 注音（<r=注音>本体</r>）：标准上置，不与相邻行重叠 */
   ruby {
+    ruby-position: over;
     ruby-align: center;
+    margin: 0 0.15em;
   }
   ruby rt {
-    font-size: 0.55em;
+    font-size: 0.5em;
     color: var(--color-ss-cyan-deep);
     font-weight: 600;
-    transform: translateY(-0.35em);
+    opacity: 0.95;
+    padding-bottom: 0.15em;
   }
 }

@@ -245,33 +245,16 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             if (a === undefined || b === undefined) return null
             const pa = pos(a)
             const pb = pos(b)
+            // 游戏样式：父卡右中 → 子卡左中的斜直线（分叉/汇合自然呈 <> 形）
             const x1 = pa.x + CARD_W
             const y1 = pa.y + CARD_H / 2
             const x2 = pb.x
             const y2 = pb.y + CARD_H / 2
-            const dot = (cx: number, cy: number) => (
-              <circle key={'d' + String(i) + String(cx) + String(cy)} cx={cx} cy={cy} r={3.5} fill="rgba(255,255,255,0.85)" />
-            )
-            if (Math.abs(y1 - y2) < 2) {
-              return (
-                <g key={i}>
-                  <line x1={x1 + 5} y1={y1} x2={x2 - 5} y2={y2} stroke="rgba(255,255,255,0.7)" strokeWidth={2} />
-                  {dot(x1 + 5, y1)}
-                  {dot(x2 - 5, y2)}
-                </g>
-              )
-            }
-            const mx = (x1 + x2) / 2
             return (
               <g key={i}>
-                <path
-                  d={`M ${x1 + 5} ${y1} H ${mx} V ${y2} H ${x2 - 5}`}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.7)"
-                  strokeWidth={2}
-                />
-                {dot(x1 + 5, y1)}
-                {dot(x2 - 5, y2)}
+                <line x1={x1 + 2} y1={y1} x2={x2 - 2} y2={y2} stroke="rgba(255,255,255,0.65)" strokeWidth={1.5} />
+                <circle cx={x1 + 2} cy={y1} r={2.5} fill="rgba(255,255,255,0.85)" />
+                <circle cx={x2 - 2} cy={y2} r={2.5} fill="rgba(255,255,255,0.85)" />
               </g>
             )
           })}
@@ -291,7 +274,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               <div
                 className={
                   hasBe
-                    ? 'space-y-1 rounded-card border border-white/35 bg-white/5 p-1'
+                    ? 'space-y-1 rounded-card border border-white/45 bg-white/10 p-1.5 shadow-game'
                     : ''
                 }
               >

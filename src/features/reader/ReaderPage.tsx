@@ -1,6 +1,8 @@
 ﻿import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
@@ -129,7 +131,7 @@ export function ReaderPage() {
       </PageBanner>
 
       {/* 卡片一：剧情信息（基本信息 + 官方概要） */}
-      <section className="overflow-hidden rounded-game border border-ss-card-border bg-white shadow-game">
+      <Card className="overflow-hidden shadow-game">
         <header className="border-b border-ss-row-line bg-ss-tint px-5 py-2.5">
           <h2 className="text-sm font-bold text-ss-ink-strong">剧情信息</h2>
         </header>
@@ -151,10 +153,10 @@ export function ReaderPage() {
             </div>
           )}
         </div>
-      </section>
+      </Card>
 
       {/* 卡片二：剧情记录（青色标题栏 + 台词卡流） */}
-      <section className="overflow-hidden rounded-game border border-ss-card-border bg-white shadow-game">
+      <Card className="overflow-hidden shadow-game">
         <header className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-5 py-2.5">
           <h2 className="text-sm font-bold tracking-wide text-white">📍 剧情记录</h2>
           <span className="text-xs text-white/85">
@@ -192,7 +194,7 @@ export function ReaderPage() {
         <footer className="border-t border-ss-row-line bg-white px-5 py-2 text-xs text-ss-ink-faint">
           阅读位置已自动记忆 · 主角名可在「设置 → 阅读偏好」修改（替换 ==PLAYER_NAME==）
         </footer>
-      </section>
+      </Card>
     </div>
   )
 }
@@ -215,12 +217,12 @@ function Kv(props: { k: string; v: string; mono?: boolean }) {
 }
 
 // __RP5__
-/** 行内小标签（对齐参考站 .line .tag：细边框 + 浅底 + 极小字）。 */
+/** 行内小标签（shadcn Badge 游戏配色变体）。 */
 function LineTag(props: { text: string }) {
   return (
-    <span className="rounded-[3px] border border-ss-row-line bg-ss-tint px-[4px] align-middle text-[10px] font-medium leading-[15px] text-ss-ink-soft">
+    <Badge variant="outline" className="rounded-[3px] px-1 align-middle text-10px leading-[15px]">
       {props.text}
-    </span>
+    </Badge>
   )
 }
 
@@ -235,7 +237,7 @@ const BeatCard = memo(function BeatCard(props: {
     if (b.channel === 'msg') tags.push('短信')
     if (b.sticker) tags.push('表情')
     return (
-      <div className="rounded-card bg-white px-4 py-3 shadow-game animate-fade-in">
+      <Card className="animate-fade-in px-4 py-3">
         <div className="mb-1 flex flex-wrap items-center gap-1.5">
           <span
             className={'text-sm font-bold ' + (b.thought ? 'text-ss-ink-soft' : 'text-ss-primary')}
@@ -249,12 +251,12 @@ const BeatCard = memo(function BeatCard(props: {
         <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
           <MarkupText raw={b.sticker ? '［表情］' : b.text} playerName={props.playerName} />
         </p>
-      </div>
+      </Card>
     )
   }
   if (b.k === 'bubble') {
     return (
-      <div className="rounded-card bg-white px-4 py-3 shadow-game animate-fade-in">
+      <Card className="animate-fade-in px-4 py-3">
         <div className="mb-1 flex flex-wrap items-center gap-1.5">
           <span className="text-sm font-bold text-ss-primary">{b.speaker}</span>
           <LineTag text="气泡" />
@@ -262,12 +264,12 @@ const BeatCard = memo(function BeatCard(props: {
         <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
           <MarkupText raw={b.text} playerName={props.playerName} />
         </p>
-      </div>
+      </Card>
     )
   }
   if (b.k === 'choice') {
     return (
-      <div className="rounded-card border border-ss-card-border bg-white p-3.5 shadow-game">
+      <Card className="p-3.5">
         {b.prompt !== '' && (
           <p className="mb-2 border-l-4 border-ss-primary pl-2.5 text-sm font-bold text-ss-primary-ink">
             {b.prompt}
@@ -287,7 +289,7 @@ const BeatCard = memo(function BeatCard(props: {
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     )
   }
 // __RP6__

@@ -4,8 +4,8 @@
  * 若能沿动画链找到已入日志的同文孪生帧则整段跳过，否则保留最后一帧。
  * 注：JSON 命令无 idx 字段，统一用位置序号（与解释器一致）。
  */
-import { NONLOG_PREFIX, relatedSignatures, textSignature } from '@/core/parse/text-rules'
-import type { StoryCommand } from '@/core/data/types'
+import { NONLOG_PREFIX, relatedSignatures, textSignature } from '../parse/text-rules'
+import type { StoryCommand } from '../data/types'
 
 // __FA2__
 function sigOf(c: StoryCommand): string[] {

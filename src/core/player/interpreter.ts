@@ -4,9 +4,9 @@
  * - 走到其它分支的 JumpTo 时跳到同组 End 之后（实现「只播所选分支」）；
  * - 嵌套选项天然成立（按组 id 记忆选择）。
  */
-import { plainText } from '@/core/parse/text-rules'
-import type { StoryCommand } from '@/core/data/types'
-import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from '@/core/passes/forks'
+import { plainText } from '../parse/text-rules'
+import type { StoryCommand } from '../data/types'
+import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from '../passes/forks'
 
 export interface PlayerEvent {
   kind: 'talk' | 'scene' | 'wave' | 'choice' | 'end'

@@ -2,9 +2,9 @@
  * 语义 passes：命令流 → Beat[]（全分支静态视图）—— 对齐 reference/upstream-archive passes.extract_beats。
  * 供「全文模式」阅读、检索与后续分支拓扑使用；播放模式走 core/player 解释器。
  */
-import { bareText } from '@/core/parse/markup'
-import { plainText } from '@/core/parse/text-rules'
-import type { StoryCommand } from '@/core/data/types'
+import { bareText } from '../parse/markup'
+import { plainText } from '../parse/text-rules'
+import type { StoryCommand } from '../data/types'
 import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
 

@@ -28,7 +28,7 @@ const MARK = /==([A-Za-z_][A-Za-z0-9_]*)==/g
 const WRAP = new Set(['alpha', 'margin', 'b', 'i'])
 
 interface Frame {
-  kind: 'ruby' | 'size' | 'color' | 'align'
+  kind: 'ruby' | 'size' | 'color' | 'align' | 'wrap'
   note?: string
   v?: string | number
   children: RtkNode[]
@@ -80,7 +80,8 @@ export function parseMarkup(raw: string): RtkNode[] {
     if (closing) {
       const f = stack.pop()
       if (f !== undefined) {
-        if (f.kind === 'ruby') push({ t: 'ruby', note: f.note ?? '', children: f.children })
+        if (f.kind === 'wrap') f.children.forEach((x) => push(x))
+        else if (f.kind === 'ruby') push({ t: 'ruby', note: f.note ?? '', children: f.children })
         else if (f.kind === 'size') push({ t: 'size', v: Number(f.v ?? 0), children: f.children })
         else if (f.kind === 'color') push({ t: 'color', v: String(f.v ?? ''), children: f.children })
         else if (f.kind === 'align') push({ t: 'align', v: String(f.v ?? ''), children: f.children })
@@ -97,7 +98,7 @@ export function parseMarkup(raw: string): RtkNode[] {
     } else if (name === 'align') {
       stack.push({ kind: 'align', v: arg, children: [] })
     } else if (WRAP.has(name)) {
-      stack.push({ kind: 'ruby', note: '\u0000wrap', children: [] })
+      stack.push({ kind: 'wrap', children: [] })
     } else if (name === 'br') {
       push({ t: 'br' })
     }
@@ -105,7 +106,8 @@ export function parseMarkup(raw: string): RtkNode[] {
   while (stack.length > 0) {
     const f = stack.pop()
     if (f === undefined) continue
-    if (f.kind === 'ruby' && f.note !== '\u0000wrap') push({ t: 'ruby', note: f.note ?? '', children: f.children })
+    if (f.kind === 'wrap') top().push(...f.children)
+    else if (f.kind === 'ruby') push({ t: 'ruby', note: f.note ?? '', children: f.children })
     else if (f.kind === 'size') push({ t: 'size', v: Number(f.v ?? 0), children: f.children })
     else if (f.kind === 'color') push({ t: 'color', v: String(f.v ?? ''), children: f.children })
     else if (f.kind === 'align') push({ t: 'align', v: String(f.v ?? ''), children: f.children })

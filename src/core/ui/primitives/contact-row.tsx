@@ -1,6 +1,6 @@
 ﻿import { cn } from '@/lib/cn'
 
-/** 心链联系人行：头像 + 名字 + 预览（选中态为蓝底白字胶囊卡）。 */
+/** 心链联系人行：头像 + 名字 + 预览（选中态为蓝底白字胶囊卡）。可传 onClick 变为可点。 */
 export function ContactRow(props: {
   name: string
   preview?: string
@@ -8,12 +8,24 @@ export function ContactRow(props: {
   badge?: number
   pinned?: boolean
   active?: boolean
+  onClick?: () => void
 }) {
   return (
     <div
+      onClick={props.onClick}
+      role={props.onClick !== undefined ? 'button' : undefined}
+      tabIndex={props.onClick !== undefined ? 0 : undefined}
+      onKeyDown={
+        props.onClick !== undefined
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') props.onClick?.()
+            }
+          : undefined
+      }
       className={cn(
         'flex items-center gap-2.5 rounded-pill px-2.5 py-2 transition-colors',
         props.active ? 'bg-ss-primary text-white shadow-game' : 'hover:bg-white/70',
+        props.onClick !== undefined && 'cursor-pointer',
       )}
     >
       <span className="relative shrink-0">

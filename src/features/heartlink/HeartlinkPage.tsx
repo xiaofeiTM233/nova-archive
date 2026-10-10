@@ -80,6 +80,7 @@ export function HeartlinkPage() {
                   preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
                   badge={c.chapters.length}
                   active={conv?.contact.id === c.contact.id}
+                  onClick={() => setParams({ contact: c.contact.id })}
                 />
               )
             })}

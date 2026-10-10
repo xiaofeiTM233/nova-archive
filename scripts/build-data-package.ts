@@ -309,15 +309,104 @@ function decodeChatTable(dataDir) {
 const diagnostics0 = []
 
 /**
- * 主线线路图数据（对齐参考站设计）：
- * - 节点来源：story 表主线行（id 100-999 / 1000-1099），编号 col4：BT*=战斗节点，其余=剧情节点
- * - 时间胶囊：StoryChapterTimeStamp.{storyId}.1
- * - 章节名：StoryChapter.{n}.1/2/3
- * - storyId 回链：同章 stm{nn}_* 脚本中按标题匹配（匹配不到则不可点）
- * - 章节补齐：目录树中存在但 story 表无行的章（如序章 00），直接用脚本条目生成剧情节点
+ * 解码 Story 配置表（unpacked/data 中含 'BAm01_05' 的 protobuf bin）。
+ * 行结构（由 table.pb schema + 实测对齐）：f1=Id, f2=StoryId(脚本名), f4=Chapter,
+ * f5=Index(语言键), f6=Title(语言键), f10=IsBranch, f11=IsBattle, f15=ParentStoryId(repeated)。
+ * 返回按表行序的行数组（表行序即游戏 CFG_ChapterStoryNumIds 的插入序）。
  */
-function buildMainlineTopo(langDir, refs) {
-  if (langDir === undefined) return null
+function decodeStoryTable(dataDir) {
+  if (dataDir === undefined) return null
+  let binName = null
+  for (const f of readdirSync(dataDir)) {
+    if (!f.endsWith('.bin')) continue
+    const t = readFileSync(join(dataDir, f)).toString('latin1')
+    if (t.includes('BAm01_05')) {
+      binName = f
+      break
+    }
+  }
+  if (binName === null) return null
+  const buf = readFileSync(join(dataDir, binName))
+  const varintAt = (p) => {
+    let v = 0
+    let shift = 0
+    for (;;) {
+      const b = buf[p++]
+      v += (b & 0x7f) * Math.pow(2, shift)
+      if ((b & 0x80) === 0) break
+      shift += 7
+      if (shift > 42) throw new Error('varint too long')
+    }
+    return [v, p]
+  }
+  // 行起点锚点：08 <id> 12 <len> <脚本名>
+  const anchors = []
+  for (let p = 20; p < buf.length - 12; p++) {
+    if (buf[p] !== 0x08) continue
+    try {
+      const [id, p1] = varintAt(p + 1)
+      if (id < 100 || id > 7000) continue
+      if (buf[p1] !== 0x12) continue
+      const [len, p2] = varintAt(p1 + 1)
+      if (len < 5 || len > 16 || p2 + len > buf.length) continue
+      const s = buf.slice(p2, p2 + len).toString('latin1')
+      if (!/^[A-Za-z]{2,4}\d/.test(s)) continue
+      anchors.push({ p, id })
+    } catch {
+      /* 越界跳过 */
+    }
+  }
+  if (anchors.length === 0) return null
+  const decodeRow = (from, to) => {
+    const rec = { parents: [] }
+    let p = from
+    while (p < to) {
+      const [tag, p1] = varintAt(p)
+      const f = tag >> 3
+      const w = tag & 7
+      p = p1
+      if (w === 0) {
+        const [v, p2] = varintAt(p)
+        if (f === 15) rec.parents.push(String(v))
+        else if (rec[f] === undefined) rec[f] = v
+        p = p2
+      } else if (w === 2) {
+        const [len, p2] = varintAt(p)
+        const s = buf.slice(p2, p2 + len).toString('utf8')
+        if (f === 15) rec.parents.push(s)
+        else if (rec[f] === undefined) rec[f] = s
+        p = p2 + len
+      } else if (w === 5) p += 4
+      else if (w === 1) p += 8
+      else break // 行尾 trailer（未知的 wire 类型）——行数据已取全
+    }
+    return rec
+  }
+  const rows = []
+  for (let i = 0; i < anchors.length; i++) {
+    const from = anchors[i].p
+    const to = i + 1 < anchors.length ? anchors[i + 1].p : buf.length
+    try {
+      const rec = decodeRow(from, to)
+      if (rec[1] === undefined) throw new Error('no id')
+      rec.row = rows.length
+      rows.push(rec)
+    } catch {
+      /* 伪锚点：该区间并入后一行重试（由下一锚点的区间自然覆盖） */
+    }
+  }
+  return rows
+}
+
+/**
+ * 主线线路图数据 v2（对齐游戏 ChapterLineCtrl）：
+ * - 行来源：Story 配置表（Chapter=权威章节，含 6.5 特别篇=table ch7）
+ * - 顺序：ParentStoryId 链的拓扑序（DFS，roots 按「非战斗优先 + 表序」）——
+ *   战斗节点按叙事位置穿插（如 ch1 BT01 在 05 与 06 之间）
+ * - 分支：IsBranch 节点与同 parent 的并行节点一起挂为父节点的扇形（不汇合）
+ * - 时间胶囊：StoryChapterTimeStamp.{rowId}.1；章节名：StoryChapter.{n}.1/2/3
+ */
+function buildMainlineTopo(langDir, dataDir, refs) {
   const readJson = (name) => {
     try {
       return JSON.parse(readFileSync(join(langDir, name), 'utf8'))
@@ -325,64 +414,85 @@ function buildMainlineTopo(langDir, refs) {
       return null
     }
   }
-  const story = readJson('story.json')
-  if (story === null) return null
+  const story = readJson('story.json') ?? {}
   const ts = readJson('storychaptertimestamp.json') ?? {}
   const chap = readJson('storychapter.json') ?? {}
+  const rows = decodeStoryTable(dataDir)
+  if (rows === null || rows.length === 0) return null
 
-  const ids = [...new Set(Object.keys(story).map((k) => Number.parseInt(k.split('.')[1])))]
-    .filter((x) => !Number.isNaN(x))
-    .filter((x) => (x >= 100 && x <= 999) || (x >= 1000 && x <= 1099))
-    .sort((a, b) => a - b)
-
+  const scriptToRow = new Map(rows.map((r) => [r[2], r]))
   const byChapter = new Map()
-  for (const id of ids) {
-    const ch = id <= 999 ? Math.floor(id / 100) : 10
-    byChapter.set(ch, [...(byChapter.get(ch) ?? []), id])
-  }
+  for (const r of rows) byChapter.set(r[4], [...(byChapter.get(r[4]) ?? []), r])
 
-  // 补齐：目录树里有、story 表没有的章（如序章 00）
-  const seenChapters = new Set(byChapter.keys())
-  for (const r of refs) {
-    const m = r.id.match(/^stm(\d{2})_/)
-    if (m !== null) {
-      const ch = Number.parseInt(m[1], 10)
-      if (!seenChapters.has(ch)) byChapter.set(ch, [])
-    }
-  }
-
-  const pad2 = (n) => String(n).padStart(2, '0')
   const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((ch) => {
-    const label = chap['StoryChapter.' + ch + '.1'] ?? '第 ' + ch + ' 章'
-    const name = chap['StoryChapter.' + ch + '.2'] ?? ''
-    const era = chap['StoryChapter.' + ch + '.3'] ?? ''
-    const rowIds = byChapter.get(ch) ?? []
-    // 同章脚本候选（按标题回链）
-    const candidates = refs.filter((r) => r.id.startsWith('stm' + pad2(ch) + '_'))
-    const used = new Set()
-    const nodes = rowIds.map((id) => {
-      const code = typeof story['Story.' + id + '.4'] === 'string' ? story['Story.' + id + '.4'] : String(id)
-      const title = typeof story['Story.' + id + '.1'] === 'string' ? story['Story.' + id + '.1'] : ''
-      const time = typeof ts['StoryChapterTimeStamp.' + id + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + id + '.1'] : undefined
-      const hit = candidates.find((r) => r.title === title && !used.has(r.id))
-      if (hit !== undefined) used.add(hit.id)
-      return {
-        storyId: hit !== undefined ? hit.id : undefined,
-        code,
-        title,
-        kind: code.startsWith('BT') ? 'battle' : 'story',
-        time,
+    const list = byChapter.get(ch)
+    const children = new Map()
+    for (const r of list) {
+      for (const p of r.parents) {
+        if (scriptToRow.has(p)) children.set(p, [...(children.get(p) ?? []), r])
       }
-    })
-    // story 表无行的章：全部脚本按顺序生成剧情节点
-    if (rowIds.length === 0) {
-      candidates.forEach((r, i) => {
-        nodes.push({ storyId: r.id, code: r.orderLabel ?? pad2(i + 1), title: r.title, kind: 'story' })
-      })
     }
-    return { chapter: ch, label, name, era, nodes }
+    const placed = new Set()
+    const mainNodes = []
+    const visit = (r) => {
+      if (placed.has(r)) return
+      placed.add(r)
+      mainNodes.push(r)
+      for (const c of children.get(r[2]) ?? []) {
+        if (c.parents.every((p) => scriptToRow.has(p) && placed.has(scriptToRow.get(p)))) visit(c)
+      }
+    }
+    // roots：无 parents；非战斗优先，再按表序
+    const roots = list.filter((r) => r.parents.length === 0).sort((a, b) => Number(a[11] ?? 0) - Number(b[11] ?? 0) || a.row - b.row)
+    for (const root of roots) visit(root)
+    for (const r of list) visit(r) // 兜底（环等异常）
+    // 扇形：IsBranch 节点，或「同 parent 兄弟 >1 且自身无后继」的叶子并行节点
+    // （有后继的并行腿保留在主线上，按 DFS 路线 A→B 顺序排布）
+    const fanByParent = new Map()
+    const mainLine = []
+    for (const r of mainNodes) {
+      const siblings = children.get(r.parents[r.parents.length - 1] ?? '') ?? []
+      // 叶子 = 无后继，或后继全是汇合节点（其 parents>1，说明走的是别的分支线）
+      const kids = children.get(r[2]) ?? []
+      const isLeaf = kids.length === 0 || kids.every((k) => k.parents.length > 1)
+      const isBranchNode = (r[10] ?? 0) === 1 || (siblings.length > 1 && isLeaf)
+      if (isBranchNode && r.parents.length > 0) {
+        const parentScript = [...r.parents].reverse().find((p) => mainLine.some((m) => m[2] === p)) ?? r.parents[0]
+        fanByParent.set(parentScript, [...(fanByParent.get(parentScript) ?? []), r])
+      } else {
+        mainLine.push(r)
+      }
+    }
+    const refIds = new Set(refs.map((r) => r.id))
+    const toNode = (r) => {
+      const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
+      return {
+        storyId: sid !== undefined && refIds.has(sid) ? sid : undefined,
+        code: typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1]),
+        title: typeof story[r[6]] === 'string' ? story[r[6]] : '',
+        kind: (r[11] ?? 0) === 1 ? 'battle' : 'story',
+        time: typeof ts['StoryChapterTimeStamp.' + r[1] + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + r[1] + '.1'] : undefined,
+      }
+    }
+    const nodes = mainLine.map((r) => {
+      const node = toNode(r)
+      const fan = (fanByParent.get(r[2]) ?? []).map(toNode).map((n) => ({ ...n, kind: n.kind === 'battle' ? 'battle' : 'branch' }))
+      return fan.length > 0 ? { ...node, fan } : node
+    })
+    return {
+      chapter: ch,
+      label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',
+      name: typeof chap['StoryChapter.' + ch + '.2'] === 'string' ? chap['StoryChapter.' + ch + '.2'] : '',
+      era: typeof chap['StoryChapter.' + ch + '.3'] === 'string' ? chap['StoryChapter.' + ch + '.3'] : '',
+      nodes,
+    }
   })
   return { chapters }
+}
+
+/** STm01_08_a → stm01_08_a（脚本 id 统一小写） */
+function lowerScriptId(s) {
+  return s.toLowerCase()
 }
 
 function main() {
@@ -467,8 +577,8 @@ function main() {
   writeJson(join(outDir, 'catalog', 'collections.json'), { collections: buildCollections(refs) })
   writeJson(join(outDir, 'stories', 'index.json'), { stories: refs })
 
-  // 主线线路图（story 表：编号 BT*=战斗，StoryChapterTimeStamp=时间胶囊）
-  const topo = buildMainlineTopo(args.lang, refs)
+  // 主线线路图（Story 配置表：ParentStoryId 链 + 战斗/分支/时间胶囊）
+  const topo = buildMainlineTopo(args.lang, args.data, refs)
   if (topo !== null) writeJson(join(outDir, 'catalog', 'mainline-topo.json'), topo)
 
   writeJson(join(outDir, 'manifest.json'), {

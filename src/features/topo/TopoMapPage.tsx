@@ -59,11 +59,15 @@ export function TopoMapPage() {
             <span className="ml-auto text-xs text-ss-ink-faint">{ch.nodes.length} 节点</span>
           </div>
           <div className="overflow-x-auto pb-1">
-            <div className="flex min-w-max items-center">
+            <div className="flex min-w-max items-start">
               {ch.nodes.map((node, i) => (
-                <div key={node.code + i} className="flex items-center">
-                  {i > 0 && <TopoLink className="w-8" />}
-                  <NodeUnit node={node} onOpen={open} />
+                <div key={node.code + String(i)} className="flex items-start">
+                  {i > 0 && <TopoLink className="mt-7 w-8 shrink-0" />}
+                  {/* 每列 = 时间胶囊在顶、节点在下的纵向单元 */}
+                  <div className="flex flex-col items-center gap-1.5">
+                    {node.time !== undefined && <TimePill text={node.time} />}
+                    <NodeUnit node={node} onOpen={open} />
+                  </div>
                 </div>
               ))}
             </div>
@@ -76,8 +80,28 @@ export function TopoMapPage() {
 
 function NodeUnit(props: { node: MainlineNode; onOpen: (id: string) => void }) {
   const node = props.node
-  const inner =
-    node.storyId !== undefined ? (
+  return (
+    <div className="flex items-start gap-2">
+      <NodeCard node={node} onOpen={props.onOpen} />
+      {/* 分支扇形：竖排挂在父节点右侧，不汇合 */}
+      {node.fan !== undefined && node.fan.length > 0 && (
+        <div className="flex flex-col items-center gap-1.5 pt-5">
+          {node.fan.map((f, k) => (
+            <div key={f.code + String(k)} className="flex flex-col items-center gap-1.5">
+              {f.time !== undefined && <TimePill text={f.time} />}
+              <NodeCard node={f} onOpen={props.onOpen} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NodeCard(props: { node: MainlineNode; onOpen: (id: string) => void }) {
+  const node = props.node
+  if (node.storyId !== undefined) {
+    return (
       <button
         type="button"
         onClick={() => props.onOpen(node.storyId!)}
@@ -86,15 +110,11 @@ function NodeUnit(props: { node: MainlineNode; onOpen: (id: string) => void }) {
       >
         <TopoNode code={node.code} title={node.title} variant={node.kind === 'battle' ? 'battle' : 'story'} />
       </button>
-    ) : (
-      <div className="shrink-0" title={node.title + '（无剧本存档）'}>
-        <TopoNode code={node.code} title={node.title} variant={node.kind === 'battle' ? 'battle' : 'story'} />
-      </div>
     )
+  }
   return (
-    <div className="flex items-center gap-1.5">
-      {node.time !== undefined && <TimePill text={node.time} />}
-      {inner}
+    <div className="shrink-0" title={node.title + '（无剧本存档）'}>
+      <TopoNode code={node.code} title={node.title} variant={node.kind === 'battle' ? 'battle' : 'story'} />
     </div>
   )
 }

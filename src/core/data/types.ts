@@ -236,16 +236,18 @@ export interface Diagnostic {
 /* 主线线路图                                                            */
 /* ------------------------------------------------------------------ */
 
-/** 线路图节点：剧情（有脚本可点）或战斗（BT 编号，存目）。 */
+/** 线路图节点：剧情（有脚本可点）或战斗（BT 编号，存目）；可携带分支扇形。 */
 export interface MainlineNode {
   /** 对应 AVG 脚本 id（有则可点击阅读） */
   storyId?: string
   /** 编号（01 / 08A / 终局 / BT03） */
   code: string
   title: string
-  kind: 'story' | 'battle'
+  kind: 'story' | 'battle' | 'branch'
   /** 时间胶囊（StoryChapterTimeStamp） */
   time?: string
+  /** 分支扇形（IsBranch 叶子与并行叶子，挂在其父节点下，不汇合） */
+  fan?: MainlineNode[]
 }
 
 export interface MainlineChapter {

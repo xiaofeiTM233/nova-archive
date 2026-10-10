@@ -10,7 +10,7 @@ import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
 const COL_W = 264
-const ROW_H = 92
+const ROW_H = 75
 const CARD_W = 160
 const CARD_H = 58
 const PAD = 28
@@ -161,16 +161,6 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
     y: PAD + (n.lane - minLane) * ROW_H,
   })
   const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
-  const inDegree = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const e of ch.edges ?? []) m.set(e.to, (m.get(e.to) ?? 0) + 1)
-    return m
-  }, [ch.edges])
-  const outDegree = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const e of ch.edges ?? []) m.set(e.from, (m.get(e.from) ?? 0) + 1)
-    return m
-  }, [ch.edges])
 
   // 顶部时间胶囊：按节点铺（同列多个则并排；BE 的胶囊跟其父同列）
   const colPills = new Map<number, string[]>()
@@ -261,49 +251,23 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             if (a === undefined || b === undefined) return null
             const pa = pos(a)
             const pb = pos(b)
+            // 游戏样式：父卡右中 → 子卡左中，直接斜线（分叉/汇合自然呈 < > 形）
             const x1 = pa.x + CARD_W
             const y1 = pa.y + CARD_H / 2
             const x2 = pb.x
             const y2 = pb.y + CARD_H / 2
-            const inDeg = inDegree.get(e.to) ?? 0
-            const outDeg = outDegree.get(e.from) ?? 0
-            // 分叉：父 → 间隙中点结点 → 张开到各子卡（> 形）
-            // 汇合：各父 → 子卡左侧结点 → 短横线进入（> 形）
-            const fork = outDeg > 1
-            const merge = inDeg > 1
-            const junctionX = fork ? x1 + (x2 - x1) * 0.45 : merge ? x2 - 14 : x2 - 2
-            const junctionY = fork ? y1 : y2
             return (
               <g key={i}>
                 <line
                   x1={x1 + 2}
                   y1={y1}
-                  x2={junctionX}
-                  y2={junctionY}
+                  x2={x2 - 2}
+                  y2={y2}
                   stroke="rgba(255,255,255,0.65)"
                   strokeWidth={1.5}
                 />
-                {fork && junctionX !== x2 - 2 && (
-                  <line
-                    x1={junctionX}
-                    y1={junctionY}
-                    x2={x2 - 2}
-                    y2={y2}
-                    stroke="rgba(255,255,255,0.65)"
-                    strokeWidth={1.5}
-                  />
-                )}
-                {merge && (
-                  <line
-                    x1={junctionX}
-                    y1={junctionY}
-                    x2={x2}
-                    y2={y2}
-                    stroke="rgba(255,255,255,0.65)"
-                    strokeWidth={1.5}
-                  />
-                )}
                 <circle cx={x1 + 2} cy={y1} r={2.5} fill="rgba(255,255,255,0.85)" />
+                <circle cx={x2 - 2} cy={y2} r={2.5} fill="rgba(255,255,255,0.85)" />
               </g>
             )
           })}

@@ -1,4 +1,4 @@
-﻿import { memo, useEffect, useMemo, useRef } from 'react'
+﻿import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
@@ -40,10 +40,17 @@ export function ReaderPage() {
   const restored = useRef(false)
   const programmatic = useRef(false)
   const lastSave = useRef({ t: 0, y: -1 })
+  const [flash, setFlash] = useState<number | null>(null)
+
+  // 检索跳转：?at=beatIdx → 滚动到该句并闪烁高亮（优先于进度恢复）
+  const at = useMemo(() => {
+    const a = params.get('at')
+    return a !== null && /^\d+$/.test(a) ? Number(a) : null
+  }, [params])
 
   // 恢复上次阅读位置
   useEffect(() => {
-    if (ft === null || restored.current) return
+    if (ft === null || restored.current || at !== null) return
     restored.current = true
     const el = scrollRef.current
     if (el !== null && saved !== undefined && saved.idx > 0) {
@@ -53,7 +60,25 @@ export function ReaderPage() {
         programmatic.current = false
       }, 200)
     }
-  }, [ft, saved])
+  }, [ft, saved, at])
+
+  useEffect(() => {
+    if (ft === null || at === null) return
+    restored.current = true
+    const t = window.setTimeout(() => {
+      const el = document.getElementById('beat-' + String(at))
+      if (el !== null) {
+        programmatic.current = true
+        el.scrollIntoView({ block: 'center' })
+        window.setTimeout(() => {
+          programmatic.current = false
+        }, 300)
+        setFlash(at)
+        window.setTimeout(() => setFlash(null), 2400)
+      }
+    }, 80)
+    return () => window.clearTimeout(t)
+  }, [ft, at])
 
   const onScroll = (): void => {
     const el = scrollRef.current
@@ -140,7 +165,19 @@ export function ReaderPage() {
               {ft.meta.episode} {ft.meta.title}
             </p>
           )}
-          {ft !== null && ft.beats.map((b, i) => <BeatCard key={i} b={b} playerName={playerName} />)}
+          {ft !== null &&
+            ft.beats.map((b, i) => (
+              <div
+                key={i}
+                id={'beat-' + String(i)}
+                className={
+                  'rounded-card transition-shadow ' +
+                  (flash === i ? 'ring-2 ring-ss-cyan shadow-pop' : '')
+                }
+              >
+                <BeatCard b={b} playerName={playerName} />
+              </div>
+            ))}
           {ft !== null && ft.beats.length === 0 && (
             <p className="p-4 text-sm text-ss-ink-soft">本篇没有可读台词。</p>
           )}

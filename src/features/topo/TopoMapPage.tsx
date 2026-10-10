@@ -63,11 +63,7 @@ export function TopoMapPage() {
               {ch.nodes.map((node, i) => (
                 <div key={node.code + String(i)} className="flex items-start">
                   {i > 0 && <TopoLink className="mt-7 w-8 shrink-0" />}
-                  {/* 每列 = 时间胶囊在顶、节点在下的纵向单元 */}
-                  <div className="flex flex-col items-center gap-1.5">
-                    {node.time !== undefined && <TimePill text={node.time} />}
-                    <NodeUnit node={node} onOpen={open} />
-                  </div>
+                  <NodeUnit node={node} onOpen={open} />
                 </div>
               ))}
             </div>
@@ -81,13 +77,15 @@ export function TopoMapPage() {
 function NodeUnit(props: { node: MainlineNode; onOpen: (id: string) => void }) {
   const node = props.node
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex flex-col items-center">
+      {node.time !== undefined && <TimePill text={node.time} />}
       <NodeCard node={node} onOpen={props.onOpen} />
-      {/* 分支扇形：竖排挂在父节点右侧，不汇合 */}
+      {/* 分支扇形：竖排挂在父节点正下方（垂直短线连接），不汇合；主线不受影响 */}
       {node.fan !== undefined && node.fan.length > 0 && (
-        <div className="flex flex-col items-center gap-1.5 pt-5">
+        <div className="mt-0.5 flex flex-col items-center">
+          <span className="h-2 w-0.5 bg-white/60" aria-hidden />
           {node.fan.map((f, k) => (
-            <div key={f.code + String(k)} className="flex flex-col items-center gap-1.5">
+            <div key={f.code + String(k)} className="flex flex-col items-center gap-1">
               {f.time !== undefined && <TimePill text={f.time} />}
               <NodeCard node={f} onOpen={props.onOpen} />
             </div>

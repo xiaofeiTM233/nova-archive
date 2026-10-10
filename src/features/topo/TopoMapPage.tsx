@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
@@ -125,7 +125,7 @@ function CodeJumpRow(props: { ch: MainlineChapter; onOpen: (id: string) => void 
   )
 }
 
-/** SA 式线路画布：浅色网格纸 + 白卡节点 + 水平连线 */
+/** SA 式线路画布：浅色网格纸 + 白卡节点 + 水平连线；支持按住拖动平移 */
 function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
   const { ch } = props
   const nodes = ch.nodes
@@ -141,9 +141,48 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
   })
   const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
 
+  // 拖拽平移：按住左键拖动背景即滚动；位移超过阈值则吞掉节点 click
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const dragRef = useRef<{ startX: number; scrollLeft: number; moved: boolean } | null>(null)
+  const [dragging, setDragging] = useState(false)
+
   return (
     <div
-      className="mt-3 overflow-x-auto rounded-game border border-ss-card-border"
+      ref={scrollRef}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        const el = scrollRef.current
+        if (el === null) return
+        dragRef.current = { startX: e.clientX, scrollLeft: el.scrollLeft, moved: false }
+        setDragging(true)
+        el.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const d = dragRef.current
+        const el = scrollRef.current
+        if (d === null || el === null) return
+        const dx = e.clientX - d.startX
+        if (Math.abs(dx) > 5) d.moved = true
+        el.scrollLeft = d.scrollLeft - dx
+      }}
+      onPointerUp={() => {
+        dragRef.current = null
+        setDragging(false)
+      }}
+      onPointerCancel={() => {
+        dragRef.current = null
+        setDragging(false)
+      }}
+      onClickCapture={(e) => {
+        if (dragRef.current?.moved === true) {
+          e.stopPropagation()
+          e.preventDefault()
+        }
+      }}
+      className={
+        'mt-3 overflow-x-auto rounded-game border border-ss-card-border select-none ' +
+        (dragging ? 'cursor-grabbing ' : 'cursor-grab ')
+      }
       style={{
         background:
           'linear-gradient(to right, rgba(11,14,26,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(11,14,26,0.05) 1px, transparent 1px)',

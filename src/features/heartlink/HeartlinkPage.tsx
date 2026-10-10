@@ -189,20 +189,20 @@ function ChatFlow(props: {
           }
 // __HL7__
           if (b.k === 'choice') {
+            // 手机选项 = 玩家侧的候选气泡，与普通气泡同尺寸（游戏内即如此）
             return (
-              <div key={i} className="flex justify-end">
-                <div className="w-56 rounded-game border-2 border-ss-deep/80 bg-ss-deep p-2 shadow-pop">
-                  <div className="space-y-1.5">
-                    {b.options.map((o, oi) => (
-                      <div
-                        key={oi}
-                        className="rounded-card bg-ss-deep-2 px-3 py-2 text-left text-xs font-medium text-white ring-1 ring-white/15"
-                      >
-                        {o.title}
-                      </div>
-                    ))}
+              <div key={i} className="space-y-2.5">
+                {b.options.map((o, oi) => (
+                  <div key={oi} className="flex justify-end">
+                    <div className="relative max-w-[70%] rounded-game rounded-br-sm bg-white px-3.5 py-2 text-sm leading-relaxed text-ss-ink shadow-game ring-1 ring-ss-primary/40">
+                      <span
+                        className="absolute bottom-0 -right-1 size-3 rotate-45 rounded-[2px] bg-white"
+                        aria-hidden
+                      />
+                      {o.title}
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
             )
           }

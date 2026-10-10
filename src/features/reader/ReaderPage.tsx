@@ -96,33 +96,39 @@ export function ReaderPage() {
     <div className="space-y-4">
       <PageBanner title={story?.title || ref.title} />
 
-      <SectionHead n={1} title="关卡信息" />
-      <GamePanel className="p-4">
-        <div className="space-y-1.5 text-sm">
-          <Kv k="所属分类" v={ref.category} />
-          <Kv k="篇目编号" v={ref.orderLabel ?? '-'} />
-          <Kv k="剧本形态" v={story?.entry ?? ref.entry} />
-          <Kv k="剧本 ID" v={story?.id ?? ref.id} mono />
-          {story?.meta?.episodeId !== undefined && <Kv k="集数代号" v={story.meta.episodeId} mono />}
-          <Kv k="命令规模" v={(story?.commands.length ?? ref.commandCount ?? 0) + ' 条'} mono />
+      {/* 卡片一：剧情信息（基本信息 + 官方概要） */}
+      <section className="overflow-hidden rounded-game border border-ss-card-border bg-white shadow-game">
+        <header className="border-b border-ss-row-line bg-ss-tint px-5 py-2.5">
+          <h2 className="text-sm font-bold text-ss-ink-strong">剧情信息</h2>
+        </header>
+        <div className="space-y-2 px-5 py-4 text-sm">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-3">
+            <Kv k="所属分类" v={ref.category} />
+            <Kv k="篇目编号" v={ref.orderLabel ?? '-'} />
+            <Kv k="剧本形态" v={story?.entry ?? ref.entry} />
+            <Kv k="剧本 ID" v={story?.id ?? ref.id} mono />
+            {story?.meta?.episodeId !== undefined && <Kv k="集数代号" v={story.meta.episodeId} mono />}
+            <Kv k="命令规模" v={(story?.commands.length ?? ref.commandCount ?? 0) + ' 条'} mono />
+          </div>
+          {story !== undefined && story.summary !== '' && (
+            <div className="pt-1">
+              <p className="mb-1 text-xs text-ss-ink-faint">官方跳过概要</p>
+              <blockquote className="rounded-r-game border-l-4 border-ss-cyan bg-ss-tint px-4 py-3 font-story text-sm leading-loose text-ss-ink">
+                <MarkupText raw={story.summary} playerName={playerName} />
+              </blockquote>
+            </div>
+          )}
         </div>
-      </GamePanel>
+      </section>
 
-      <SectionHead n={2} title="官方跳过概要" />
-      {story !== undefined && story.summary !== '' ? (
-        <blockquote className="rounded-r-game border-l-4 border-ss-cyan bg-ss-tint px-5 py-3 font-story text-sm leading-loose text-ss-ink">
-          <MarkupText raw={story.summary} playerName={playerName} />
-        </blockquote>
-      ) : (
-        <p className="px-1 text-sm text-ss-ink-faint">本篇没有概要文本。</p>
-      )}
-
-      <SectionHead n={3} title="逐句台词" />
-      <div className="overflow-hidden rounded-game border border-ss-card-border shadow-pop">
-        <div className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-4 py-2.5">
-          <span className="text-sm font-bold tracking-wide text-white">📍 记录</span>
-          <span className="text-white/85">✕</span>
-        </div>
+      {/* 卡片二：剧情记录（青色标题栏 + 台词卡流） */}
+      <section className="overflow-hidden rounded-game border border-ss-card-border bg-white shadow-game">
+        <header className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-5 py-2.5">
+          <h2 className="text-sm font-bold tracking-wide text-white">📍 剧情记录</h2>
+          <span className="text-xs text-white/85">
+            {ft !== null ? ft.beats.length + ' 句' : ''}
+          </span>
+        </header>
         <div
           ref={scrollRef}
           onScroll={onScroll}
@@ -139,30 +145,25 @@ export function ReaderPage() {
             <p className="p-4 text-sm text-ss-ink-soft">本篇没有可读台词。</p>
           )}
         </div>
-      </div>
-      <p className="px-1 text-xs text-ss-ink-faint">
-        阅读位置已自动记忆；主角名可在「设置 → 阅读偏好」修改（替换 ==PLAYER_NAME== 占位符）。
-      </p>
+        <footer className="border-t border-ss-row-line bg-white px-5 py-2 text-xs text-ss-ink-faint">
+          阅读位置已自动记忆 · 主角名可在「设置 → 阅读偏好」修改（替换 ==PLAYER_NAME==）
+        </footer>
+      </section>
     </div>
   )
 }
 // __RP4__
-function SectionHead(props: { n: number; title: string }) {
-  return (
-    <h2 className="mb-1 flex items-center gap-2.5 border-b border-ss-card-border pb-2 text-base font-bold text-ss-ink-strong">
-      <span className="grid size-6 place-items-center rounded-pill border border-ss-card-border bg-ss-tint font-mono text-xs text-ss-ink-soft">
-        {props.n}
-      </span>
-      {props.title}
-    </h2>
-  )
-}
-
 function Kv(props: { k: string; v: string; mono?: boolean }) {
   return (
-    <div className="flex items-baseline">
-      <span className="w-24 shrink-0 text-ss-ink-soft">{props.k}</span>
-      <span className={props.mono === true ? 'rounded-pill border border-ss-card-border bg-ss-tint px-2 py-0.5 font-mono text-xs text-ss-ink' : 'text-ss-ink'}>
+    <div className="flex items-baseline gap-2">
+      <span className="w-20 shrink-0 text-xs text-ss-ink-soft">{props.k}</span>
+      <span
+        className={
+          props.mono === true
+            ? 'rounded-[3px] border border-ss-row-line bg-ss-tint px-1.5 py-0.5 font-mono text-xs text-ss-ink'
+            : 'text-sm text-ss-ink-strong'
+        }
+      >
         {props.v}
       </span>
     </div>

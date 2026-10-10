@@ -73,6 +73,11 @@ const storyRefSchema = z.object({
   tags: z.array(z.string()).optional(),
 })
 
+/** 命令参数：标量或嵌套数组（SetChoiceBegin 等的选项列是嵌套数组），递归定义 */
+const storyParam: z.ZodType<unknown> = z.lazy(() =>
+  z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(storyParam)]),
+)
+
 const storySchema = z.object({
   id: z.string().min(1),
   title: z.string(),
@@ -83,7 +88,7 @@ const storySchema = z.object({
   commands: z.array(
     z.object({
       cmd: z.string().min(1),
-      param: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])),
+      param: z.array(storyParam),
     }),
   ),
   meta: z.unknown().optional(),

@@ -174,33 +174,39 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
   const dragRef = useRef<{ startX: number; scrollLeft: number; moved: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
 
+  // 拖拽平移：window 级监听（不用 pointer capture，避免劫持节点 click）
+  const beginDrag = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0) return
+    const el = scrollRef.current
+    if (el === null) return
+    const start = { startX: e.clientX, scrollLeft: el.scrollLeft, moved: false }
+    dragRef.current = start
+    setDragging(true)
+    const move = (ev: PointerEvent): void => {
+      const dx = ev.clientX - start.startX
+      if (Math.abs(dx) > 5) start.moved = true
+      el.scrollLeft = start.scrollLeft - dx
+    }
+    const up = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      dragRef.current = start.moved ? { ...start, moved: true } : null
+      setDragging(false)
+      // 拖过之后短暂吞掉 click，避免松手误触节点
+      if (start.moved) {
+        window.setTimeout(() => {
+          dragRef.current = null
+        }, 50)
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
   return (
     <div
       ref={scrollRef}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return
-        const el = scrollRef.current
-        if (el === null) return
-        dragRef.current = { startX: e.clientX, scrollLeft: el.scrollLeft, moved: false }
-        setDragging(true)
-        el.setPointerCapture(e.pointerId)
-      }}
-      onPointerMove={(e) => {
-        const d = dragRef.current
-        const el = scrollRef.current
-        if (d === null || el === null) return
-        const dx = e.clientX - d.startX
-        if (Math.abs(dx) > 5) d.moved = true
-        el.scrollLeft = d.scrollLeft - dx
-      }}
-      onPointerUp={() => {
-        dragRef.current = null
-        setDragging(false)
-      }}
-      onPointerCancel={() => {
-        dragRef.current = null
-        setDragging(false)
-      }}
+      onPointerDown={beginDrag}
       onClickCapture={(e) => {
         if (dragRef.current?.moved === true) {
           e.stopPropagation()

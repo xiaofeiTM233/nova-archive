@@ -80,12 +80,12 @@ function NodeUnit(props: { node: MainlineNode; onOpen: (id: string) => void }) {
     <div className="flex flex-col items-center">
       {node.time !== undefined && <TimePill text={node.time} />}
       <NodeCard node={node} onOpen={props.onOpen} />
-      {/* 分支扇形：竖排挂在父节点正下方（垂直短线连接），不汇合；主线不受影响 */}
+      {/* 分支扇形：树状展开——主干从父节点底部中点引出，每条分支独立横向接管，互不相连 */}
       {node.fan !== undefined && node.fan.length > 0 && (
-        <div className="mt-0.5 flex flex-col items-center">
-          <span className="h-2 w-0.5 bg-white/60" aria-hidden />
+        <div className="relative ml-20 mt-0.5 flex flex-col items-start border-l-2 border-white/60 pl-4">
           {node.fan.map((f, k) => (
-            <div key={f.code + String(k)} className="flex flex-col items-center gap-1">
+            <div key={f.code + String(k)} className="relative flex items-center gap-1.5 py-0.5">
+              <span className="absolute -left-4 top-1/2 h-0.5 w-4 bg-white/60" aria-hidden />
               {f.time !== undefined && <TimePill text={f.time} />}
               <NodeCard node={f} onOpen={props.onOpen} />
             </div>

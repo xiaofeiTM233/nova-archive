@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
@@ -151,6 +151,14 @@ function ChatHeader(props: { name: string; signature: string }) {
 }
 
 // __HL6__
+/** 单条消息的播放停留时长（毫秒，除以倍速）。 */
+function beatDelay(b: ReturnType<typeof extractBeats>['beats'][number]): number {
+  if (b.k === 'choice') return 700
+  if (b.k === 'wave' || b.k === 'merge' || b.k === 'branch_open') return 420
+  if (b.k === 'talk' && b.sticker) return 520
+  return 850
+}
+
 function ChatFlow(props: {
   beats: ReturnType<typeof extractBeats>['beats'] | null
   playerName: string
@@ -158,16 +166,83 @@ function ChatFlow(props: {
   contactHue: string
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [visibleCount, setVisibleCount] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const [speed, setSpeed] = useState(1)
+
+  // 换话/换数据 → 重新从零播放
   useEffect(() => {
-    const el = scrollRef.current
-    if (el !== null) el.scrollTop = el.scrollHeight
+    setVisibleCount(0)
+    setPlaying(true)
   }, [props.beats])
 
+  // 逐条推进
+  useEffect(() => {
+    if (props.beats === null || !playing) return
+    if (visibleCount >= props.beats.length) return
+    const delay = beatDelay(props.beats[visibleCount]) / speed
+    const t = setTimeout(() => setVisibleCount((c) => c + 1), delay)
+    return () => clearTimeout(t)
+  }, [props.beats, visibleCount, playing, speed])
+
+  // 播放中跟随滚动到底部
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el !== null && playing) el.scrollTop = el.scrollHeight
+  }, [visibleCount, playing])
+
+  // 数据切换或播放完毕 → 常规滚动兜底
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el !== null && !playing) el.scrollTop = el.scrollHeight
+  }, [props.beats, playing])
+
+  const beats = props.beats
+  const shown = beats === null ? null : beats.slice(0, visibleCount)
+  const done = beats !== null && visibleCount >= beats.length
+
   return (
-    <div ref={scrollRef} className="h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3">
-      {props.beats === null && <p className="p-4 text-sm text-ss-ink-soft">加载中…</p>}
-      {props.beats !== null &&
-        props.beats.map((b, i) => {
+    <div>
+      {/* 播放控制条 */}
+      {beats !== null && (
+        <div className="flex items-center gap-1.5 border-b border-ss-row-line bg-white px-3 py-1.5">
+          <button
+            type="button"
+            onClick={() => (done ? (setVisibleCount(0), setPlaying(true)) : setPlaying(!playing))}
+            className="grid size-6 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105"
+            title={done ? '重新播放' : playing ? '暂停' : '播放'}
+          >
+            {done ? '↻' : playing ? '❚❚' : '▶'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSpeed((s) => (s === 1 ? 2 : s === 2 ? 4 : 1))}
+            className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-primary"
+            title="播放速度"
+          >
+            ×{speed}
+          </button>
+          {!done && (
+            <button
+              type="button"
+              onClick={() => {
+                setPlaying(false)
+                setVisibleCount(beats.length)
+              }}
+              className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-ink-soft"
+            >
+              跳过
+            </button>
+          )}
+          <span className="ml-auto text-10px text-ss-ink-faint">
+            {done ? '已读完' : playing ? '播放中…' : '已暂停'}
+          </span>
+        </div>
+      )}
+      <div ref={scrollRef} className="h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3">
+        {beats === null && <p className="p-4 text-sm text-ss-ink-soft">加载中…</p>}
+        {shown !== null &&
+          shown.map((b, i) => {
           if (b.k === 'talk' && b.channel === 'msg') {
             const mine = b.speakerId !== undefined && props.playerSpeakers.has(b.speakerId)
             if (b.sticker) {
@@ -230,9 +305,10 @@ function ChatFlow(props: {
           }
           return null
         })}
-      {props.beats !== null && props.beats.length === 0 && (
+      {beats !== null && beats.length === 0 && (
         <p className="p-4 text-sm text-ss-ink-soft">本话没有消息。</p>
       )}
+    </div>
     </div>
   )
 }

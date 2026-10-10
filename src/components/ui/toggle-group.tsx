@@ -38,9 +38,12 @@ export function ToggleGroup({ className, ...props }: ToggleGroupProps) {
   return <ToggleGroupPrimitive.Root data-slot="toggle-group" className={cn('flex items-center', className)} {...props} />
 }
 
+type ToggleGroupItemProps = ComponentProps<typeof ToggleGroupPrimitive.Item> &
+  VariantProps<typeof toggleVariants>
+
 export const ToggleGroupItem = forwardRef<
   React.ComponentRef<typeof ToggleGroupPrimitive.Item>,
-  Omit<ComponentProps<typeof ToggleGroupPrimitive.Item>, 'variant'> & VariantProps<typeof toggleVariants>
+  ToggleGroupItemProps
 >(function ToggleGroupItem({ className, variant, size, ...props }, ref) {
   return (
     <ToggleGroupPrimitive.Item

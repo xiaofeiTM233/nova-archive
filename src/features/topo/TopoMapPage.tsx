@@ -93,15 +93,17 @@ export function TopoMapPage() {
   )
 }
 
-/** BE/终局小卡：叠在所属剧情卡正下方（灰蓝底 + 终局徽标） */
+/** BE/终局小卡：叠在所属剧情卡正下方（海军蓝底 + 贴左「终局」徽标占满高） */
 function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
   const b = props.b
   const inner = (
-    <div className="flex h-9 w-full items-center gap-1.5 rounded-[8px] bg-gradient-to-r from-[#46577e] to-[#39496c] px-2 shadow-game ring-1 ring-white/15">
-      <span className="shrink-0 rounded-[4px] bg-white/20 px-1 py-0.5 text-10px font-bold text-white">
+    <div className="flex h-10 w-full items-stretch overflow-hidden rounded-[7px] bg-[#44547d] shadow-game ring-1 ring-white/10">
+      <span className="flex shrink-0 items-center bg-[#364467] px-1.5 text-10px font-bold text-white/95">
         {b.code}
       </span>
-      <span className="truncate text-xs font-semibold text-white/95">{b.title}</span>
+      <span className="flex min-w-0 flex-1 items-center px-2 text-xs font-bold text-white/95">
+        <span className="truncate">{b.title}</span>
+      </span>
     </div>
   )
   if (b.storyId !== undefined) {
@@ -274,7 +276,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               <div
                 className={
                   hasBe
-                    ? 'space-y-1 rounded-card border border-white/45 bg-white/10 p-1.5 shadow-game'
+                    ? 'space-y-1 rounded-[10px] border border-white/55 bg-white/15 p-1 shadow-game'
                     : ''
                 }
               >

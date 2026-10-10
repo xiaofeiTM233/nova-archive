@@ -236,18 +236,28 @@ export interface Diagnostic {
 /* 主线线路图                                                            */
 /* ------------------------------------------------------------------ */
 
-/** 线路图节点：剧情（有脚本可点）或战斗（BT 编号，存目）；可携带分支扇形。 */
+/** 线路图节点（网格布局：depth=列、lane=行，坐标由数据包落盘）。 */
 export interface MainlineNode {
-  /** 对应 AVG 脚本 id（有则可点击阅读） */
+  /** Story 表脚本名（STm01_01） */
+  script: string
+  /** 对应 AVG 脚本 id 小写（有且存在于数据包时可点击阅读） */
   storyId?: string
-  /** 编号（01 / 08A / 终局 / BT03） */
+  /** 编号（01 / 08A / 终局 / BT03 / 幕间 上） */
   code: string
   title: string
-  kind: 'story' | 'battle' | 'branch'
+  /** story=剧情 battle=战斗 memory=追忆（唱片圆卡） */
+  kind: 'story' | 'battle' | 'memory'
   /** 时间胶囊（StoryChapterTimeStamp） */
   time?: string
-  /** 分支扇形（IsBranch 叶子与并行叶子，挂在其父节点下，不汇合） */
-  fan?: MainlineNode[]
+  /** 列（时间线横向） */
+  depth: number
+  /** 行（分叉车道，0=主线） */
+  lane: number
+}
+
+export interface MainlineEdge {
+  from: string
+  to: string
 }
 
 export interface MainlineChapter {
@@ -256,6 +266,7 @@ export interface MainlineChapter {
   name: string
   era: string
   nodes: MainlineNode[]
+  edges: MainlineEdge[]
 }
 
 export interface MainlineTopo {

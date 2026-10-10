@@ -399,12 +399,14 @@ function decodeStoryTable(dataDir) {
 }
 
 /**
- * 主线线路图数据 v2（对齐游戏 ChapterLineCtrl）：
- * - 行来源：Story 配置表（Chapter=权威章节，含 6.5 特别篇=table ch7）
- * - 顺序：ParentStoryId 链的拓扑序（DFS，roots 按「非战斗优先 + 表序」）——
- *   战斗节点按叙事位置穿插（如 ch1 BT01 在 05 与 06 之间）
- * - 分支：IsBranch 节点与同 parent 的并行节点一起挂为父节点的扇形（不汇合）
- * - 时间胶囊：StoryChapterTimeStamp.{rowId}.1；章节名：StoryChapter.{n}.1/2/3
+ * 主线线路图数据 v3（对齐游戏选章网格 + 参考截图）：
+ * - 行来源：Story 配置表（Chapter=权威章节，特别篇=table ch7）
+ * - 网格布局落盘：depth=列（时间线横向），lane=行（分叉车道）
+ *   · depth = 起点最长路分层
+ *   · lane：分叉以父 lane 为中心上下展开（3 分支 → -1/0/+1），汇合回主线
+ *   · IsBranch 节点 = 挂父节点正下方（special，黑金菱形牌，如 真·终局）
+ * - 追忆节点（title 以「追忆」开头）→ kind=memory（唱片圆卡）
+ * - edges：ParentStoryId → 子关系的连线表（渲染 SVG 连线用）
  */
 function buildMainlineTopo(langDir, dataDir, refs) {
   const readJson = (name) => {
@@ -424,6 +426,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
   const byChapter = new Map()
   for (const r of rows) byChapter.set(r[4], [...(byChapter.get(r[4]) ?? []), r])
 
+  const refIds = new Set(refs.map((r) => r.id))
   const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((ch) => {
     const list = byChapter.get(ch)
     const children = new Map()
@@ -432,59 +435,61 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         if (scriptToRow.has(p)) children.set(p, [...(children.get(p) ?? []), r])
       }
     }
-    const placed = new Set()
-    const mainNodes = []
-    const visit = (r) => {
-      if (placed.has(r)) return
-      placed.add(r)
-      mainNodes.push(r)
-      for (const c of children.get(r[2]) ?? []) {
-        if (c.parents.every((p) => scriptToRow.has(p) && placed.has(scriptToRow.get(p)))) visit(c)
+    // depth：起点最长路分层（表序无环）
+    const depthMemo = new Map()
+    const depthOf = (r) => {
+      if (depthMemo.has(r[2])) return depthMemo.get(r[2])
+      depthMemo.set(r[2], 0) // 环保护
+      let d = 0
+      for (const p of r.parents) {
+        const pr = scriptToRow.get(p)
+        if (pr !== undefined) d = Math.max(d, depthOf(pr) + 1)
       }
+      depthMemo.set(r[2], d)
+      return d
     }
-    // roots：无 parents；非战斗优先，再按表序
-    const roots = list.filter((r) => r.parents.length === 0).sort((a, b) => Number(a[11] ?? 0) - Number(b[11] ?? 0) || a.row - b.row)
-    for (const root of roots) visit(root)
-    for (const r of list) visit(r) // 兜底（环等异常）
-    // 扇形：IsBranch 节点，或「同 parent 兄弟 >1 且自身无后继」的叶子并行节点
-    // （有后继的并行腿保留在主线上，按 DFS 路线 A→B 顺序排布）
-    const fanByParent = new Map()
-    const mainLine = []
-    for (const r of mainNodes) {
-      const siblings = children.get(r.parents[r.parents.length - 1] ?? '') ?? []
-      // 叶子 = 无后继，或后继全是汇合节点（其 parents>1，说明走的是别的分支线）
+    // lane：分叉以父 lane 为中心展开（全部孩子一视同仁，无特殊卡）
+    const laneMemo = new Map()
+    const walk = (r, lane) => {
+      if (laneMemo.has(r[2])) return
+      laneMemo.set(r[2], lane)
       const kids = children.get(r[2]) ?? []
-      const isLeaf = kids.length === 0 || kids.every((k) => k.parents.length > 1)
-      const isBranchNode = (r[10] ?? 0) === 1 || (siblings.length > 1 && isLeaf)
-      if (isBranchNode && r.parents.length > 0) {
-        const parentScript = [...r.parents].reverse().find((p) => mainLine.some((m) => m[2] === p)) ?? r.parents[0]
-        fanByParent.set(parentScript, [...(fanByParent.get(parentScript) ?? []), r])
-      } else {
-        mainLine.push(r)
-      }
+      kids.forEach((c, i) => walk(c, lane + i - Math.floor((kids.length - 1) / 2)))
     }
-    const refIds = new Set(refs.map((r) => r.id))
-    const toNode = (r) => {
+    const roots = list.filter((r) => r.parents.length === 0).sort((a, b) => Number(a[11] ?? 0) - Number(b[11] ?? 0) || a.row - b.row)
+    for (const root of roots) walk(root, 0)
+    for (const r of list) {
+      depthOf(r)
+      walk(r, 0)
+    }
+    const nodes = list.map((r) => {
       const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
+      const title = typeof story[r[6]] === 'string' ? story[r[6]] : ''
       return {
+        script: r[2] ?? String(r[1]),
         storyId: sid !== undefined && refIds.has(sid) ? sid : undefined,
         code: typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1]),
-        title: typeof story[r[6]] === 'string' ? story[r[6]] : '',
-        kind: (r[11] ?? 0) === 1 ? 'battle' : 'story',
+        title,
+        kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
         time: typeof ts['StoryChapterTimeStamp.' + r[1] + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + r[1] + '.1'] : undefined,
+        depth: depthMemo.get(r[2]) ?? 0,
+        lane: laneMemo.get(r[2]) ?? 0,
+      }
+    })
+    const nodeByScript = new Map(nodes.map((n) => [n.script, n]))
+    const edges = []
+    for (const r of list) {
+      for (const p of r.parents) {
+        if (nodeByScript.has(p)) edges.push({ from: p, to: r[2] ?? String(r[1]) })
       }
     }
-    const nodes = mainLine.map((r) => {
-      const node = toNode(r)
-      const fan = (fanByParent.get(r[2]) ?? []).map(toNode).map((n) => ({ ...n, kind: n.kind === 'battle' ? 'battle' : 'branch' }))
-      return fan.length > 0 ? { ...node, fan } : node
-    })
     return {
       chapter: ch,
       label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',
       name: typeof chap['StoryChapter.' + ch + '.2'] === 'string' ? chap['StoryChapter.' + ch + '.2'] : '',
       era: typeof chap['StoryChapter.' + ch + '.3'] === 'string' ? chap['StoryChapter.' + ch + '.3'] : '',
       nodes,
+      edges,
     }
   })
   return { chapters }

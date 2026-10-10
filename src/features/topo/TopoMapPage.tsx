@@ -3,10 +3,18 @@ import { useQuery } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
-import { TimePill, TopoNode, TopoLink } from '@/core/ui/primitives/topo-node'
+import { TopoNode } from '@/core/ui/primitives/topo-node'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import type { MainlineNode } from '@/core/data/types'
+import type { MainlineChapter, MainlineNode } from '@/core/data/types'
+
+/** 网格尺寸（对齐游戏选章线路） */
+const COL_W = 212
+const ROW_H = 96
+const CARD_W = 176
+const CARD_H = 58
+const TOP_H = 44 // 顶部时间胶囊行（每列一个）
+const PAD = 20
 
 // __TP2__
 export function TopoMapPage() {
@@ -36,7 +44,7 @@ export function TopoMapPage() {
       <div className="space-y-4">
         <PageBanner title="线路图" />
         <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          数据包不含线路图数据（catalog/mainline-topo.json，需以 --lang 提供文本表重新构建）。
+          数据包不含线路图数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。
         </GamePanel>
       </div>
     )
@@ -49,70 +57,111 @@ export function TopoMapPage() {
   return (
     <div className="space-y-4">
       <PageBanner title="线路图" />
-      <p className="text-xs text-white/70">主线选章 · 一章一条线 · 点击剧情节点进入阅读</p>
+      <p className="text-xs text-white/70">主线剧情 · 一章一条时间线 · 分叉按车道展开 · 点击节点进入阅读</p>
       {chapters.map((ch) => (
-        <GamePanel key={ch.chapter} className="p-4">
-          <div className="mb-3 flex flex-wrap items-baseline gap-2">
-            <h2 className="text-base font-bold text-ss-primary-ink">{ch.label}</h2>
-            {ch.name !== '' && <span className="text-sm font-semibold text-ss-ink-strong">{ch.name}</span>}
-            {ch.era !== '' && <span className="text-xs text-ss-ink-faint">{ch.era}</span>}
-            <span className="ml-auto text-xs text-ss-ink-faint">{ch.nodes.length} 节点</span>
-          </div>
-          <div className="overflow-x-auto pb-1">
-            <div className="flex min-w-max items-start">
-              {ch.nodes.map((node, i) => (
-                <div key={node.code + String(i)} className="flex items-start">
-                  {i > 0 && <TopoLink className="mt-7 w-8 shrink-0" />}
-                  <NodeUnit node={node} onOpen={open} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </GamePanel>
+        <ChapterLine key={ch.chapter} ch={ch} onOpen={open} />
       ))}
     </div>
   )
 }
 
-function NodeUnit(props: { node: MainlineNode; onOpen: (id: string) => void }) {
-  const node = props.node
+function ChapterLine(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
+  const { ch } = props
+  const maxDepth = Math.max(0, ...ch.nodes.map((n) => n.depth))
+  const minLane = Math.min(0, ...ch.nodes.map((n) => n.lane))
+  const maxLane = Math.max(0, ...ch.nodes.map((n) => n.lane))
+  const width = PAD * 2 + (maxDepth + 1) * COL_W
+  const height = TOP_H + PAD * 2 + (maxLane - minLane + 1) * ROW_H
+
+  const pos = (n: MainlineNode): { x: number; y: number } => ({
+    x: PAD + n.depth * COL_W,
+    y: TOP_H + PAD + (n.lane - minLane) * ROW_H,
+  })
+  const byScript = new Map(ch.nodes.map((n) => [n.script, n]))
+
+  // 每列顶部时间胶囊：取该列节点的的时间（主线 lane0 优先，否则首个有时间的）
+  const colTime = new Map<number, string>()
+  for (const n of [...ch.nodes].sort((a, b) => Math.abs(a.lane) - Math.abs(b.lane))) {
+    if (n.time === undefined) continue
+    if (!colTime.has(n.depth)) colTime.set(n.depth, n.time)
+  }
+
   return (
-    <div className="flex flex-col items-center">
-      {node.time !== undefined && <TimePill text={node.time} />}
-      <NodeCard node={node} onOpen={props.onOpen} />
-      {/* 分支扇形：树状展开——主干从父节点底部中点引出，每条分支独立横向接管，互不相连 */}
-      {node.fan !== undefined && node.fan.length > 0 && (
-        <div className="relative ml-20 mt-0.5 flex flex-col items-start border-l-2 border-white/60 pl-4">
-          {node.fan.map((f, k) => (
-            <div key={f.code + String(k)} className="relative flex items-center gap-1.5 py-0.5">
-              <span className="absolute -left-4 top-1/2 h-0.5 w-4 bg-white/60" aria-hidden />
-              {f.time !== undefined && <TimePill text={f.time} />}
-              <NodeCard node={f} onOpen={props.onOpen} />
+    <GamePanel key={ch.chapter} className="p-4">
+      <div className="mb-3 flex flex-wrap items-baseline gap-2">
+        <h2 className="text-base font-bold text-ss-primary-ink">{ch.label}</h2>
+        {ch.name !== '' && <span className="text-sm font-semibold text-ss-ink-strong">{ch.name}</span>}
+        {ch.era !== '' && <span className="text-xs text-ss-ink-faint">{ch.era}</span>}
+        <span className="ml-auto text-xs text-ss-ink-faint">{ch.nodes.length} 节点</span>
+      </div>
+      <div className="overflow-x-auto pb-2">
+        <div className="relative" style={{ width, height }}>
+          {/* 连线层 */}
+          <svg className="absolute inset-0" width={width} height={height}>
+            {ch.edges.map((e, i) => {
+              const a = byScript.get(e.from)
+              const b = byScript.get(e.to)
+              if (a === undefined || b === undefined) return null
+              const pa = pos(a)
+              const pb = pos(b)
+              const x1 = pa.x + CARD_W
+              const y1 = pa.y + CARD_H / 2
+              const x2 = pb.x
+              const y2 = pb.y + CARD_H / 2
+              const mx = (x1 + x2) / 2
+              return (
+                <path
+                  key={i}
+                  d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.55)"
+                  strokeWidth={2}
+                />
+              )
+            })}
+          </svg>
+          {/* 顶部时间胶囊（每列一个） */}
+          {[...colTime.entries()].map(([d, t]) => (
+            <div
+              key={d}
+              className="absolute"
+              style={{ left: PAD + d * COL_W, top: 6, width: CARD_W }}
+            >
+              <span className="block rounded-pill bg-white/20 px-2 py-0.5 text-center text-10px text-white/95">
+                {t}
+              </span>
             </div>
           ))}
+          {/* 节点层 */}
+          {ch.nodes.map((n) => {
+            const p = pos(n)
+            const clickable = n.storyId !== undefined
+            const card = (
+              <TopoNode code={n.code} title={n.title} variant={n.kind === 'battle' ? 'battle' : 'story'} />
+            )
+            return (
+              <div
+                key={n.script}
+                className="absolute"
+                style={{ left: p.x, top: p.y, width: CARD_W }}
+                title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
+              >
+                {clickable ? (
+                  <button
+                    type="button"
+                    onClick={() => props.onOpen(n.storyId!)}
+                    className="block cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
+                  >
+                    {card}
+                  </button>
+                ) : (
+                  <div className="cursor-default">{card}</div>
+                )}
+              </div>
+            )
+          })}
         </div>
-      )}
-    </div>
-  )
-}
-
-function NodeCard(props: { node: MainlineNode; onOpen: (id: string) => void }) {
-  const node = props.node
-  if (node.storyId !== undefined) {
-    return (
-      <button
-        type="button"
-        onClick={() => props.onOpen(node.storyId!)}
-        className="shrink-0 cursor-pointer text-left transition-transform hover:scale-[1.05] focus-visible:outline-2 focus-visible:outline-ss-cyan"
-        title={node.title}
-      >
-        <TopoNode code={node.code} title={node.title} variant={node.kind === 'battle' ? 'battle' : 'story'} />
-      </button>
-    )
-  }
-  return (
-    <div className="shrink-0" title={node.title + '（无剧本存档）'}>
-      <TopoNode code={node.code} title={node.title} variant={node.kind === 'battle' ? 'battle' : 'story'} />
-    </div>
+      </div>
+    </GamePanel>
   )
 }

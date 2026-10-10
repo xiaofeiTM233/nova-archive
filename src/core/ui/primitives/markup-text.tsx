@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react'
+﻿import { memo, useMemo, useState } from 'react'
 
 import { parseMarkup, splitVariants, type MarkupPlaceholders, type RtkNode } from '@/core/parse/markup'
 
@@ -39,7 +39,11 @@ function NodeList(props: { nodes: RtkNode[]; ph: MarkupPlaceholders }) {
 
 // __MT_C__
 /** 富文本渲染：魔术字 + Unity 标记 + Ruby 注音 + 占位符；多变体提供切换。 */
-export function MarkupText(props: { raw: string; playerName: string; className?: string }) {
+export const MarkupText = memo(function MarkupText(props: {
+  raw: string
+  playerName: string
+  className?: string
+}) {
   const ph: MarkupPlaceholders = useMemo(
     () => ({ PLAYER_NAME: props.playerName }),
     [props.playerName],
@@ -70,4 +74,4 @@ export function MarkupText(props: { raw: string; playerName: string; className?:
       <NodeList nodes={nodes} ph={ph} />
     </span>
   )
-}
+})

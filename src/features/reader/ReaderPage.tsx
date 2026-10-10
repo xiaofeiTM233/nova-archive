@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef } from 'react'
+﻿import { memo, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
@@ -37,6 +37,8 @@ export function ReaderPage() {
   )
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const restored = useRef(false)
+  const programmatic = useRef(false)
+  const lastSave = useRef({ t: 0, y: -1 })
 
   // 恢复上次阅读位置
   useEffect(() => {
@@ -44,17 +46,26 @@ export function ReaderPage() {
     restored.current = true
     const el = scrollRef.current
     if (el !== null && saved !== undefined && saved.idx > 0) {
+      programmatic.current = true
       el.scrollTop = saved.idx
+      window.setTimeout(() => {
+        programmatic.current = false
+      }, 200)
     }
   }, [ft, saved])
 
   const onScroll = (): void => {
     const el = scrollRef.current
-    if (el === null || storyId === null) return
+    if (el === null || storyId === null || programmatic.current) return
+    const y = Math.round(el.scrollTop)
+    const now = Date.now()
+    // 节流：400ms 内且位移小于 48px 不落盘，避免滚动时高频写存与整页重渲染
+    if (now - lastSave.current.t < 400 && Math.abs(y - lastSave.current.y) < 48) return
+    lastSave.current = { t: now, y }
     useReaderStore.getState().saveProgress(storyId, {
-      idx: Math.round(el.scrollTop),
+      idx: y,
       picks: {},
-      updatedAt: Date.now(),
+      updatedAt: now,
     })
   }
 
@@ -145,7 +156,10 @@ function Kv(props: { k: string; v: string; mono?: boolean }) {
 }
 
 // __RP5__
-function BeatCard(props: { b: ReturnType<typeof extractBeats>['beats'][number]; playerName: string }) {
+const BeatCard = memo(function BeatCard(props: {
+  b: ReturnType<typeof extractBeats>['beats'][number]
+  playerName: string
+}) {
   const b = props.b
   if (b.k === 'talk') {
     return (
@@ -221,4 +235,4 @@ function BeatCard(props: { b: ReturnType<typeof extractBeats>['beats'][number]; 
     )
   }
   return <p className="py-1 text-center text-xs text-ss-ink-faint">— 分段 {b.no} —</p>
-}
+})

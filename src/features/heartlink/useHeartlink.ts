@@ -62,5 +62,5 @@ export function useHeartlinkCatalog(): {
       return a.contact.id.localeCompare(b.contact.id)
     })
     return { conversations, loaded: contactsData !== undefined }
-  }, [storyIndexData, contactsData, contactsQ.isSuccess])
+  }, [storyIndexData, contactsData])
 }

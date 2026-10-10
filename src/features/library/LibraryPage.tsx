@@ -63,7 +63,7 @@ export function LibraryPage() {
                       </Link>
                       {s.hasBranch === true && (
                         <Link
-                          to={`/graph?story=${encodeURIComponent(s.id)}`}
+                          to={`/branch?story=${encodeURIComponent(s.id)}`}
                           title="分支拓扑"
                           className="shrink-0 rounded-pill px-1.5 py-1 text-xs text-ss-ink-faint transition-colors hover:bg-ss-tint hover:text-ss-primary"
                         >

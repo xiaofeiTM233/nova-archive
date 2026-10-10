@@ -121,7 +121,7 @@ export function ReaderPage() {
     <div className="space-y-4">
       <PageBanner title={story?.title || ref.title}>
         <Link
-          to={'/graph?story=' + encodeURIComponent(ref.id)}
+          to={'/branch?story=' + encodeURIComponent(ref.id)}
           className="rounded-pill bg-white/15 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/25"
         >
           分支拓扑 ↗

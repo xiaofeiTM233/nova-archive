@@ -8,8 +8,9 @@ import { LibraryPage } from '@/features/library/LibraryPage'
 import { ReaderPage } from '@/features/reader/ReaderPage'
 import { SearchPage } from '@/features/search/SearchPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { TopoMapPage } from '@/features/topo/TopoMapPage'
 
-// 分支拓扑按需加载（含 SVG 布局逻辑，非首屏必需）
+// 单篇分支 DAG 按需加载（含 SVG 布局逻辑，非首屏必需）
 const BranchGraphPage = lazy(() =>
   import('@/features/branch-graph/BranchGraphPage').then((m) => ({ default: m.BranchGraphPage })),
 )
@@ -22,7 +23,8 @@ export function AppRoutes() {
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/reader" element={<ReaderPage />} />
         <Route path="/heartlink" element={<HeartlinkPage />} />
-        <Route path="/graph" element={<BranchGraphPage />} />
+        <Route path="/graph" element={<TopoMapPage />} />
+        <Route path="/branch" element={<BranchGraphPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/style" element={<StylePage />} />
         <Route path="/settings" element={<SettingsPage />} />

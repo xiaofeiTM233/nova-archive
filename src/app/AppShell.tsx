@@ -7,7 +7,7 @@ const NAV_ITEMS = [
   { to: '/library', label: '档案库' },
   { to: '/reader', label: '阅读器' },
   { to: '/heartlink', label: '心链' },
-  { to: '/graph', label: '拓扑' },
+  { to: '/graph', label: '线路图' },
   { to: '/search', label: '搜索' },
   { to: '/style', label: '风格' },
   { to: '/settings', label: '设置' },

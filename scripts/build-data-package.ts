@@ -462,7 +462,14 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         lanesKids.length === 2
           ? [-1, 1]
           : lanesKids.map((_, i) => i - Math.floor((lanesKids.length - 1) / 2))
-      lanesKids.forEach((c, i) => walk(c, lane + offsets[i]))
+      lanesKids.forEach((c, i) => {
+        // 多父汇合点：等全部父节点就位后，取父节点车道的平均值（居中于各分支之间）
+        if (c.parents.every((p) => scriptToRow.has(p) && laneMemo.has(p))) {
+          const pl = c.parents.map((p) => laneMemo.get(p) ?? 0)
+          const target = c.parents.length > 1 ? pl.reduce((s, v) => s + v, 0) / pl.length : lane + offsets[i]
+          walk(c, target)
+        }
+      })
       if (bes.length > 0) beByParent.set(r[2], bes)
     }
     const roots = list.filter((r) => r.parents.length === 0).sort((a, b) => Number(a[11] ?? 0) - Number(b[11] ?? 0) || a.row - b.row)

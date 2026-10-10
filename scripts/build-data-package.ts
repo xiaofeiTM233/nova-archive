@@ -448,13 +448,22 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       depthMemo.set(r[2], d)
       return d
     }
-    // lane：分叉以父 lane 为中心展开（全部孩子一视同仁，无特殊卡）
+    // lane：非 BE 孩子以父 lane 为中心展开；IsBranch(BE/终局) 叠在父卡正下方（不占车道）
     const laneMemo = new Map()
+    const beByParent = new Map()
     const walk = (r, lane) => {
       if (laneMemo.has(r[2])) return
       laneMemo.set(r[2], lane)
       const kids = children.get(r[2]) ?? []
-      kids.forEach((c, i) => walk(c, lane + i - Math.floor((kids.length - 1) / 2)))
+      const lanesKids = kids.filter((k) => (k[10] ?? 0) !== 1)
+      const bes = kids.filter((k) => (k[10] ?? 0) === 1)
+      // 2 分叉 → 上下对称展开（-1/+1）；其余居中分布
+      const offsets =
+        lanesKids.length === 2
+          ? [-1, 1]
+          : lanesKids.map((_, i) => i - Math.floor((lanesKids.length - 1) / 2))
+      lanesKids.forEach((c, i) => walk(c, lane + offsets[i]))
+      if (bes.length > 0) beByParent.set(r[2], bes)
     }
     const roots = list.filter((r) => r.parents.length === 0).sort((a, b) => Number(a[11] ?? 0) - Number(b[11] ?? 0) || a.row - b.row)
     for (const root of roots) walk(root, 0)
@@ -462,7 +471,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       depthOf(r)
       walk(r, 0)
     }
-    const nodes = list.map((r) => {
+    const toNode = (r) => {
       const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
       const title = typeof story[r[6]] === 'string' ? story[r[6]] : ''
       return {
@@ -475,12 +484,20 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         depth: depthMemo.get(r[2]) ?? 0,
         lane: laneMemo.get(r[2]) ?? 0,
       }
+    }
+    const nodes = list.map((r) => {
+      const node = toNode(r)
+      const bes = beByParent.get(r[2])
+      return bes !== undefined ? { ...node, be: bes.map(toNode) } : node
     })
+    const beScripts = new Set([...beByParent.values()].flat().map((r) => r[2] ?? String(r[1])))
     const nodeByScript = new Map(nodes.map((n) => [n.script, n]))
     const edges = []
     for (const r of list) {
+      const target = r[2] ?? String(r[1])
+      if (beScripts.has(target)) continue // BE 叠在父卡内，不画连线
       for (const p of r.parents) {
-        if (nodeByScript.has(p)) edges.push({ from: p, to: r[2] ?? String(r[1]) })
+        if (nodeByScript.has(p)) edges.push({ from: p, to: target })
       }
     }
     return {

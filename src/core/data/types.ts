@@ -253,6 +253,8 @@ export interface MainlineNode {
   depth: number
   /** 行（分叉车道，0=主线） */
   lane: number
+  /** BE/终局（IsBranch）：叠在本卡正下方的小卡，与本卡同框，不占车道、不汇合 */
+  be?: MainlineNode[]
 }
 
 export interface MainlineEdge {

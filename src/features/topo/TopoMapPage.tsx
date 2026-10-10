@@ -93,6 +93,36 @@ export function TopoMapPage() {
   )
 }
 
+/** BE/终局小卡：叠在所属剧情卡正下方（灰蓝底 + 终局徽标） */
+function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
+  const b = props.b
+  const inner = (
+    <div className="flex h-9 w-full items-center gap-1.5 rounded-[8px] bg-gradient-to-r from-[#46577e] to-[#39496c] px-2 shadow-game ring-1 ring-white/15">
+      <span className="shrink-0 rounded-[4px] bg-white/20 px-1 py-0.5 text-10px font-bold text-white">
+        {b.code}
+      </span>
+      <span className="truncate text-xs font-semibold text-white/95">{b.title}</span>
+    </div>
+  )
+  if (b.storyId !== undefined) {
+    return (
+      <button
+        type="button"
+        onClick={() => props.onOpen(b.storyId!)}
+        className="block w-full cursor-pointer text-left transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-ss-cyan"
+        title={b.title}
+      >
+        {inner}
+      </button>
+    )
+  }
+  return (
+    <div className="w-full cursor-default opacity-90" title={b.title + '（无剧本存档）'}>
+      {inner}
+    </div>
+  )
+}
+
 function CodeJumpRow(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1">
@@ -130,10 +160,15 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
   })
   const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
 
-  const colTime = new Map<number, string>()
-  for (const n of [...nodes].sort((a, b) => Math.abs(a.lane) - Math.abs(b.lane))) {
-    if (n.time === undefined) continue
-    if (!colTime.has(n.depth)) colTime.set(n.depth, n.time)
+  // 顶部时间胶囊：按节点铺（同列多个则并排；BE 的胶囊跟其父同列）
+  const colPills = new Map<number, string[]>()
+  const pushPill = (depth: number, t: string | undefined): void => {
+    if (t === undefined) return
+    colPills.set(depth, [...(colPills.get(depth) ?? []), t])
+  }
+  for (const n of nodes) {
+    pushPill(n.depth, n.time)
+    for (const b of n.be ?? []) pushPill(n.depth, b.time)
   }
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -187,15 +222,20 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
       }}
     >
       <div className="relative" style={{ width, height, minWidth: '100%' }}>
-        {[...colTime.entries()].map(([d, t]) => (
+        {[...colPills.entries()].map(([d, times]) => (
           <div
             key={'t' + String(d)}
-            className="absolute flex justify-center"
-            style={{ left: PAD + d * COL_W, top: 4, width: CARD_W }}
+            className="absolute flex items-center gap-1"
+            style={{ left: PAD + d * COL_W - 10, top: 4, width: COL_W + 20 }}
           >
-            <span className="rounded-pill bg-ss-deep/60 px-2.5 py-0.5 text-10px font-medium text-white/95 ring-1 ring-white/15">
-              {t}
-            </span>
+            {times.map((t, k) => (
+              <span
+                key={k}
+                className="whitespace-nowrap rounded-pill bg-ss-deep/60 px-2 py-0.5 text-10px font-medium text-white/95 ring-1 ring-white/15"
+              >
+                {t}
+              </span>
+            ))}
           </div>
         ))}
         <svg className="absolute inset-0" width={width} height={height}>
@@ -239,6 +279,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
         {nodes.map((n) => {
           const p = pos(n)
           const clickable = n.storyId !== undefined
+          const hasBe = (n.be?.length ?? 0) > 0
           const card = <TopoNode code={n.code} title={n.title} variant={n.kind === 'battle' ? 'battle' : 'story'} />
           return (
             <div
@@ -247,19 +288,31 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               style={{ left: p.x, top: p.y, width: CARD_W }}
               title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
             >
-              {clickable ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    props.onOpen(n.storyId!)
-                  }}
-                  className="block cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
-                >
-                  {card}
-                </button>
-              ) : (
-                <div className="cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
-              )}
+              <div
+                className={
+                  hasBe
+                    ? 'space-y-1 rounded-card border border-white/35 bg-white/5 p-1'
+                    : ''
+                }
+              >
+                {clickable ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      props.onOpen(n.storyId!)
+                    }}
+                    className="block w-full cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
+                  >
+                    {card}
+                  </button>
+                ) : (
+                  <div className="w-full cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
+                )}
+                {/* BE/终局：叠在所属剧情卡正下方的小卡（同框，不占车道、不汇合） */}
+                {n.be?.map((b) => (
+                  <BeCard key={b.script} b={b} onOpen={props.onOpen} />
+                ))}
+              </div>
             </div>
           )
         })}

@@ -121,14 +121,7 @@ export function ReaderPage() {
 // __RP3__
   return (
     <div className="space-y-4">
-      <PageBanner title={story?.title || ref.title}>
-        <Link
-          to={'/branch?story=' + encodeURIComponent(ref.id)}
-          className="rounded-pill bg-white/15 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/25"
-        >
-          分支拓扑 ↗
-        </Link>
-      </PageBanner>
+      <PageBanner title={story?.title || ref.title} />
 
       {/* 卡片一：剧情信息（基本信息 + 官方概要） */}
       <Card className="overflow-hidden shadow-game">

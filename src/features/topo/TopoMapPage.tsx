@@ -90,10 +90,6 @@ export function TopoMapPage() {
 
             {/* 线路：直接铺在页面渐变底上（风格页同款） */}
             <LineCanvas ch={activeCh} onOpen={open} />
-
-            <p className="text-xs text-white/70">
-              图例：白卡 = 剧情节点（点击阅读）；青渐变卡 + 剑标 = 战斗关卡；灰化 = 无剧本存档；顶部胶囊 = 剧情内时间。
-            </p>
           </>
         )
       )}

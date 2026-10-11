@@ -145,7 +145,7 @@ function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
   const inner = (
     // 配色对齐 StoryCard 海报卡语言（深蓝令牌底 + 白字），不再用硬编码 hex
     <div className="flex h-10 w-full items-stretch overflow-hidden rounded-[7px] bg-ss-deep shadow-game ring-1 ring-white/15">
-      <span className="flex shrink-0 items-center bg-ss-deep-2 px-1.5 text-[9px] font-normal text-white/90">
+      <span className="flex shrink-0 items-center bg-ss-deep-2 px-1.5 text-xs font-normal text-white/90">
         {b.code}
       </span>
       <span className="flex min-w-0 flex-1 items-center px-2 text-xs font-bold text-white/95">
@@ -334,25 +334,25 @@ function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
   return createPortal(
     <div
       role="tooltip"
-      className="fixed z-50 w-64 -translate-x-1/2 rounded-card bg-ss-deep/95 p-3 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
+      className="fixed z-50 w-48 -translate-x-1/2 rounded-card bg-ss-deep/95 px-2.5 py-2 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
       style={style}
     >
       {n.image !== undefined && (
-        <img src={n.image} alt="" className="mb-2 aspect-video w-full rounded-[6px] object-cover" />
+        <img src={n.image} alt="" className="mb-1.5 aspect-video w-full rounded-[5px] object-cover" />
       )}
-      <div className="flex items-baseline gap-1.5">
-        <span className="text-base font-black text-ss-cyan">{n.code}</span>
-        <span className="min-w-0 truncate text-sm font-bold">{n.title}</span>
+      <div className="flex items-baseline gap-1">
+        <span className="text-sm font-black text-ss-cyan">{n.code}</span>
+        <span className="min-w-0 truncate text-xs font-bold">{n.title}</span>
       </div>
       {n.time !== undefined && (
-        <div className="mt-1.5">
+        <div className="mt-1">
           <TimePill text={n.time} />
         </div>
       )}
       {n.desc !== undefined && n.desc !== '' && (
-        <p className="mt-1.5 text-xs leading-relaxed text-white/85">{n.desc}</p>
+        <p className="mt-1 text-11px leading-snug text-white/85">{n.desc}</p>
       )}
-      {n.storyId === undefined && <p className="mt-1.5 text-10px text-white/50">（无剧本存档）</p>}
+      {n.storyId === undefined && <p className="mt-1 text-10px text-white/50">（无剧本存档）</p>}
     </div>,
     document.body,
   )

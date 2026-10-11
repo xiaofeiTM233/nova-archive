@@ -424,12 +424,15 @@ function buildMainlineTopo(langDir, dataDir, refs) {
     const v = ts['StoryChapterTimeStamp.' + id + '.1']
     return typeof v === 'string' && v !== '' ? v : undefined
   }
-  // 该行的时间键：仅当 f3 存在且与行 Id 同章段（百位相同）时采信 f3（ch10 的 B/C 线映射语义）；
+  // 该行的时间键：仅当 f3 存在、与行 Id 同章段且 ts 行存在时才采信（ch10 的 B/C 线映射语义）；
   // 其余章的 f3 语义不同（可能指向别章 ts 行），一律用行 Id
   const tsIdOf = (r) => {
-    const id = Number(r[1])
-    const f3 = Number(r[3])
-    return r[3] !== undefined && !Number.isNaN(f3) && Math.floor(f3 / 100) === Math.floor(id / 100) ? r[3] : r[1]
+    if (r[3] !== undefined) {
+      const id = Number(r[1])
+      const f3 = Number(r[3])
+      if (!Number.isNaN(f3) && Math.floor(f3 / 100) === Math.floor(id / 100) && tsOf(r[3]) !== undefined) return r[3]
+    }
+    return r[1]
   }
   const rows = decodeStoryTable(dataDir)
   if (rows === null || rows.length === 0) return null
@@ -520,32 +523,66 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       }
     }
     const beScripts = new Set([...beByParent.values()].flat().map((r) => r[2] ?? String(r[1])))
-    // 列位 = 剧情时间轴（游戏内规则）：同一时间戳的节点同列（如平行话 A/B、跨车道同时事件），
-    // 编号不参与对齐（游戏里 04A 与 02C 可同列）。缺时间的节点（文本表未配 B/C 线）回退「父列+1」顺延，
-    // 同名 code（追忆等）合列。列号不压缩——空列由连线跨过。
+    // 列位分两套章规则（游戏内实测）：
+    // · f3 章（如表 ch10，行带合法 f3=同章 tsId）：列 = 相同 f3 的节点同列（B/C 线与 A 线对齐，编号不对齐）
+    // · 无 f3 章（ch1-9）：同编号（08A/08B/08C）合列；组序 = 组内最小行 Id；列胶囊 = 组内表序最后 own 时间
+    // 无时间/无组的行回退「父列+1」；特别篇无链条则按表序递增。列号不压缩——空列由连线跨过。
     const colSeq = (() => {
       const m = new Map()
       const keyOf = (r) => r[2] ?? String(r[1])
-      // 排序/分组时间：同章段 f3 优先，否则行 Id
-      const timeOf = (r) => tsOf(tsIdOf(r))
-      const nonBe = list.filter((r) => beScripts.has(keyOf(r)) === false)
-      // 1) 有时间：按时间文本分组；组序 = 组内最小 tsId（tsId 与时间严格递增对应）
-      const tGroups = new Map()
-      for (const r of nonBe) {
-        const t = timeOf(r)
-        if (t === undefined) continue
-        const g = tGroups.get(t) ?? { tsId: Infinity, rows: [], label: t }
-        g.tsId = Math.min(g.tsId, Number(tsIdOf(r)) || Infinity)
-        g.rows.push(r)
-        tGroups.set(t, g)
+      const codeKey = (r) => {
+        const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
+        return code.replace(/[A-Za-z]+$/, '') || code
       }
-      const tSorted = [...tGroups.values()].sort((a, b) => a.tsId - b.tsId || a.rows[0].row - b.rows[0].row)
+      const hasValidF3 = (r) => {
+        if (r[3] === undefined) return false
+        const id = Number(r[1])
+        const f3 = Number(r[3])
+        if (Number.isNaN(f3) || Math.floor(f3 / 100) !== Math.floor(id / 100)) return false
+        return tsOf(r[3]) !== undefined
+      }
+      const nonBe = list.filter((r) => beScripts.has(keyOf(r)) === false)
+      const useF3 = nonBe.some(hasValidF3)
       const colTimes = []
-      tSorted.forEach((g, i) => {
-        colTimes[i] = [g.label]
-        g.rows.forEach((r) => m.set(keyOf(r), i))
-      })
-      // 2) 无时间：父列+1（递归），同 code 合列
+      if (useF3) {
+        // f3 模式：相同合法 f3 → 同列；列序 = f3 数值
+        const groups = new Map()
+        for (const r of nonBe) {
+          if (hasValidF3(r) === false) continue
+          const g = groups.get(r[3]) ?? []
+          g.push(r)
+          groups.set(r[3], g)
+        }
+        ;[...groups.entries()]
+          .sort((a, b) => Number(a[0]) - Number(b[0]) || a[1][0].row - b[1][0].row)
+          .forEach(([tid, rows], i) => {
+            const label = tsOf(tid)
+            colTimes[i] = label !== undefined ? [label] : []
+            rows.forEach((r) => m.set(keyOf(r), i))
+          })
+      } else {
+        // 编号合组模式：同编号合列；组序 = 组内最小行 Id；胶囊 = 组内表序最后 own 时间（如 08 组 17:45）
+        const groups = new Map()
+        for (const r of nonBe) {
+          const ck = codeKey(r)
+          const g = groups.get(ck) ?? []
+          g.push(r)
+          groups.set(ck, g)
+        }
+        ;[...groups.values()]
+          .map((rows) => ({ rows, minId: Math.min(...rows.map((r) => Number(r[1]))) }))
+          .sort((a, b) => a.minId - b.minId || a.rows[0].row - b.rows[0].row)
+          .forEach((g, i) => {
+            let label
+            for (const r of g.rows) {
+              const t = tsOf(r[1])
+              if (t !== undefined) label = t
+            }
+            colTimes[i] = label !== undefined ? [label] : []
+            g.rows.forEach((r) => m.set(keyOf(r), i))
+          })
+      }
+      // fallback：未分到组的行（无 f3 且无 own 时间的，如追忆/无时间戳行）——父列+1（递归）
       const colOf = (s, seen) => {
         const r = scriptToRow.get(s)
         if (r === undefined) return undefined
@@ -554,10 +591,6 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         if (seen.has(k)) return undefined
         seen.add(k)
         return assign(r, seen)
-      }
-      const codeKey = (r) => {
-        const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
-        return code.replace(/[A-Za-z]+$/, '') || code
       }
       const codeGroups = new Map()
       let maxAssigned = -1

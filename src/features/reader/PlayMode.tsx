@@ -313,9 +313,6 @@ export function PlayMode(props: {
           return null
         })}
       </div>
-      <footer className="border-t border-ss-row-line bg-white px-5 py-2 text-xs text-ss-ink-faint">
-        播放进度与所选分支已记忆 · 「↻」从头重播可重选分支 · 主角名在「设置 → 阅读偏好」修改
-      </footer>
     </Card>
   )
 }

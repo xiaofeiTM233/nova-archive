@@ -299,9 +299,6 @@ export function ReaderPage() {
             <p className="p-4 text-sm text-ss-ink-soft">本篇没有可读台词。</p>
           )}
         </div>
-        <footer className="border-t border-ss-row-line bg-white px-5 py-2 text-xs text-ss-ink-faint">
-          阅读位置已自动记忆 · 主角名可在「设置 → 阅读偏好」修改（替换 ==PLAYER_NAME==）
-        </footer>
           </>
         )}
       </Card>

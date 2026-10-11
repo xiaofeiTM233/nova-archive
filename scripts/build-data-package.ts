@@ -262,7 +262,7 @@ function decodeChatTable(dataDir) {
   if (dataDir === undefined) return result
   let binName = null
   for (const f of readdirSync(dataDir)) {
-    if (!f.endsWith('.bin')) continue
+    if (!/\.(bin|bytes)$/.test(f)) continue
     const t = readFileSync(join(dataDir, f)).toString('latin1')
     const uniq = new Set([...t.matchAll(/PM\d{5}/g)].map((m) => m[0]))
     if (uniq.size >= 3) {
@@ -349,7 +349,7 @@ function decodeStoryTable(dataDir) {
   if (dataDir === undefined) return null
   let binName = null
   for (const f of readdirSync(dataDir)) {
-    if (!f.endsWith('.bin')) continue
+    if (!/\.(bin|bytes)$/.test(f)) continue
     const t = readFileSync(join(dataDir, f)).toString('latin1')
     if (t.includes('BAm01_05')) {
       binName = f
@@ -473,6 +473,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
   for (const r of rows) byChapter.set(r[4], [...(byChapter.get(r[4]) ?? []), r])
 
   const refIds = new Set(refs.map((r) => r.id))
+  let prevTailTime // 上一章最后已知列时间（跨章继承：6.5 特别篇等无 ts 数据的章沿时间轴沿用）
   const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((ch) => {
     const list = byChapter.get(ch)
     const children = new Map()
@@ -687,6 +688,14 @@ function buildMainlineTopo(langDir, dataDir, refs) {
     const maxCol = nodes.reduce((mx, n) => Math.max(mx, n.depth), -1)
     const colTimes = []
     for (let i = 0; i <= maxCol; i++) colTimes.push(colSeq.colTimes[i] ?? [])
+    // 每列必有时间：无新时间戳的列（章末桥接行/6.5 特别篇等）沿时间轴继承左邻列时间；
+    // 章首缺则继承上一章末列时间。carry = 最后已知时间。
+    let carry = prevTailTime
+    for (let i = 0; i < colTimes.length; i++) {
+      if (colTimes[i].length === 0 && carry !== undefined) colTimes[i] = [carry]
+      if (colTimes[i].length > 0) carry = colTimes[i][colTimes[i].length - 1]
+    }
+    prevTailTime = carry
     return {
       chapter: ch,
       label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',

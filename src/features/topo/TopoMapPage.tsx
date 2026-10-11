@@ -329,8 +329,8 @@ function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
   const placeAbove = rect.top > 280
   const left = Math.min(Math.max(rect.left + rect.width / 2, 140), window.innerWidth - 140)
   const style: React.CSSProperties = placeAbove
-    ? { left, bottom: window.innerHeight - rect.top + 10 }
-    : { left, top: rect.bottom + 10 }
+    ? { left, bottom: window.innerHeight - rect.top + 4 }
+    : { left, top: rect.bottom + 4 }
   return createPortal(
     <div
       role="tooltip"

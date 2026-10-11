@@ -419,6 +419,11 @@ function buildMainlineTopo(langDir, dataDir, refs) {
   const story = readJson('story.json') ?? {}
   const ts = readJson('storychaptertimestamp.json') ?? {}
   const chap = readJson('storychapter.json') ?? {}
+  // 读时间戳文本：tsId → 「雾月 千塔日 13:10」
+  const tsOf = (id) => {
+    const v = ts['StoryChapterTimeStamp.' + id + '.1']
+    return typeof v === 'string' && v !== '' ? v : undefined
+  }
   const rows = decodeStoryTable(dataDir)
   if (rows === null || rows.length === 0) return null
 
@@ -501,10 +506,8 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         title,
         desc,
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
-        time:
-          typeof ts['StoryChapterTimeStamp.' + (r[3] ?? r[1]) + '.1'] === 'string'
-            ? ts['StoryChapterTimeStamp.' + (r[3] ?? r[1]) + '.1']
-            : undefined,
+        // 展示时间 = 节点自己的实际时间（own ts 行优先）；只有自己没有时才借用 f3 映射的排序时间
+        time: tsOf(r[1]) ?? tsOf(r[3] ?? r[1]),
         depth: colSeq.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
         lane: laneMemo.get(r[2]) ?? 0,
       }
@@ -516,13 +519,8 @@ function buildMainlineTopo(langDir, dataDir, refs) {
     const colSeq = (() => {
       const m = new Map()
       const keyOf = (r) => r[2] ?? String(r[1])
-      // 时间的真正 Id：ch10+ 在字段 3（f3，B/C 线经它映射到与 A 线同时刻的 ts 行）；
-      // ch1-9 无 f3，时间直接挂行 Id
-      const timeOf = (r) => {
-        const tid = r[3] ?? r[1]
-        const v = ts['StoryChapterTimeStamp.' + tid + '.1']
-        return typeof v === 'string' && v !== '' ? v : undefined
-      }
+      // 排序/分组时间：ch10+ 走字段 3（f3，B/C 线经它映射到与 A 线同时刻的 ts 行）；ch1-9 直接挂行 Id
+      const timeOf = (r) => tsOf(r[3] ?? r[1])
       const nonBe = list.filter((r) => beScripts.has(keyOf(r)) === false)
       // 1) 有时间：按时间文本分组；组序 = 组内最小 tsId（tsId 与时间严格递增对应）
       const tGroups = new Map()

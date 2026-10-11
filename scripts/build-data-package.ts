@@ -501,7 +501,10 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         title,
         desc,
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
-        time: typeof ts['StoryChapterTimeStamp.' + r[3] + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + r[3] + '.1'] : undefined,
+        time:
+          typeof ts['StoryChapterTimeStamp.' + (r[3] ?? r[1]) + '.1'] === 'string'
+            ? ts['StoryChapterTimeStamp.' + (r[3] ?? r[1]) + '.1']
+            : undefined,
         depth: colSeq.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
         lane: laneMemo.get(r[2]) ?? 0,
       }
@@ -513,9 +516,11 @@ function buildMainlineTopo(langDir, dataDir, refs) {
     const colSeq = (() => {
       const m = new Map()
       const keyOf = (r) => r[2] ?? String(r[1])
-      // 时间的真正 Id 在字段 3（f3）：B/C 线节点通过它映射到与 A 线同时刻的 ts 行
+      // 时间的真正 Id：ch10+ 在字段 3（f3，B/C 线经它映射到与 A 线同时刻的 ts 行）；
+      // ch1-9 无 f3，时间直接挂行 Id
       const timeOf = (r) => {
-        const v = ts['StoryChapterTimeStamp.' + r[3] + '.1']
+        const tid = r[3] ?? r[1]
+        const v = ts['StoryChapterTimeStamp.' + tid + '.1']
         return typeof v === 'string' && v !== '' ? v : undefined
       }
       const nonBe = list.filter((r) => beScripts.has(keyOf(r)) === false)
@@ -525,7 +530,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         const t = timeOf(r)
         if (t === undefined) continue
         const g = tGroups.get(t) ?? { tsId: Infinity, rows: [] }
-        g.tsId = Math.min(g.tsId, Number(r[3]) || Infinity)
+        g.tsId = Math.min(g.tsId, Number(r[3] ?? r[1]) || Infinity)
         g.rows.push(r)
         tGroups.set(t, g)
       }
@@ -546,6 +551,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         return code.replace(/[A-Za-z]+$/, '') || code
       }
       const codeGroups = new Map()
+      let maxAssigned = -1
       const assign = (r, seen = new Set()) => {
         const k = keyOf(r)
         if (m.has(k)) return m.get(k)
@@ -556,10 +562,12 @@ function buildMainlineTopo(langDir, dataDir, refs) {
           const c = colOf(p, seen)
           if (c !== undefined) base = Math.max(base, c)
         }
-        let col = base + 1
+        // 有父：父列+1；无父（如特别篇，无链条数据）：按表序接在已分配最大列之后
+        let col = base >= 0 ? base + 1 : maxAssigned + 1
         const ck = codeKey(r)
         if (codeGroups.has(ck)) col = Math.max(col, codeGroups.get(ck))
         else codeGroups.set(ck, col)
+        maxAssigned = Math.max(maxAssigned, col)
         m.set(k, col)
         return col
       }

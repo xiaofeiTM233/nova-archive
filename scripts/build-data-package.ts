@@ -463,7 +463,8 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       depthMemo.set(r[2], d)
       return d
     }
-    // lane：非 BE 孩子以父 lane 为中心展开；IsBranch(BE/终局) 叠在父卡正下方（不占车道）
+    // lane：非 BE 孩子围绕父车道按序展开；多父（汇合）取父车道均值为中心再展开；
+    // IsBranch(BE/终局) 不占车道，但也记 lane（=父 lane），否则其孩子会因父未定位而全部落到 0 重叠
     const laneMemo = new Map()
     const beByParent = new Map()
     const walk = (r, lane) => {
@@ -472,17 +473,20 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       const kids = children.get(r[2]) ?? []
       const lanesKids = kids.filter((k) => (k[10] ?? 0) !== 1)
       const bes = kids.filter((k) => (k[10] ?? 0) === 1)
+      bes.forEach((b) => {
+        if (laneMemo.has(b[2]) === false) laneMemo.set(b[2], lane)
+      })
       // 2 分叉 → 上下对称展开（-1/+1）；其余居中分布
       const offsets =
         lanesKids.length === 2
           ? [-1, 1]
           : lanesKids.map((_, i) => i - Math.floor((lanesKids.length - 1) / 2))
       lanesKids.forEach((c, i) => {
-        // 多父汇合点：等全部父节点就位后，取父节点车道的平均值（居中于各分支之间）
-        if (c.parents.every((p) => scriptToRow.has(p) && laneMemo.has(p))) {
-          const pl = c.parents.map((p) => laneMemo.get(p) ?? 0)
-          const target = c.parents.length > 1 ? pl.reduce((s, v) => s + v, 0) / pl.length : lane + offsets[i]
-          walk(c, target)
+        // 等该子节点的全部父节点都定位后：多父以父车道均值为中心，单父以父车道为基准，再按子序展开
+        if (c.parents.every((p) => scriptToRow.has(p) === false || laneMemo.has(p))) {
+          const pl = c.parents.map((p) => laneMemo.get(p)).filter((v) => v !== undefined)
+          const center = pl.length > 0 ? pl.reduce((s, v) => s + v, 0) / pl.length : lane
+          walk(c, center + offsets[i])
         }
       })
       if (bes.length > 0) beByParent.set(r[2], bes)
@@ -630,6 +634,15 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         const bes = beByParent.get(r[2])
         return bes !== undefined ? { ...node, be: bes.map(toNode) } : node
       })
+    // 列内去重叠：同列节点按 lane 排序后，间距不足 0.55 行的依次向下推（追忆等同列多卡兜底）
+    const byCol = new Map()
+    for (const n of nodes) byCol.set(n.depth, [...(byCol.get(n.depth) ?? []), n])
+    for (const arr of byCol.values()) {
+      arr.sort((a, b) => a.lane - b.lane || (a.storyId ?? '').localeCompare(b.storyId ?? ''))
+      for (let i = 1; i < arr.length; i++) {
+        if (arr[i].lane - arr[i - 1].lane < 0.55) arr[i].lane = arr[i - 1].lane + 0.55
+      }
+    }
     const nodeByScript = new Map(nodes.map((n) => [n.script, n]))
     const edges = []
     for (const r of list) {

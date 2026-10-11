@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { TopoNode } from '@/core/ui/primitives/topo-node'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { StoryCard } from '@/core/ui/primitives/story-card'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
@@ -49,45 +49,62 @@ export function TopoMapPage() {
           )}
         </GamePanel>
       ) : (
-        <section className="overflow-hidden rounded-game border border-white/15 bg-ss-deep/70 shadow-pop">
-          <div className="p-4">
-            {activeCh !== null && (
-              <>
-                <h2 className="text-xl font-black tracking-wide text-white drop-shadow">
+        activeCh !== null && (
+          <>
+            {/* 章节海报选择（游戏选章样式，风格页同款 StoryCard） */}
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {chapters.map((c, i) => (
+                <StoryCard
+                  key={c.chapter}
+                  no={posterNo(c)}
+                  chapter={c.label}
+                  title={c.name !== '' ? c.name : '—'}
+                  subtitle={
+                    c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
+                  }
+                  onClick={() => setActive(i)}
+                  className={
+                    'shrink-0 ' +
+                    (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
+                  }
+                />
+              ))}
+            </div>
+
+            {/* 章内统计与编号快捷（白卡面板） */}
+            <GamePanel className="p-4">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h2 className="text-lg font-black text-ss-ink-strong">
                   {activeCh.label}
-                  {activeCh.name !== '' && <span> · {activeCh.name}</span>}
+                  {activeCh.name !== '' && <span>《{activeCh.name}》</span>}
                 </h2>
-                <p className="mt-1 text-xs text-white/60">
-                  {activeCh.era !== '' && <span>{activeCh.era} · </span>}
+                {activeCh.era !== '' && <span className="text-xs text-ss-ink-faint">{activeCh.era}</span>}
+                <span className="ml-auto text-xs text-ss-ink-faint">
                   {activeCh.nodes.length} 节点 · {activeCh.nodes.filter((n) => n.storyId !== undefined).length} 已收录 ·{' '}
                   {activeCh.nodes.filter((n) => n.kind === 'battle').length} 战斗
-                </p>
-                <Tabs
-                  value={String(activeIdx)}
-                  onValueChange={(v) => setActive(Number(v))}
-                  className="mt-3"
-                >
-                  <TabsList>
-                    {chapters.map((c, i) => (
-                      <TabsTrigger key={c.chapter} value={String(i)}>
-                        {c.label}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
-                <CodeJumpRow ch={activeCh} onOpen={open} />
-                <LineCanvas ch={activeCh} onOpen={open} />
-                <div className="mt-2 rounded-card bg-white/5 px-3 py-2 text-10px leading-relaxed text-white/50">
-                  图例：白卡 = 剧情节点（点击阅读）；青渐变卡 + 剑标 = 战斗关卡；半透明灰卡 = 无剧本存档（暂不可点）；
-                  顶部深色胶囊 = 该节点的剧情内时间。
-                </div>
-              </>
-            )}
-          </div>
-        </section>
+                </span>
+              </div>
+              <CodeJumpRow ch={activeCh} onOpen={open} />
+            </GamePanel>
+
+            {/* 线路：直接铺在页面渐变底上（风格页同款） */}
+            <LineCanvas ch={activeCh} onOpen={open} />
+
+            <p className="text-xs text-white/70">
+              图例：白卡 = 剧情节点（点击阅读）；青渐变卡 + 剑标 = 战斗关卡；灰化 = 无剧本存档；顶部胶囊 = 剧情内时间。
+            </p>
+          </>
+        )
       )}
     </div>
   )
+}
+
+/** 海报大编号：第 1-6 章直映，特别篇=6.5，之后 07/08/09 */
+function posterNo(c: MainlineChapter): string {
+  if (c.chapter <= 6) return String(c.chapter).padStart(2, '0')
+  if (c.chapter === 7) return '6.5'
+  return String(c.chapter - 1).padStart(2, '0')
 }
 
 /** BE/终局小卡：叠在所属剧情卡正下方（海军蓝底 + 贴左「终局」徽标占满高） */
@@ -214,17 +231,8 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
         }
       }}
       className={
-        'mt-3 overflow-x-auto rounded-game border border-white/15 shadow-inset-game select-none ' +
-        (dragging ? 'cursor-grabbing ' : 'cursor-grab ')
+        'overflow-x-auto rounded-game py-1 select-none ' + (dragging ? 'cursor-grabbing ' : 'cursor-grab ')
       }
-      style={{
-        background:
-          'radial-gradient(ellipse 18px 12px at 12% 20%, rgba(255,255,255,0.14), transparent 60%),' +
-          'radial-gradient(ellipse 14px 10px at 78% 32%, rgba(255,255,255,0.12), transparent 60%),' +
-          'radial-gradient(ellipse 20px 14px at 45% 74%, rgba(255,255,255,0.10), transparent 60%),' +
-          'radial-gradient(ellipse 12px 9px at 90% 82%, rgba(255,255,255,0.12), transparent 60%),' +
-          'linear-gradient(135deg, #16233f 0%, #0b0e1a 55%, #101a30 100%)',
-      }}
     >
       <div className="relative" style={{ width, height, minWidth: '100%' }}>
         {[...colPills.entries()].map(([d, times]) => (

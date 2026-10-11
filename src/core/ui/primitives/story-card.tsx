@@ -39,10 +39,12 @@ export function StoryCard(props: {
   subtitle?: string
   locked?: boolean
   className?: string
+  onClick?: () => void
 }) {
   return (
     <button
       type="button"
+      onClick={props.onClick}
       className={cn(
         'group relative block w-44 overflow-hidden rounded-card bg-ss-deep text-left shadow-game transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-ss-cyan',
         props.className,

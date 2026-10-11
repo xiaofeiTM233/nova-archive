@@ -7,7 +7,8 @@ import { LibraryPage } from '@/features/library/LibraryPage'
 import { ReaderPage } from '@/features/reader/ReaderPage'
 import { SearchPage } from '@/features/search/SearchPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
-import { TopoMapPage } from '@/features/topo/TopoMapPage'
+import { MainlinePage } from '@/features/mainline/MainlinePage'
+import { GraphPage } from '@/features/topo/GraphPage'
 
 export function AppRoutes() {
   return (
@@ -16,7 +17,8 @@ export function AppRoutes() {
       <Route path="/library" element={<LibraryPage />} />
       <Route path="/reader" element={<ReaderPage />} />
       <Route path="/heartlink" element={<HeartlinkPage />} />
-      <Route path="/graph" element={<TopoMapPage />} />
+      <Route path="/mainline" element={<MainlinePage />} />
+      <Route path="/graph" element={<GraphPage />} />
       <Route path="/search" element={<SearchPage />} />
       <Route path="/style" element={<StylePage />} />
       <Route path="/settings" element={<SettingsPage />} />

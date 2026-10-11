@@ -1,15 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 
-import { GamePanel } from '@/core/ui/primitives/panel'
-import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
-import { StoryCard } from '@/core/ui/primitives/story-card'
-import { PillTabs } from '@/core/ui/primitives/pill-tabs'
-import { NeedSource } from '@/features/library/LibraryPage'
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useDragScroll } from './useDragScroll'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
@@ -20,126 +12,7 @@ const CARD_H = 58
 const PAD = 28
 const TOP_H = 52 // 画布顶部时间胶囊区（竖排可容 2 个）
 
-// __TP2__
-export function TopoMapPage() {
-  const status = useDataSourceStore((s) => s.status)
-  const error = useDataSourceStore((s) => s.error)
-  const navigate = useNavigate()
-  const source = useDataSourceStore((s) => s.activeSource)
-  const ready = status === 'ready' && source !== null
-  const topoQ = useQuery({
-    queryKey: ['mainline-topo', source?.id ?? 'none'],
-    queryFn: () => source!.getMainlineTopo!(),
-    enabled: ready && source?.getMainlineTopo !== undefined,
-  })
-
-  const chapters = topoQ.data?.chapters ?? []
-  const [active, setActive] = useState(0)
-  // 章节选择模式：海报卡（游戏选章）⇄ 胶囊 Tab（紧凑）
-  const [pickMode, setPickMode] = useState<'poster' | 'tabs'>('poster')
-  const posterRef = useRef<HTMLDivElement | null>(null)
-  const posterDs = useDragScroll(posterRef)
-  const activeIdx = Math.min(active, chapters.length - 1)
-  const activeCh = activeIdx >= 0 ? chapters[activeIdx] : null
-  const open = (id: string): void => {
-    void navigate('/reader?story=' + encodeURIComponent(id))
-  }
-
-  return (
-    <div className="space-y-4">
-      <PageBanner title="主线剧情" />
-      {chapters.length === 0 ? (
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          {status !== 'ready' ? (
-            <NeedSource error={error} status={status} />
-          ) : (
-            '数据包不含线路图数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。'
-          )}
-        </GamePanel>
-      ) : (
-        activeCh !== null && (
-          <>
-            {/* 章节选择：卡片背景容器，海报卡（可拖动）⇄ 胶囊 Tab 双模式 */}
-            <GamePanel className="p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <h3 className="text-sm font-bold text-ss-ink-strong">选择章节</h3>
-                <button
-                  type="button"
-                  onClick={() => setPickMode((m) => (m === 'poster' ? 'tabs' : 'poster'))}
-                  className="ml-auto rounded-pill bg-ss-tint px-2.5 py-1 text-10px font-normal text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
-                >
-                  切换
-                </button>
-              </div>
-              <div
-                className={
-                  'flex gap-3 overflow-x-auto px-2 py-2 -m-1 select-none ' +
-                  (posterDs.dragging ? 'cursor-grabbing ' : 'cursor-grab ') +
-                  (pickMode === 'poster' ? '' : ' hidden')
-                }
-                ref={posterRef}
-                onPointerDown={posterDs.onPointerDown}
-                onClickCapture={posterDs.onClickCapture}
-              >
-                {chapters.map((c, i) => (
-                  <StoryCard
-                    key={c.chapter}
-                    no={posterNo(c)}
-                    chapter={c.label}
-                    title={c.name !== '' ? c.name : '—'}
-                    subtitle={
-                      c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
-                    }
-                    onClick={() => setActive(i)}
-                    className={
-                      'shrink-0 ' +
-                      (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
-                    }
-                  />
-                ))}
-              </div>
-              {/* 胶囊模式：风格页同款 PillTabs */}
-              <PillTabs
-                className={pickMode === 'tabs' ? 'flex-wrap' : 'hidden'}
-                items={chapters.map((c, i) => ({ value: String(i), label: c.label }))}
-                value={String(activeIdx)}
-                onChange={(v) => setActive(Number(v))}
-              />
-            </GamePanel>
-
-            {/* 章内统计与编号快捷（白卡面板） */}
-            <GamePanel className="p-4">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <h2 className="text-lg font-black text-ss-ink-strong">
-                  {activeCh.label}
-                  {activeCh.name !== '' && <span>《{activeCh.name}》</span>}
-                </h2>
-                {activeCh.era !== '' && <span className="text-xs text-ss-ink-faint">{activeCh.era}</span>}
-                <span className="ml-auto text-xs text-ss-ink-faint">
-                  {activeCh.nodes.length} 节点 · {activeCh.nodes.filter((n) => n.storyId !== undefined).length} 已收录 ·{' '}
-                  {activeCh.nodes.filter((n) => n.kind === 'battle').length} 战斗
-                </span>
-              </div>
-              <CodeJumpRow ch={activeCh} onOpen={open} />
-            </GamePanel>
-
-            {/* 线路：直接铺在页面渐变底上（风格页同款） */}
-            <LineCanvas ch={activeCh} onOpen={open} />
-          </>
-        )
-      )}
-    </div>
-  )
-}
-
-/** 海报大编号：第 1-6 章直映，特别篇=6.5，之后 07/08/09 */
-function posterNo(c: MainlineChapter): string {
-  if (c.chapter <= 6) return String(c.chapter).padStart(2, '0')
-  if (c.chapter === 7) return '6.5'
-  return String(c.chapter - 1).padStart(2, '0')
-}
-
-/** BE/终局小卡：叠在所属剧情卡正下方（海军蓝底 + 贴左「终局」徽标占满高） */
+/** BE/终局小卡：叠在所属剧情卡正下方（深蓝令牌底 + 贴左「终局」徽标占满高） */
 function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
   const b = props.b
   const inner = (
@@ -172,30 +45,11 @@ function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
   )
 }
 
-function CodeJumpRow(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-1">
-      {props.ch.nodes
-        .slice()
-        .sort((a, b) => a.depth - b.depth || Math.abs(a.lane) - Math.abs(b.lane))
-        .map((n) => (
-          <button
-            key={n.script}
-            type="button"
-            title={n.title}
-            onClick={() => {
-              if (n.storyId !== undefined) props.onOpen(n.storyId)
-            }}
-            className="min-w-8 rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-center text-xs font-medium text-white transition-colors hover:bg-ss-primary"
-          >
-            {n.code}
-          </button>
-        ))}
-    </div>
-  )
-}
-
-function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
+/**
+ * 单章线路画布：节点直接铺在页面渐变底上（风格页同款），支持按住拖动平移。
+ * 主线选章页（/mainline）与通用线路图页（/graph）共用。
+ */
+export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }) {
   const { ch } = props
   const nodes = ch.nodes
   const maxDepth = Math.max(0, ...nodes.map((n) => n.depth))

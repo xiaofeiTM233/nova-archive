@@ -5,7 +5,7 @@
  * 用法：
  *   npm run build:data -- --lua <剧本目录> --preset <含 AvgCharacter/AvgContacts 的目录> --lang <zh_cn 文本表目录> --out <输出目录>
  */
-import { readdirSync, readFileSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs'
+import { readdirSync, readFileSync, mkdirSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { join, basename } from 'node:path'
 
 import { buildCommands } from '../src/core/parse/command-ir'
@@ -248,74 +248,136 @@ function buildCollections(refs) {
   return collections
 }
 
-// __PART5__
+const diagnostics0 = []
+
+// ---------- protobuf 线格式解析（数值表 .bytes，无任何特征匹配/正则） ----------
+//
+// 表文件布局（实测 story/chat/storychapter/storychaptertimestamp 四表验证，精确消费到 EOF）：
+//   u32 magic 0x00039354 + u16 版本串长 + 版本串("0.1.0.2") + 01 01 + u32 行数
+//   随后逐行：[u32 key][u16 行消息字节数][protobuf 行消息]（背靠背，行间无分隔）
+// 行消息为标准 protobuf：tag varint = field<<3 | wireType，0=varint 1=64bit 2=length-delim 5=32bit。
+
+const TABLE_MAGIC = 0x00039354
+
+function pbReadVarint(buf, p) {
+  let v = 0n
+  let shift = 0n
+  for (;;) {
+    const b = buf[p++]
+    v |= BigInt(b & 0x7f) << shift
+    if ((b & 0x80) === 0) return [v, p]
+    shift += 7n
+    if (shift > 63n) throw new Error('varint 超长 @' + p)
+  }
+}
+
+/** 解析整张表：返回 { version, rows: [{ key, fields: [{f, w, v}] }] }。行数与头部声明不符时抛错。 */
+function parseTableBytes(buf, label) {
+  if (buf.length < 19 || buf.readUInt32LE(0) !== TABLE_MAGIC) throw new Error(label + ': magic 不符，非数值表')
+  const verLen = buf.readUInt16LE(4)
+  const version = buf.subarray(6, 6 + verLen).toString('latin1')
+  const count = buf.readUInt32LE(15)
+  const rows = []
+  let p = 19
+  while (p < buf.length) {
+    if (p + 6 > buf.length) throw new Error(label + `: 行头截断 @${p}`)
+    const key = buf.readUInt32LE(p)
+    const len = buf.readUInt16LE(p + 4)
+    const end = p + 6 + len
+    if (end > buf.length) throw new Error(label + `: 行 ${rows.length} 消息越界`)
+    const fields = []
+    let q = p + 6
+    while (q < end) {
+      const [tag, q1] = pbReadVarint(buf, q)
+      const f = Number(tag >> 3n)
+      const w = Number(tag & 7n)
+      if (f === 0) throw new Error(label + `: 行 ${rows.length} field 号 0 @${q}`)
+      q = q1
+      if (w === 0) {
+        const [v, q2] = pbReadVarint(buf, q)
+        fields.push({ f, w, v: Number(v) })
+        q = q2
+      } else if (w === 2) {
+        const [lv, q2] = pbReadVarint(buf, q)
+        const n = Number(lv)
+        if (q2 + n > end) throw new Error(label + `: 行 ${rows.length} 字段长度越界`)
+        fields.push({ f, w, v: buf.subarray(q2, q2 + n) })
+        q = q2 + n
+      } else if (w === 1) {
+        fields.push({ f, w, v: buf.subarray(q, q + 8) })
+        q += 8
+      } else if (w === 5) {
+        fields.push({ f, w, v: buf.subarray(q, q + 4) })
+        q += 4
+      } else {
+        throw new Error(label + `: 行 ${rows.length} 未知 wire type ${w} @${q}`)
+      }
+    }
+    if (q !== end) throw new Error(label + `: 行 ${rows.length} 消息未对齐`)
+    rows.push({ key, fields })
+    p = end
+  }
+  if (rows.length !== count) throw new Error(label + `: 行数不符（头 ${count}，实际 ${rows.length}）`)
+  return { version, rows }
+}
+
+/** 在 --data 目录（或其 bin/ 子目录）按真实表名定位表文件。 */
+function findTableFile(dataDir, name) {
+  for (const rel of [name, join('bin', name)]) {
+    const p = join(dataDir, rel)
+    if (existsSync(p)) return p
+  }
+  return null
+}
 
 /**
- * 解码游戏 Chat 表（心链会话目录，protobuf）。
- * 自动在 unpacked/data 的 hash bin 中定位（含 ≥3 个 PM 剧本名者），提取：
- *   field2=AddressBookId（联系人）、field3=AVGId（如 PM10301）、
- *   field4=AVGGroupId（分段序号）、field9/10=解锁条件与参数。
- * 这是 pm 剧本 → 联系人 的权威映射（文件名猜测仅作回退）。
+ * 解码 Story 配置表（story.bytes）。
+ * 行字段（field 号即游戏表列，实测对齐）：f1=Id, f2=StoryId(脚本名), f3=时间映射键(字符串, 仅部分章),
+ * f4=Chapter, f5=Index(语言键), f6=Title(语言键), f10=IsBranch, f11=IsBattle,
+ * f15=ParentStoryId(repeated, 指向表内脚本名)。
+ * 返回按表行序的行数组（rec 按 field 号取值 + row 序号）。
+ */
+function decodeStoryTable(dataDir) {
+  if (dataDir === undefined) return null
+  const path = findTableFile(dataDir, 'story.bytes')
+  if (path === null) {
+    diagnostics0.push({ level: 'warn', code: 'STORY_TABLE_NOT_FOUND', message: '未找到 story.bytes（--data 应指向含 bin/story.bytes 的解包目录），主线线路图跳过' })
+    return null
+  }
+  const { version, rows } = parseTableBytes(readFileSync(path), 'story.bytes')
+  const recs = rows.map(({ key, fields }, i) => {
+    const rec = { parents: [] }
+    for (const { f, w, v } of fields) {
+      if (f === 15) rec.parents.push(w === 2 ? v.toString('utf8') : String(v))
+      else if (rec[f] === undefined) rec[f] = w === 2 ? v.toString('utf8') : v
+    }
+    if (rec[1] !== key) diagnostics0.push({ level: 'warn', code: 'STORY_KEY_MISMATCH', message: `story.bytes 行 ${i}: key=${key} 但 field1=${rec[1]}` })
+    rec.row = i
+    return rec
+  })
+  console.log('Story 表：' + rows.length + ' 行（表版本 ' + version + '）')
+  return recs
+}
+
+/**
+ * 解码 Chat 表（chat.bytes，心链会话目录）。
+ * 行字段（实测）：f1=Id, f2=AddressBookId(联系人), f3=AVGId(如 PM10301), f4=AVGGroupId(分段序号),
+ * f9=解锁条件, f10=解锁参数。同一 AVGId 的多行为不同分段，联系人映射取首个分段。
+ * 这是 pm 剧本 → 联系人 的权威映射。
  */
 function decodeChatTable(dataDir) {
   const result = new Map()
   if (dataDir === undefined) return result
-  let binName = null
-  for (const f of readdirSync(dataDir)) {
-    if (!/\.(bin|bytes)$/.test(f)) continue
-    const t = readFileSync(join(dataDir, f)).toString('latin1')
-    const uniq = new Set([...t.matchAll(/PM\d{5}/g)].map((m) => m[0]))
-    if (uniq.size >= 3) {
-      binName = f
-      break
-    }
-  }
-  if (binName === null) {
-    diagnostics0.push({ level: 'warn', code: 'CHAT_TABLE_NOT_FOUND', message: '未在 --data 目录找到 Chat 表 bin（含 PM 剧本名），pm 联系人映射回退为文件名猜测' })
+  const path = findTableFile(dataDir, 'chat.bytes')
+  if (path === null) {
+    diagnostics0.push({ level: 'warn', code: 'CHAT_TABLE_NOT_FOUND', message: '未找到 chat.bytes（--data 应指向含 bin/chat.bytes 的解包目录），pm 联系人映射回退为文件名猜测' })
     return result
   }
-  const buf = readFileSync(join(dataDir, binName))
-  function varintAt(p) {
-    let v = 0
-    let shift = 0
-    for (;;) {
-      const b = buf[p++]
-      v += (b & 0x7f) * Math.pow(2, shift)
-      if ((b & 0x80) === 0) break
-      shift += 7
-      if (shift > 42) throw new Error('varint too long')
-    }
-    return [v, p]
-  }
-  function decodeRow(from) {
-    const fields = []
-    let p = from
-    for (;;) {
-      if (p >= buf.length) return { fields, next: buf.length }
-      const b0 = buf[p]
-      if (b0 === 0) return { fields, next: p }
-      const w = b0 & 7
-      const save = p
-      try {
-        const [tag, p1] = varintAt(p)
-        const f = tag >> 3
-        p = p1
-        if (w === 0) { const [v, p2] = varintAt(p); fields.push({ f, v }); p = p2 }
-        else if (w === 2) { const [len, p2] = varintAt(p); if (p2 + len > buf.length) throw new Error('oob'); fields.push({ f, v: buf.slice(p2, p2 + len).toString('utf8') }); p = p2 + len }
-        else if (w === 5) { fields.push({ f, v: 0 }); p += 4 }
-        else if (w === 1) { fields.push({ f, v: 0 }); p += 8 }
-        else throw new Error('wire' + w)
-      } catch {
-        return { fields, next: save }
-      }
-    }
-  }
+  const { version, rows } = parseTableBytes(readFileSync(path), 'chat.bytes')
   const seen = new Set()
-  let p = buf.indexOf(Buffer.from([0x08]))
-  while (p >= 0 && p < buf.length) {
-    const r = decodeRow(p)
+  for (const { fields } of rows) {
     const rec = {}
-    for (const f of r.fields) rec[f.f] = f.v
+    for (const { f, w, v } of fields) if (rec[f] === undefined) rec[f] = w === 2 ? v.toString('utf8') : v
     const avg = typeof rec[3] === 'string' ? rec[3] : ''
     if (avg.startsWith('PM') && seen.has(avg) === false) {
       seen.add(avg)
@@ -326,107 +388,9 @@ function decodeChatTable(dataDir) {
         unlockParam: typeof rec[10] === 'string' ? rec[10] : undefined,
       })
     }
-    p = r.next
-    if (p < buf.length && buf[p] !== 0x08) {
-      const next = buf.indexOf(Buffer.from([0x08]), p + 1)
-      if (next < 0) break
-      p = next
-    }
   }
-  console.log('Chat 表：' + binName + '，' + result.size + ' 个会话')
+  console.log('Chat 表：' + rows.length + ' 行 / ' + result.size + ' 个 pm 会话（表版本 ' + version + '）')
   return result
-}
-
-const diagnostics0 = []
-
-/**
- * 解码 Story 配置表（unpacked/data 中含 'BAm01_05' 的 protobuf bin）。
- * 行结构（由 table.pb schema + 实测对齐）：f1=Id, f2=StoryId(脚本名), f4=Chapter,
- * f5=Index(语言键), f6=Title(语言键), f10=IsBranch, f11=IsBattle, f15=ParentStoryId(repeated)。
- * 返回按表行序的行数组（表行序即游戏 CFG_ChapterStoryNumIds 的插入序）。
- */
-function decodeStoryTable(dataDir) {
-  if (dataDir === undefined) return null
-  let binName = null
-  for (const f of readdirSync(dataDir)) {
-    if (!/\.(bin|bytes)$/.test(f)) continue
-    const t = readFileSync(join(dataDir, f)).toString('latin1')
-    if (t.includes('BAm01_05')) {
-      binName = f
-      break
-    }
-  }
-  if (binName === null) return null
-  const buf = readFileSync(join(dataDir, binName))
-  const varintAt = (p) => {
-    let v = 0
-    let shift = 0
-    for (;;) {
-      const b = buf[p++]
-      v += (b & 0x7f) * Math.pow(2, shift)
-      if ((b & 0x80) === 0) break
-      shift += 7
-      if (shift > 42) throw new Error('varint too long')
-    }
-    return [v, p]
-  }
-  // 行起点锚点：08 <id> 12 <len> <脚本名>
-  const anchors = []
-  for (let p = 20; p < buf.length - 12; p++) {
-    if (buf[p] !== 0x08) continue
-    try {
-      const [id, p1] = varintAt(p + 1)
-      if (id < 100 || id > 7000) continue
-      if (buf[p1] !== 0x12) continue
-      const [len, p2] = varintAt(p1 + 1)
-      if (len < 5 || len > 16 || p2 + len > buf.length) continue
-      const s = buf.slice(p2, p2 + len).toString('latin1')
-      if (!/^[A-Za-z]{2,4}\d/.test(s)) continue
-      anchors.push({ p, id })
-    } catch {
-      /* 越界跳过 */
-    }
-  }
-  if (anchors.length === 0) return null
-  const decodeRow = (from, to) => {
-    const rec = { parents: [] }
-    let p = from
-    while (p < to) {
-      const [tag, p1] = varintAt(p)
-      const f = tag >> 3
-      const w = tag & 7
-      p = p1
-      if (w === 0) {
-        const [v, p2] = varintAt(p)
-        if (f === 15) rec.parents.push(String(v))
-        else if (rec[f] === undefined) rec[f] = v
-        p = p2
-      } else if (w === 2) {
-        const [len, p2] = varintAt(p)
-        const s = buf.slice(p2, p2 + len).toString('utf8')
-        if (f === 15) rec.parents.push(s)
-        else if (rec[f] === undefined) rec[f] = s
-        p = p2 + len
-      } else if (w === 5) p += 4
-      else if (w === 1) p += 8
-      else break // 行尾 trailer（未知的 wire 类型）——行数据已取全
-    }
-    return rec
-  }
-  const rows = []
-  for (let i = 0; i < anchors.length; i++) {
-    const from = anchors[i].p
-    const to = i + 1 < anchors.length ? anchors[i + 1].p : buf.length
-    try {
-      const rec = decodeRow(from, to)
-      if (rec[1] === undefined) throw new Error('no id')
-      rec.row = rows.length
-      rows.push(rec)
-    } catch {
-      /* 伪锚点：该区间并入后一行重试（由下一锚点的区间自然覆盖） */
-    }
-  }
-  return rows
 }
 
 /**

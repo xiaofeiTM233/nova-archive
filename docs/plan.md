@@ -276,16 +276,26 @@ nova-archive/
 
 **单篇分支**：`/branch` 懒加载 DAG 页（纯函数布局 + 线性列表回退 + 节点跳转）。
 
+**播放引擎（2026-10-11 本轮补完）**：
+- **共享播放会话层 `core/player/session.ts`**：step 推进 / pick 选择→jump / seek 确定性重放，阅读器与心链共用
+- **阅读器播放模式**（`/reader` 全文|播放切换）：打字机（`TypewriterText`，markup/ruby/占位符全兼容）、选项交互（已选高亮/未选淡化）、自动播放+倍速、上一句/快进/从头重播（清 picks 可重选分支）、播放进度+分支选择持久化（`ReaderProgress.mode`）
+- **心链选项分支**：`PhoneChoicePanel` 点选→JumpTo 分支续播、已选显示为玩家气泡、重播可重选、快进自动选首项
+- **群聊会话**：`contact.kind=group` 气泡上方显示发送者名
+- **检索工程化**：`search-worker`（Beat 提取出主线程）+ IndexedDB 持久化（数据包指纹失效）+ **随包预置索引**（`search/search-index.json` 16MB，构建脚本经 `core/passes/beats.extractDocs` 生成，`capabilities.search` 声明）
+- **PWA 运行时缓存**：`nova-data`（SWR）缓存数据包 JSON，断网可读已浏览内容
+- **部署文档** `docs/deployment.md`（CF Pages / Vercel / GH Pages + 数据包 CORS 托管 + 离线验证方法）
+
+**样式回归修复（同日）**：69d81e3（shadcn 引入）埋下两处全局回归——① `text-10px` 非 v4 默认 utility 且 @theme 无令牌 → 全站 14 处小标签 16px 巨大化（「心声胶囊变难看」）；② `rounded-pill/game/card/phone` 自定义令牌类不被 tailwind-merge 默认识别 → `rounded-[3px]` 等方角覆盖失效（标签变全圆胶囊）。修复：@theme 补 `--text-10px` 令牌；`cn.ts` 用 `extendTailwindMerge` 登记自定义令牌组。另修空体注音（`<r=x></r>` 位置型）锚点——0 高 inline-block 从基线上浮会盖住字身，新增 `.ss-ruby-empty`（`height: 1lh; vertical-align: bottom`）使注音悬浮于行顶；TypewriterText 补空体注音 token（此前播放模式整条丢失）。
+
+**==SEXn== 语义纠正（同日）**：此前误将 ==SEXn== 实现为「前后分段变体」（splitVariants 切段 + 段选）。实际语义是**行内性别代词占位符**——词表来自 preset 的 `AvgUIText.lua` SEX 表（==SEX1==→她/他、==SEX2==→姐姐/哥哥、==SEX3==→大姐姐/大哥哥……每条 {女主词[], 男主词[]}）。重构：build 脚本解析 AvgUIText.SEX → `sex-words.json`（manifest `capabilities.sexWords`/`paths.sexWords`）；markup 解析 ==SEXn== 为代词节点；设置页改「主角性别（女/男）」取词；数据包缺失词表或未知编号时回退「TA」。
+
 ### 未完成（按优先级）
 
-1. **阅读器播放引擎**（Phase 1 核心缺口）：step 播放、选项交互 → jump 分支、回放/seek、打字机与标题/场景卡 UI
-2. **心链选项分支**：选项可点选并影响后续（`SetPhoneMsgChoice` JumpTo 语义）
-3. **群聊会话**（999/997 等 group 型联系人视图）
-4. **分支拓扑增强**：跨篇 `JUMP_AVG_ID` 边、已选路径高亮
-5. **检索工程化**：Web Worker + IndexedDB 持久化索引、随包预置索引（`capabilities.search`）
-6. **PWA 离线验证**（断网可读已缓存内容）与**部署**（Cloudflare Pages/Vercel/GH Pages + 部署文档）
-7. **线路图扩展**：活动线路图数据源、节点预览图（`image` 字段已留位）
-8. 素材依赖：游戏内字体/立绘等（如有）替换占位样式
+1. **心链群聊身份区分**：群聊视图已显示发送者名；头像/颜色区分待素材
+2. **检索 Worker 增量**：随包预置索引已落地（`capabilities.search` + `search/search-index.json`）；多语言分词等进阶
+3. **线路图扩展**：活动线路图数据源、节点预览图（`image` 字段已留位）
+4. 素材依赖：游戏内字体/立绘/手机 UI 边框等（如有）替换占位样式
+5. 部署执行：`docs/deployment.md` 已定稿，待实际部署到目标平台
 
 ---
 
@@ -339,7 +349,7 @@ nova-archive/
 | C2 | 联系人要能点击切换 | ✅ |
 | C3 | 心链要有播放模式（逐条播放） | ✅（暂停/倍速/跳过/重播） |
 | C4 | 心声/话数胶囊样式 | 🟡 待用户截图确认「难看」的具体点 |
-| C5 | 选项可点选并影响后续分支（互动式播放） | ⬜ |
+| C5 | 选项可点选并影响后续分支（互动式播放） | ✅（阅读器播放模式 + 心链 PhoneChoicePanel；重播可重选） |
 
 ### D. 主线选章与线路图
 
@@ -398,21 +408,21 @@ nova-archive/
 | F8 | 多版本数据（CBT2 等）只是另一个数据包，模型与来源解耦 | ✅ |
 | F9 | 参考项目对齐：stellasora-archive（目录/分支拓扑/编译管线）、heartlibrary（手机视图） | ✅ |
 | F10 | 解析器移植：lexer（`\ddd` 转义）→ parser → command-ir（稳定 idx）→ passes（帧栈分支归属/四种选项方言/文本槽位合并） | ✅ |
-| F11 | 播放引擎：step / 选择→jump / 回放 / seek（一律 idx 定位） | 🟡（解释器与心链播放已有；阅读器未接入） |
-| F12 | 阅读器 UI：打字机、名牌、`==RT==` 换行、选项交互、自动播放/快进/回顾、标题卡/场景卡 | 🟡（场景卡/文本渲染已做；打字机/选项交互/自动播放未做） |
+| F11 | 播放引擎：step / 选择→jump / 回放 / seek（一律 idx 定位） | ✅（`core/player/session.ts`；阅读器播放模式与心链已接入） |
+| F12 | 阅读器 UI：打字机、名牌、`==RT==` 换行、选项交互、自动播放/快进/回顾、标题卡/场景卡 | ✅（播放模式已落地；标题卡/场景卡以文本卡呈现，游戏样式过场待素材） |
 | F13 | 阅读进度持久化 | ✅ |
 | F14 | 数据源管理：远程 URL + 本地文件夹（File System Access，含多文件兜底） | ✅ |
 | F15 | 内置小规模样例数据包（主线若干篇 + 一个角色短信）端到端联调 | ✅ |
 | F16 | 命令行数据构建工具（`scripts/`，供用户生成数据包） | ✅ |
-| F17 | Heartlink 五指令接入 + `SetGroupId` 聚合话题 + 表情/系统消息 + 角色档案卡 | 🟡（话题/表情/档案已有；交互待做） |
-| F18 | 群聊会话视图（999/998/997/996 群聊） | ⬜ |
-| F19 | 分支拓扑：命令流→DAG（含跨篇 JUMP、`SetChoiceRollover`、`IfTrue/EndIf`）；节点点击回放；已选路径高亮；移动端线性列表 | 🟡（DAG/跳转/线性回退已有；跨篇边与路径高亮未做） |
-| F20 | 全文检索：本地索引（Web Worker + IndexedDB）、句级命中跳转 | 🟡（索引与跳转已有；Worker/IndexedDB 持久化未做） |
+| F17 | Heartlink 五指令接入 + `SetGroupId` 聚合话题 + 表情/系统消息 + 角色档案卡 | ✅（选项交互已落地） |
+| F18 | 群聊会话视图（999/998/997/996 群聊） | ✅（发送者名条已显示；头像区分待素材） |
+| F19 | 分支拓扑：命令流→DAG（含跨篇 JUMP、`SetChoiceRollover`、`IfTrue/EndIf`）；节点点击回放；已选路径高亮；移动端线性列表 | ↩️ 单篇分支页已按 D26 移除；分支体验由播放模式（选项交互/路径记忆）承担 |
+| F20 | 全文检索：本地索引（Web Worker + IndexedDB）、句级命中跳转 | ✅（Worker 分批提取 + IndexedDB 持久化 + 随包预置索引三级管线） |
 | F21 | UI 风格还原：依游戏截图（主菜单/剧情播放/章节选单/手机界面）；素材由用户提供（字体等） | 🟡（截图已还原主要组件；游戏字体未接入） |
-| F22 | PWA 离线：断网刷新仍可阅读已缓存内容 | 🟡（基座已就位，未验证） |
-| F23 | 部署：纯静态（Cloudflare Pages / Vercel / GitHub Pages）+ 部署文档 | ⬜ |
+| F22 | PWA 离线：断网刷新仍可阅读已缓存内容 | 🟡（`nova-data` 运行时缓存已配置，待部署后实测断网） |
+| F23 | 部署：纯静态（Cloudflare Pages / Vercel / GitHub Pages）+ 部署文档 | 🟡（`docs/deployment.md` 已定稿，待执行部署） |
 | F24 | 工程纪律：`tsc --strict` + ESLint 零错误；每功能模块独立中文 commit | ✅ |
-| F25 | 验收口径：Phase 1 完整阅读含分支主线并回放不同选择；Phase 2 短信逐条播放+选项回放；Phase 3 拓扑跳转+检索跳转；Phase 4 断网可用 | 🟡（1/2 的「选项回放」待播放引擎；3 已达成；4 未验证） |
+| F25 | 验收口径：Phase 1 完整阅读含分支主线并回放不同选择；Phase 2 短信逐条播放+选项回放；Phase 3 拓扑跳转+检索跳转；Phase 4 断网可用 | ✅（1/2/3 已达成；4 待部署后实测） |
 
 
 

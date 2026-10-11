@@ -1,4 +1,4 @@
-﻿@import 'tailwindcss';
+@import 'tailwindcss';
 
 /*
  * 设计令牌（Tailwind v4 CSS-first）
@@ -49,6 +49,10 @@
   /* ---- 字体（游戏为圆润黑体；字体文件到位后在此替换） ---- */
   --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
   --font-story: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
+
+  /* ---- 小号字号令牌（text-10px 等；v4 需显式定义才生成 utility） ---- */
+  --text-10px: 10px;
+  --text-10px--line-height: 1.4;
 
   /* ---- 形状 / 阴影 / 动效 ---- */
   --radius-game: 10px;   /* 白卡片 */
@@ -159,10 +163,15 @@
   }
 
   /* Ruby 注音（<r=注音>本体</r>）：绝对定位悬浮于字上方，完全不参与排版
-     （不撑行高、不占宽度、不影响字距）；注音可能盖到上一行，属预期效果 */
+     （不撑行高、不占宽度、不影响字距）；注音可能盖到上一行，属预期效果。
+     空体（<r=注音></r>，位置型）以 1lh 高、行底对齐为锚 → 注音悬浮在行顶而非字身。 */
   .ss-ruby {
     position: relative;
     display: inline-block;
+  }
+  .ss-ruby-empty {
+    height: 1lh;
+    vertical-align: bottom;
   }
   .ss-ruby-note {
     position: absolute;

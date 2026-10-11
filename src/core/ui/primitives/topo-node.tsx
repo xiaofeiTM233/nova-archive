@@ -23,12 +23,26 @@ function DocIcon(props: { className?: string }) {
 }
 
 function SwordsIcon(props: { className?: string }) {
+  // 交叉双剑（⚔，lucide swords）：两刃相交叉 + 两个护手
   return (
-    <svg viewBox="0 0 24 24" className={props.className} aria-hidden>
-      <path
-        d="M4 3l7.2 7.2-1.8 1.8L4 6.6V3Zm16 0v3.6l-9.8 9.8 2.2 2.2-1.6 1.6-2.6-2.6-2.6 2.6L4 18.6l2.6-2.6L4 13.4 5.6 11.8l2.2 2.2Z"
-        fill="currentColor"
-      />
+    <svg
+      viewBox="0 0 24 24"
+      className={props.className}
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+      <path d="M13 19l6-6" />
+      <path d="M16 16l4 4" />
+      <path d="M19 21l2-2" />
+      <path d="M14.5 6.5 18 3h3v3l-3.5 3.5" />
+      <path d="M5 14l-2 2" />
+      <path d="M7 17l-4 4" />
+      <path d="M3 19l2 2" />
     </svg>
   )
 }

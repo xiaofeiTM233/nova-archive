@@ -6,7 +6,7 @@ import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
 import { StoryCard } from '@/core/ui/primitives/story-card'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useDragScroll } from './useDragScroll'
@@ -65,9 +65,9 @@ export function TopoMapPage() {
                 <button
                   type="button"
                   onClick={() => setPickMode((m) => (m === 'poster' ? 'tabs' : 'poster'))}
-                  className="ml-auto rounded-pill bg-ss-tint px-1.5 py-0.5 text-[9px] font-bold leading-none text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
+                  className="ml-auto rounded-pill bg-ss-tint px-2.5 py-1 text-10px font-bold text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
                 >
-                  {pickMode === 'poster' ? '胶囊' : '海报'}
+                  {pickMode === 'poster' ? '胶囊切换' : '海报切换'}
                 </button>
               </div>
               <div
@@ -97,23 +97,13 @@ export function TopoMapPage() {
                   />
                 ))}
               </div>
-              <Tabs
+              {/* 胶囊模式：风格页同款 PillTabs */}
+              <PillTabs
+                className={pickMode === 'tabs' ? 'flex-wrap' : 'hidden'}
+                items={chapters.map((c, i) => ({ value: String(i), label: c.label }))}
                 value={String(activeIdx)}
-                onValueChange={(v) => setActive(Number(v))}
-                className={pickMode === 'tabs' ? '' : 'hidden'}
-              >
-                <TabsList className="h-auto p-0.5">
-                  {chapters.map((c, i) => (
-                    <TabsTrigger
-                      key={c.chapter}
-                      value={String(i)}
-                      className="rounded-pill px-2 py-0.5 text-[11px] font-bold"
-                    >
-                      {c.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
+                onChange={(v) => setActive(Number(v))}
+              />
             </GamePanel>
 
             {/* 章内统计与编号快捷（白卡面板） */}

@@ -6,8 +6,10 @@ import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
 import { StoryCard } from '@/core/ui/primitives/story-card'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { useDragScroll } from './useDragScroll'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
 const COL_W = 264
@@ -32,6 +34,9 @@ export function TopoMapPage() {
 
   const chapters = topoQ.data?.chapters ?? []
   const [active, setActive] = useState(0)
+  // 章节选择模式：海报卡（游戏选章）⇄ 胶囊 Tab（紧凑）
+  const [pickMode, setPickMode] = useState<'poster' | 'tabs'>('poster')
+  const posterDs = useDragScroll()
   const activeIdx = Math.min(active, chapters.length - 1)
   const activeCh = activeIdx >= 0 ? chapters[activeIdx] : null
   const open = (id: string): void => {
@@ -52,25 +57,57 @@ export function TopoMapPage() {
       ) : (
         activeCh !== null && (
           <>
-            {/* 章节海报选择（游戏选章样式，风格页同款 StoryCard） */}
-            <div className="flex gap-3 overflow-x-auto pb-2">
-              {chapters.map((c, i) => (
-                <StoryCard
-                  key={c.chapter}
-                  no={posterNo(c)}
-                  chapter={c.label}
-                  title={c.name !== '' ? c.name : '—'}
-                  subtitle={
-                    c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
-                  }
-                  onClick={() => setActive(i)}
+            {/* 章节选择：卡片背景容器，海报卡（可拖动）⇄ 胶囊 Tab 双模式 */}
+            <GamePanel className="p-4">
+              <div className="mb-2 flex items-center gap-2">
+                <h3 className="text-sm font-bold text-ss-ink-strong">选择章节</h3>
+                <button
+                  type="button"
+                  onClick={() => setPickMode((m) => (m === 'poster' ? 'tabs' : 'poster'))}
+                  className="ml-auto rounded-pill bg-ss-tint px-2.5 py-0.5 text-10px font-bold text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
+                >
+                  {pickMode === 'poster' ? '胶囊切换' : '海报切换'}
+                </button>
+              </div>
+              {pickMode === 'poster' ? (
+                <div
+                  ref={posterDs.scrollRef}
+                  onPointerDown={posterDs.onPointerDown}
+                  onClickCapture={posterDs.onClickCapture}
                   className={
-                    'shrink-0 ' +
-                    (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
+                    'flex gap-3 overflow-x-auto pb-1 select-none ' +
+                    (posterDs.dragging ? 'cursor-grabbing ' : 'cursor-grab ')
                   }
-                />
-              ))}
-            </div>
+                >
+                  {chapters.map((c, i) => (
+                    <StoryCard
+                      key={c.chapter}
+                      no={posterNo(c)}
+                      chapter={c.label}
+                      title={c.name !== '' ? c.name : '—'}
+                      subtitle={
+                        c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
+                      }
+                      onClick={() => setActive(i)}
+                      className={
+                        'shrink-0 ' +
+                        (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Tabs value={String(activeIdx)} onValueChange={(v) => setActive(Number(v))}>
+                  <TabsList>
+                    {chapters.map((c, i) => (
+                      <TabsTrigger key={c.chapter} value={String(i)}>
+                        {c.label}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              )}
+            </GamePanel>
 
             {/* 章内统计与编号快捷（白卡面板） */}
             <GamePanel className="p-4">
@@ -186,51 +223,16 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
     for (const b of n.be ?? []) pushPill(n.depth, b.time)
   }
 
-  const scrollRef = useRef<HTMLDivElement | null>(null)
-  const dragRef = useRef<{ startX: number; scrollLeft: number; moved: boolean } | null>(null)
-  const [dragging, setDragging] = useState(false)
-
-  // 拖拽平移：window 级监听（不用 pointer capture，避免劫持节点 click）
-  const beginDrag = (e: React.PointerEvent<HTMLDivElement>): void => {
-    if (e.button !== 0) return
-    const el = scrollRef.current
-    if (el === null) return
-    const start = { startX: e.clientX, scrollLeft: el.scrollLeft, moved: false }
-    dragRef.current = start
-    setDragging(true)
-    const move = (ev: PointerEvent): void => {
-      const dx = ev.clientX - start.startX
-      if (Math.abs(dx) > 5) start.moved = true
-      el.scrollLeft = start.scrollLeft - dx
-    }
-    const up = (): void => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      dragRef.current = start.moved ? { ...start, moved: true } : null
-      setDragging(false)
-      // 拖过之后短暂吞掉 click，避免松手误触节点
-      if (start.moved) {
-        window.setTimeout(() => {
-          dragRef.current = null
-        }, 50)
-      }
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
+  // 拖拽平移（共用 hook：window 级监听 + 拖过吞 click）
+  const ds = useDragScroll()
 
   return (
     <div
-      ref={scrollRef}
-      onPointerDown={beginDrag}
-      onClickCapture={(e) => {
-        if (dragRef.current?.moved === true) {
-          e.stopPropagation()
-          e.preventDefault()
-        }
-      }}
+      ref={ds.scrollRef}
+      onPointerDown={ds.onPointerDown}
+      onClickCapture={ds.onClickCapture}
       className={
-        'overflow-x-auto rounded-game py-1 select-none ' + (dragging ? 'cursor-grabbing ' : 'cursor-grab ')
+        'overflow-x-auto rounded-game py-1 select-none ' + (ds.dragging ? 'cursor-grabbing ' : 'cursor-grab ')
       }
     >
       <div className="relative" style={{ width, height, minWidth: '100%' }}>

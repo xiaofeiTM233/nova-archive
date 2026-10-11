@@ -509,6 +509,57 @@ export interface Diagnostic {
 }
 ```
 
+### 4.11 主线线路图（`catalog/mainline-topo.json`）
+
+游戏内「主线选章 → 章节线路图」的落盘模型。**两个时间概念严格分离**：
+`node.time` = 关卡的剧情内实际时间（tooltip 展示）；`chapter.colTimes` = 列的排序轴时间（列顶胶囊）。
+
+```ts
+export interface MainlineTopo { chapters: MainlineChapter[] }
+
+export interface MainlineChapter {
+  chapter: number;      // 数据表章号（1-6 主线，7=特别篇 6.5，8-10 对应显示 07-09）
+  label: string;        // 「第九章」（storychapter.1）
+  name: string;         // 章名（storychapter.2）
+  era: string;          // 年代（storychapter.3）
+  nodes: MainlineNode[];
+  edges: MainlineEdge[];      // { from, to }，值为 script 名
+  colTimes?: string[][];      // 排序轴：colTimes[depth] = 该列胶囊文本（如 ["雾月 千塔日 15:00"]）
+}
+
+export interface MainlineNode {
+  script: string;       // Story 表脚本名（STm09_03_a / BAm09_BT01）
+  storyId?: string;     // 对应剧本 id（小写），有则可点进阅读器
+  code: string;         // 编号（01 / 08A / BT03 / 幕间 上 / 终局）
+  title: string;        // 关卡名（story 表 .1）
+  desc?: string;        // 关卡介绍（story 表 .2）
+  image?: string;       // 预览图（预留）
+  kind: 'story' | 'battle' | 'memory';
+  time?: string;        // ★该关卡自身实际时间（tooltip）；无自身时间才回退排序时间
+  depth: number;        // 列（排序轴位置）
+  lane: number;         // 车道（行；可含 .55 步进的去重叠偏移）
+  be?: MainlineNode[];  // 终局/IsBranch 小卡（叠父卡下方，同列不占车道）
+}
+```
+
+**数据来源**：Story 配置表（protobuf，`decodeStoryTable`）逐行解析 ——
+`id`（行 Id，游戏关卡顺序）、`script`（脚本名）、`parents`（f15，父关卡）、
+`f3`（时间键候选）、`f5/f6`（story 表 code/title 键）、`f10`（IsBranch）、`f11`（battle）；
+时间文本取自 `storychaptertimestamp.json`（`StoryChapterTimeStamp.{tsId}.1`）。
+
+**列位规则（两套，按章自动判定）**：
+
+| 章类型 | 判定 | 规则 |
+|---|---|---|
+| f3 章（如表 ch10） | 存在「合法 f3」：`f3` 与行 Id 同章段（百位相同）且 ts 行存在 | 列 = **相同 f3 的节点同列**（B/C 线与 A 线按映射对齐，编号不对齐）；列序 = f3 数值 |
+| 无 f3 章（ch1-9 等） | 否则 | **同编号合列**（`08A/08B/08C` → 一组）；组序 = 组内最小最长路深度；列胶囊 = 组内**表序最后**一条自身时间 |
+
+未入组的行（无自身时间/无合法 f3，如追忆、无时间戳的尾声段）回退「父列 + 1」；无父链（特别篇）按表序递增。
+
+**车道规则**：非 BE 子树围绕父车道按序展开（2 分叉 = ±1，N 分叉居中）；多父汇合取父车道均值为中心；**IsBranch 行也记车道**（=父车道），否则其子节点会因父未定位而全部落到 lane 0 重叠；最后按列做**线性去重叠**（同列间距 < 0.55 行则依次下推）。
+
+**前端消费**：`features/topo/LineCanvas.tsx`（共用画布，主线页与线路图页复用）；主线选章页 `/mainline?chapter=N`，线路图页 `/graph?map=mainline`。
+
 ---
 
 ## 5. 数据生成管线（供你构建数据库）

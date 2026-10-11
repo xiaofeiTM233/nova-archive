@@ -76,6 +76,49 @@
 `story.json`（话标题+概要+幕标签）、`storychapter.json`（章节名+副标题+时代）、`storysetchapter.json`/`storysetsection.json`（角色剧情「集→话」）、`storychaptertimestamp.json`（场景时间转场）。
 > `pm*` 剧本自身 `title/summary` 为 `null`，标题必须由上述表补出。
 
+### 2.5 数值表 `.bytes` 二进制格式（实测破解，禁止正则解析）
+
+> 解包链：`Persistent_Store/Tables/data.arcx` → `unpacked/data/bin/*.bytes`（protobuf 数值表，魔数 `0x00039354`）。
+> **解析必须是标准线格式顺序读取，严禁正则/锚点扫描**——旧锚点法把 story 表解成 188 行且第 5 行起 id 错位，正确为 196 行。
+
+**文件布局**（story/chat/storychapter/storychaptertimestamp 四表验证：精确消费到 EOF、行数与头部声明一致）：
+
+```
+u32  magic = 0x00039354        # 小端
+u16  版本串长 + 版本串           # "0.1.0.2"
+u8   1                          # 未知标志（两表均 1）
+u8   1                          # 未知标志
+u32  行数                       # 小端
+随后逐行，背靠背、无分隔：
+  u32  key                      # 行主键（表主键，与 f1 一致性可校验）
+  u16  行消息字节数
+  ...  protobuf 行消息           # 标准 tag = field<<3 | wireType，0=varint 1=64bit 2=length-delim 5=32bit
+```
+
+**story.bytes 行字段**（field 号即游戏表列；196 行）：
+
+| field | 语义 |
+|---|---|
+| 1 | Id（行主键，key 应相等） |
+| 2 | StoryId（脚本名，如 `STm01_01` / `BAm01_05`） |
+| 3 | 时间映射键（字符串，如 `"1008"`；仅部分章存在，ch10 B/C 线用它对齐 A 线列） |
+| 4 | Chapter（章号；表 7 = 特别篇 6.5，8-10 对应显示 07-09） |
+| 5 | Index（语言键，指向 `story.json`，如 `Story.100.4`） |
+| 6 | Title（语言键，关卡名 `.1`） |
+| 7 | 语言键（关卡介绍 `.2`） |
+| 10 | IsBranch（终局/BE 小卡） |
+| 11 | IsBattle（战斗关卡 `BAm*`/`BT`） |
+| 14 | 奖励 JSON |
+| 15 | **ParentStoryId（repeated，指向表内脚本名）**——拓扑边真源；185 次出现全命中脚本集，9 行多值即汇合节点 |
+| 17 | 自引用（非父节点，忽略） |
+
+**chat.bytes 行字段**（心链会话目录；498 行 / 63 个 pm 会话）：
+f1=Id、f2=AddressBookId（联系人，连 `AvgContacts`）、f3=AVGId（`PM10301`）、f4=AVGGroupId（分段序号 `"01"`）、f9/f10=解锁条件/参数。同一 AVGId 多行为不同分段，联系人映射取首个分段。
+
+**文件名还原**：arcx 条目名是 xxhash，`unpacked/data` 根下的 hash 文件靠 `ss_tools/fk/HashName.lst` 还原真实表名（如 `A82B2DEB53B61B9B` = `bin/chat.bytes`、`0506A8C8CBEDBB44` = `bin/story.bytes`）；`unpacked/data/bin/` 已按真实表名就位。
+
+**解析实现**：`scripts/build-data-package.ts` 的 `parseTableBytes` / `pbReadVarint`（行数不符 / key 不一致 / 消息未对齐一律抛错进 diagnostics）；消费方 `decodeStoryTable`（线路图）、`decodeChatTable`（pm→联系人权威映射）。
+
 ---
 
 ## 3. 数据包物理结构
@@ -601,6 +644,8 @@ flowchart LR
 | `avgcharacter.json` | `speakers.json` | **只取 `id → name`**；其余字段（名牌色/立绘复用/头像）丢弃 |
 | `AvgContacts.lua` | `contacts.json` | 手机联系人 + 群聊；**只取简中** name/signature/landmark |
 | `data/language/zh_cn/*.json` | `text/zh-CN/*.json` | 扁平键原样 |
+| `bin/story.bytes`（protobuf，§2.5） | `catalog/mainline-topo.json` | 线格式解析 → 章节/关卡/父子链/时间键 |
+| `bin/chat.bytes`（protobuf，§2.5） | pm 篇目 `meta.contactId` | pm → 手机联系人权威映射 |
 | `story.json` / `storychapter.json` / `storyset*` | `catalog/collections.json` | 章节/话/集标题 |
 | 游戏安装目录资源 | `assets/asset-map.json` | 用户自备，id 不透明 |
 | `pm*` 剧本 | `stories/pm*.json`（`entry:"phone"`） | Heartlink 视图即其播放形态 |

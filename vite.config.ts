@@ -33,6 +33,18 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         // 数据包完全外置，运行时按需缓存（远程源），预缓存只覆盖应用壳
         navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
+          {
+            // 数据包 JSON（远程源跨域 + 本站静态）：先缓存后更新，断网可读已浏览内容
+            urlPattern: ({ request, url }) => request.method === 'GET' && url.pathname.endsWith('.json'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'nova-data',
+              expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],

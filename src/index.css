@@ -172,12 +172,15 @@
   .ss-ruby-empty {
     height: 1lh;
     vertical-align: bottom;
+    /* 锚整体下移半行距（此处 1lh/1em 相对正文行高与字号）→ note 底边贴到字顶 */
+    transform: translateY(calc((1lh - 1em) / 2));
   }
   .ss-ruby-note {
     position: absolute;
     left: 50%;
     bottom: 100%;
-    transform: translateX(-50%);
+    /* 贴近字面：note 往下收（em 相对 note 自身字号 0.5em） */
+    transform: translateX(-50%) translateY(0.15em);
     font-size: 0.5em;
     line-height: 1.15;
     color: var(--color-ss-cyan-deep);

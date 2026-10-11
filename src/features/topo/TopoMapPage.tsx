@@ -303,12 +303,14 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               ) : (
                 <div className="w-full cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
               )}
-              {/* BE/终局：与主卡同级，独立浮在主卡正下方（不占车道、不汇合） */}
-              {n.be?.map((b) => (
-                <div key={b.script} className="absolute inset-x-0 top-full z-10 mt-1">
-                  <BeCard b={b} onOpen={props.onOpen} />
+              {/* BE/终局：白框与主卡同级（不嵌套在主卡内），独立浮在主卡正下方，终局卡装在框内 */}
+              {n.be !== undefined && n.be.length > 0 && (
+                <div className="absolute inset-x-0 top-full z-10 mt-1 space-y-1 rounded-card border border-white/30 bg-white/10 p-1 shadow-game">
+                  {n.be.map((b) => (
+                    <BeCard key={b.script} b={b} onOpen={props.onOpen} />
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
           )
         })}

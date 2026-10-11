@@ -213,8 +213,8 @@ export function ReaderPage() {
         </div>
       </Card>
 
-      {/* 卡片二：剧情记录（青色标题栏 + 模式切换 + 台词流） */}
-      <Card className="overflow-hidden shadow-game">
+      {/* 卡片二：剧情记录（青色标题栏 + 模式切换 + 台词流）——外壳对齐风格页 RecordDialog 规格 */}
+      <Card className="overflow-hidden bg-white shadow-pop">
         <header className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-5 py-2.5">
           <h2 className="text-sm font-bold tracking-wide text-white">📍 剧情记录</h2>
           <div className="flex items-center gap-2">

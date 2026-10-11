@@ -403,7 +403,7 @@ function decodeChatTable(dataDir) {
  * - 追忆节点（title 以「追忆」开头）→ kind=memory（唱片圆卡）
  * - edges：ParentStoryId → 子关系的连线表（渲染 SVG 连线用）
  */
-function buildMainlineTopo(langDir, dataDir, refs) {
+function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
   const readJson = (name) => {
     try {
       return JSON.parse(readFileSync(join(langDir, name), 'utf8'))
@@ -437,7 +437,6 @@ function buildMainlineTopo(langDir, dataDir, refs) {
   for (const r of rows) byChapter.set(r[4], [...(byChapter.get(r[4]) ?? []), r])
 
   const refIds = new Set(refs.map((r) => r.id))
-  let prevTailTime // 上一章最后已知列时间（跨章继承：6.5 特别篇等无 ts 数据的章沿时间轴沿用）
   const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((ch) => {
     const list = byChapter.get(ch)
     const children = new Map()
@@ -517,111 +516,43 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         title,
         desc,
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
-        // 展示时间 = 节点自己的实际时间（own ts 行优先）；只有自己没有时才借用 f3 映射的排序时间
-        time: tsOf(r[1]) ?? tsOf(tsIdOf(r)),
+        // 展示时间 = 节点实际时间：自身 ts → f3 映射 ts（ch10 B/C 线）→ 剧本内首个场景头
+        time: tsOf(tsIdOf(r)) ?? (sid !== undefined ? sceneHeads.get(sid) : undefined),
         depth: colSeq.cols.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
         lane: laneMemo.get(r[2]) ?? 0,
       }
     }
     const beScripts = new Set([...beByParent.values()].flat().map((r) => r[2] ?? String(r[1])))
-    // 列位分两套章规则（游戏内实测）：
-    // · f3 章（如表 ch10，行带合法 f3=同章 tsId）：列 = 相同 f3 的节点同列（B/C 线与 A 线对齐，编号不对齐）
-    // · 无 f3 章（ch1-9）：同编号（08A/08B/08C）合列；组序 = 组内最小行 Id；列胶囊 = 组内表序最后 own 时间
-    // 无时间/无组的行回退「父列+1」；特别篇无链条则按表序递增。列号不压缩——空列由连线跨过。
+    const nonBe = list.filter((r) => beScripts.has(r[2] ?? String(r[1])) === false)
+    // 列位真源 = 表 f9（游戏线路图列标识「C{章}_{列}」）：
+    // · 同列分叉带 _a/_b/_c 单字母后缀（08A/08B/终局 同列），去掉后缀归主干列
+    // · 双字母后缀（_ba/_bb/_bc）是独立顺序关（ch7 多段关），不合并
+    // · CBA 前缀 = 战斗后桥接关，自成列；每章恰一行无 f9（章首），自成一列
+    // 列序 = 组内最小表序；列时间 = 组内表序第一个可用时间（自身 ts → f3 ts → 剧本场景头）
     const colSeq = (() => {
       const m = new Map()
       const keyOf = (r) => r[2] ?? String(r[1])
-      const codeKey = (r) => {
-        const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
-        return code.replace(/[A-Za-z]+$/, '') || code
+      const colKeyOf = (r) => (typeof r[9] === 'string' && r[9] !== '' ? r[9].replace(/_[a-z]$/, '') : '\u2605' + keyOf(r))
+      const timeOf = (r) => tsOf(tsIdOf(r)) ?? (r[2] !== undefined ? sceneHeads.get(r[2].toLowerCase()) : undefined)
+      const groups = new Map()
+      for (const r of nonBe) {
+        const ck = colKeyOf(r)
+        const g = groups.get(ck) ?? []
+        g.push(r)
+        groups.set(ck, g)
       }
-      const hasValidF3 = (r) => {
-        if (r[3] === undefined) return false
-        const id = Number(r[1])
-        const f3 = Number(r[3])
-        if (Number.isNaN(f3) || Math.floor(f3 / 100) !== Math.floor(id / 100)) return false
-        return tsOf(r[3]) !== undefined
-      }
-      const nonBe = list.filter((r) => beScripts.has(keyOf(r)) === false)
-      const useF3 = nonBe.some(hasValidF3)
-      const colTimes = []
-      if (useF3) {
-        // f3 模式：相同合法 f3 → 同列；列序 = f3 数值
-        const groups = new Map()
-        for (const r of nonBe) {
-          if (hasValidF3(r) === false) continue
-          const g = groups.get(r[3]) ?? []
-          g.push(r)
-          groups.set(r[3], g)
-        }
-        ;[...groups.entries()]
-          .sort((a, b) => Number(a[0]) - Number(b[0]) || a[1][0].row - b[1][0].row)
-          .forEach(([tid, rows], i) => {
-            const label = tsOf(tid)
-            colTimes[i] = label !== undefined ? [label] : []
-            rows.forEach((r) => m.set(keyOf(r), i))
-          })
-      } else {
-        // 编号合组模式：同编号合列；组序 = 组内最小行 Id；胶囊 = 组内表序最后 own 时间（如 08 组 17:45）
-        const groups = new Map()
-        for (const r of nonBe) {
-          const ck = codeKey(r)
-          const g = groups.get(ck) ?? []
-          g.push(r)
-          groups.set(ck, g)
-        }
-        ;[...groups.values()]
-          .map((rows) => ({
-            rows,
-            depth: Math.min(...rows.map((r) => depthMemo.get(r[2]) ?? 0)),
-            minId: Math.min(...rows.map((r) => Number(r[1]))),
-          }))
-          .sort((a, b) => a.depth - b.depth || a.minId - b.minId || a.rows[0].row - b.rows[0].row)
-          .forEach((g, i) => {
-            let label
-            for (const r of g.rows) {
-              const t = tsOf(r[1])
-              if (t !== undefined) label = t
-            }
-            colTimes[i] = label !== undefined ? [label] : []
-            g.rows.forEach((r) => m.set(keyOf(r), i))
-          })
-      }
-      // fallback：未分到组的行（无 f3 且无 own 时间的，如追忆/无时间戳行）——父列+1（递归）
-      const colOf = (s, seen) => {
-        const r = scriptToRow.get(s)
-        if (r === undefined) return undefined
-        const k = keyOf(r)
-        if (m.has(k)) return m.get(k)
-        if (seen.has(k)) return undefined
-        seen.add(k)
-        return assign(r, seen)
-      }
-      const codeGroups = new Map()
-      let maxAssigned = -1
-      const assign = (r, seen = new Set()) => {
-        const k = keyOf(r)
-        if (m.has(k)) return m.get(k)
-        if (seen.has(k)) return undefined
-        seen.add(k)
-        let base = -1
-        for (const p of r.parents) {
-          const c = colOf(p, seen)
-          if (c !== undefined) base = Math.max(base, c)
-        }
-        // 有父：父列+1；无父（如特别篇，无链条数据）：按表序接在已分配最大列之后
-        let col = base >= 0 ? base + 1 : maxAssigned + 1
-        const ck = codeKey(r)
-        if (codeGroups.has(ck)) col = Math.max(col, codeGroups.get(ck))
-        else codeGroups.set(ck, col)
-        maxAssigned = Math.max(maxAssigned, col)
-        m.set(k, col)
-        return col
-      }
-      const pending = nonBe
-        .filter((r) => m.has(keyOf(r)) === false)
-        .sort((a, b) => (depthMemo.get(a[2]) ?? 0) - (depthMemo.get(b[2]) ?? 0) || a.row - b.row)
-      for (const r of pending) assign(r)
+      // 列序 = 组内最大拓扑深度（父子链即游戏列序；战斗组取分叉行深度），无链（特别篇）回退表序
+      const colTimes = [...groups.values()]
+        .map((g) => ({ rows: g, depth: Math.max(...g.map((r) => depthMemo.get(r[2]) ?? 0)) }))
+        .sort((a, b) => a.depth - b.depth || a.rows[0].row - b.rows[0].row)
+        .map((g, i) => {
+          g.rows.forEach((r) => m.set(keyOf(r), i))
+          for (const r of g.rows) {
+            const t = timeOf(r)
+            if (t !== undefined) return [t]
+          }
+          return []
+        })
       return { cols: m, colTimes }
     })()
     const nodes = list
@@ -649,18 +580,24 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         if (nodeByScript.has(p)) edges.push({ from: p, to: target })
       }
     }
-    // 列时间胶囊数组按列号补齐（fallback 列无时间 → []）
+    // 列时间胶囊数组按列号补齐
     const maxCol = nodes.reduce((mx, n) => Math.max(mx, n.depth), -1)
     const colTimes = []
     for (let i = 0; i <= maxCol; i++) colTimes.push(colSeq.colTimes[i] ?? [])
-    // 每列必有时间：无新时间戳的列（章末桥接行/6.5 特别篇等）沿时间轴继承左邻列时间；
-    // 章首缺则继承上一章末列时间。carry = 最后已知时间。
-    let carry = prevTailTime
+    // 每列必有时间：无数据源时间的列（战斗关，无 ts 无剧本）沿时间轴就近取邻列时间（左优先，章首取右）
     for (let i = 0; i < colTimes.length; i++) {
-      if (colTimes[i].length === 0 && carry !== undefined) colTimes[i] = [carry]
-      if (colTimes[i].length > 0) carry = colTimes[i][colTimes[i].length - 1]
+      if (colTimes[i].length > 0) continue
+      for (let d = 1; d < colTimes.length; d++) {
+        if (i - d >= 0 && colTimes[i - d].length > 0) {
+          colTimes[i] = [colTimes[i - d][0]]
+          break
+        }
+        if (i + d < colTimes.length && colTimes[i + d].length > 0) {
+          colTimes[i] = [colTimes[i + d][0]]
+          break
+        }
+      }
     }
-    prevTailTime = carry
     return {
       chapter: ch,
       label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',
@@ -699,6 +636,7 @@ function main() {
 
   const refs = []
   const storiesForSearch = [] // 预置检索索引用（ref 元数据 + 命令流）
+  const sceneHeads = new Map() // 剧本 id → 首个场景头时间文本（线路图列时间兜底源）
   if (args.lua !== undefined) {
     const files = readdirSync(args.lua).filter((f) => /\.lua(\.txt)?$/i.test(f))
     for (const f of files) {
@@ -743,6 +681,11 @@ function main() {
           commandCount: s.commands.length,
         })
         storiesForSearch.push({ ref: refs[refs.length - 1], commands: s.commands })
+        // 剧本内首个场景头时间（线路图列时间兜底源：无 ts 表数据的关卡）
+        const head = s.sceneHeadings[0]
+        if (head !== undefined && typeof head.time === 'string' && head.time !== '') {
+          sceneHeads.set(id.toLowerCase(), head.month + head.date + ' ' + head.time)
+        }
       } catch (err) {
         diagnostics.push({ level: 'error', code: 'PARSE_FAILED', message: id + ': ' + String(err) })
       }
@@ -785,8 +728,8 @@ function main() {
   writeJson(join(outDir, 'catalog', 'collections.json'), { collections: buildCollections(refs) })
   writeJson(join(outDir, 'stories', 'index.json'), { stories: refs })
 
-  // 主线线路图（Story 配置表：ParentStoryId 链 + 战斗/分支/时间胶囊）
-  const topo = buildMainlineTopo(args.lang, args.data, refs)
+  // 主线线路图（Story 配置表：f9 列标识 + ParentStoryId 链 + 战斗/分支/时间胶囊）
+  const topo = buildMainlineTopo(args.lang, args.data, refs, sceneHeads)
   if (topo !== null) writeJson(join(outDir, 'catalog', 'mainline-topo.json'), topo)
 
   writeJson(join(outDir, 'manifest.json'), {

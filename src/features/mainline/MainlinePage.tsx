@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
@@ -123,6 +123,14 @@ export function MainlinePage() {
                 </span>
               </div>
               <CodeJumpRow ch={activeCh} onOpen={open} />
+              <div className="mt-2 text-right">
+                <Link
+                  to="/graph?map=mainline"
+                  className="text-10px text-ss-ink-faint transition-colors hover:text-ss-primary"
+                >
+                  完整线路图 ↗
+                </Link>
+              </div>
             </GamePanel>
 
             {/* 嵌入该章线路图 */}

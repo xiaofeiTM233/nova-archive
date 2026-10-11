@@ -24,9 +24,17 @@ export function ReaderPage() {
   const storyQuery = useStory(ref)
   const story = storyQuery.data
   const speakersQ = useSpeakers()
-  const speakers = useMemo(() => speakersQ.data?.names ?? {}, [speakersQ.data])
   // 主角默认名固定「魔王」（游戏中主角的称呼）；用户可在设置里改
   const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
+  // 玩家行的说话人名跟随主角名（数据包里 avg3_100 的「塞拉」只是内部占位名）
+  const speakers = useMemo(() => {
+    const base = speakersQ.data?.names ?? {}
+    const ids = speakersQ.data?.player?.speakerIds ?? []
+    if (ids.length === 0) return base
+    const out = { ...base }
+    for (const id of ids) out[id] = playerName
+    return out
+  }, [speakersQ.data, playerName])
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
   const progress = useReaderStore((s) => s.progress)

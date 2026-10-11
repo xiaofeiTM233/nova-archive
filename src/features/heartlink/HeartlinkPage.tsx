@@ -32,13 +32,20 @@ export function HeartlinkPage() {
   }, [conv, seq])
 
   const speakersQ = useSpeakers()
-  const speakers = useMemo(() => speakersQ.data?.names ?? {}, [speakersQ.data])
   // 主角默认名固定「魔王」（游戏中主角的称呼）
   const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
   const playerSpeakers = useMemo(
     () => new Set(speakersQ.data?.player?.speakerIds ?? ['avg3_100']),
     [speakersQ.data],
   )
+  // 玩家行的说话人名跟随主角名
+  const speakers = useMemo(() => {
+    const base = speakersQ.data?.names ?? {}
+    if (playerSpeakers.size === 0) return base
+    const out = { ...base }
+    for (const id of playerSpeakers) out[id] = playerName
+    return out
+  }, [speakersQ.data, playerSpeakers, playerName])
   const story = useStory(chapter !== null ? chapter.storyId : null).data
 
   if (status !== 'ready') return <NeedSource error={error} status={status} />

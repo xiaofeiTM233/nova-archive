@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
-import { TopoNode } from '@/core/ui/primitives/topo-node'
+import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
 import { StoryCard } from '@/core/ui/primitives/story-card'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
@@ -111,8 +111,9 @@ function posterNo(c: MainlineChapter): string {
 function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
   const b = props.b
   const inner = (
-    <div className="flex h-10 w-full items-stretch overflow-hidden rounded-[7px] bg-[#44547d] shadow-game ring-1 ring-white/10">
-      <span className="flex shrink-0 items-center bg-[#364467] px-1.5 text-10px font-bold text-white/95">
+    // 配色对齐 StoryCard 海报卡语言（深蓝令牌底 + 白字），不再用硬编码 hex
+    <div className="flex h-10 w-full items-stretch overflow-hidden rounded-[7px] bg-ss-deep shadow-game ring-1 ring-white/15">
+      <span className="flex shrink-0 items-center bg-ss-deep-2 px-1.5 text-10px font-bold text-white/95">
         {b.code}
       </span>
       <span className="flex min-w-0 flex-1 items-center px-2 text-xs font-bold text-white/95">
@@ -153,7 +154,7 @@ function CodeJumpRow(props: { ch: MainlineChapter; onOpen: (id: string) => void 
             onClick={() => {
               if (n.storyId !== undefined) props.onOpen(n.storyId)
             }}
-            className="min-w-8 rounded-[4px] bg-white/10 px-1 py-0.5 text-center text-10px font-semibold text-white/75 transition-colors hover:bg-white/25 hover:text-white"
+            className="min-w-8 rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-center text-xs font-medium text-white transition-colors hover:bg-ss-primary"
           >
             {n.code}
           </button>
@@ -245,13 +246,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             }}
           >
             {times.map((t, k) => (
-              <span
-                key={k}
-                className="whitespace-nowrap rounded-pill bg-ss-deep/60 px-2 py-0.5 text-10px font-medium text-white/95 ring-1 ring-white/15"
-                style={{ flex: 'none' }}
-              >
-                {t}
-              </span>
+              <TimePill key={k} text={t} />
             ))}
           </div>
         ))}
@@ -269,16 +264,17 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             const y2 = pb.y + CARD_H / 2
             return (
               <g key={i}>
+                {/* 连线规格对齐 TopoLink 原语：2px 白线(70%) + 两端 8px 圆珠(80%) */}
                 <line
                   x1={x1 + 2}
                   y1={y1}
                   x2={x2 - 2}
                   y2={y2}
-                  stroke="rgba(255,255,255,0.65)"
-                  strokeWidth={1.5}
+                  stroke="rgba(255,255,255,0.7)"
+                  strokeWidth={2}
                 />
-                <circle cx={x1 + 2} cy={y1} r={2.5} fill="rgba(255,255,255,0.85)" />
-                <circle cx={x2 - 2} cy={y2} r={2.5} fill="rgba(255,255,255,0.85)" />
+                <circle cx={x1 + 2} cy={y1} r={4} fill="rgba(255,255,255,0.8)" />
+                <circle cx={x2 - 2} cy={y2} r={4} fill="rgba(255,255,255,0.8)" />
               </g>
             )
           })}
@@ -298,7 +294,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               <div
                 className={
                   hasBe
-                    ? 'space-y-1 rounded-[10px] border border-white/55 bg-white/15 p-1 shadow-game'
+                    ? 'space-y-1 rounded-card border border-white/30 bg-white/10 p-1 shadow-game'
                     : ''
                 }
               >

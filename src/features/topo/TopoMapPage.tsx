@@ -282,7 +282,6 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
         {nodes.map((n) => {
           const p = pos(n)
           const clickable = n.storyId !== undefined
-          const hasBe = (n.be?.length ?? 0) > 0
           const card = <TopoNode code={n.code} title={n.title} variant={n.kind === 'battle' ? 'battle' : 'story'} />
           return (
             <div
@@ -291,31 +290,25 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               style={{ left: p.x, top: p.y, width: CARD_W }}
               title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
             >
-              <div
-                className={
-                  hasBe
-                    ? 'space-y-1 rounded-card border border-white/30 bg-white/10 p-1 shadow-game'
-                    : ''
-                }
-              >
-                {clickable ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      props.onOpen(n.storyId!)
-                    }}
-                    className="block w-full cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
-                  >
-                    {card}
-                  </button>
-                ) : (
-                  <div className="w-full cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
-                )}
-                {/* BE/终局：叠在所属剧情卡正下方的小卡（同框，不占车道、不汇合） */}
-                {n.be?.map((b) => (
-                  <BeCard key={b.script} b={b} onOpen={props.onOpen} />
-                ))}
-              </div>
+              {clickable ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    props.onOpen(n.storyId!)
+                  }}
+                  className="block w-full cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
+                >
+                  {card}
+                </button>
+              ) : (
+                <div className="w-full cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
+              )}
+              {/* BE/终局：与主卡同级，独立浮在主卡正下方（不占车道、不汇合） */}
+              {n.be?.map((b) => (
+                <div key={b.script} className="absolute inset-x-0 top-full z-10 mt-1">
+                  <BeCard b={b} onOpen={props.onOpen} />
+                </div>
+              ))}
             </div>
           )
         })}

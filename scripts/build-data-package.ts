@@ -498,11 +498,31 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         title,
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
         time: typeof ts['StoryChapterTimeStamp.' + r[1] + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + r[1] + '.1'] : undefined,
-        depth: depthMemo.get(r[2]) ?? 0,
+        depth: colSeq.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
         lane: laneMemo.get(r[2]) ?? 0,
       }
     }
     const beScripts = new Set([...beByParent.values()].flat().map((r) => r[2] ?? String(r[1])))
+    // 列位 = 编号单位序：同一数字（02A/02B/02）合列，BT/幕间等独立占列，缺号不压缩（连线跨空列延伸）
+    const colSeq = (() => {
+      const m = new Map()
+      const keyOf = (r) => {
+        const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
+        return code.replace(/[A-Za-z]+$/, '') || code
+      }
+      const groups = new Map() // key → { depth: 组内最小列, rows }
+      for (const r of list) {
+        if (beScripts.has(r[2] ?? String(r[1]))) continue
+        const k = keyOf(r)
+        const g = groups.get(k) ?? { depth: Infinity, rows: [] }
+        g.depth = Math.min(g.depth, depthMemo.get(r[2]) ?? 0)
+        g.rows.push(r)
+        groups.set(k, g)
+      }
+      const sorted = [...groups.values()].sort((a, b) => a.depth - b.depth || a.rows[0].row - b.rows[0].row)
+      sorted.forEach((g, i) => g.rows.forEach((r) => m.set(r[2] ?? String(r[1]), i)))
+      return m
+    })()
     const nodes = list
       .filter((r) => beScripts.has(r[2] ?? String(r[1])) === false)
       .map((r) => {

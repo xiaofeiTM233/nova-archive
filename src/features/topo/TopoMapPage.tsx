@@ -257,24 +257,19 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
             if (a === undefined || b === undefined) return null
             const pa = pos(a)
             const pb = pos(b)
-            // 游戏样式：父卡右中 → 子卡左中，直接斜线（分叉/汇合自然呈 < > 形）
-            const x1 = pa.x + CARD_W
+            // 游戏样式：父卡右中 → 子卡左中，直接斜线（分叉/汇合自然呈 < > 形）；
+            // 线端与卡边留出间隙（圆珠悬在间隙处，不贴卡）
+            const GAP = 10
+            const x1 = pa.x + CARD_W + GAP
             const y1 = pa.y + CARD_H / 2
-            const x2 = pb.x
+            const x2 = pb.x - GAP
             const y2 = pb.y + CARD_H / 2
             return (
               <g key={i}>
                 {/* 连线规格对齐 TopoLink 原语：2px 白线(70%) + 两端 8px 圆珠(80%) */}
-                <line
-                  x1={x1 + 2}
-                  y1={y1}
-                  x2={x2 - 2}
-                  y2={y2}
-                  stroke="rgba(255,255,255,0.7)"
-                  strokeWidth={2}
-                />
-                <circle cx={x1 + 2} cy={y1} r={4} fill="rgba(255,255,255,0.8)" />
-                <circle cx={x2 - 2} cy={y2} r={4} fill="rgba(255,255,255,0.8)" />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(255,255,255,0.7)" strokeWidth={2} />
+                <circle cx={x1} cy={y1} r={4} fill="rgba(255,255,255,0.8)" />
+                <circle cx={x2} cy={y2} r={4} fill="rgba(255,255,255,0.8)" />
               </g>
             )
           })}

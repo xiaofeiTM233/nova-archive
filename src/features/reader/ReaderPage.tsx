@@ -25,10 +25,8 @@ export function ReaderPage() {
   const story = storyQuery.data
   const speakersQ = useSpeakers()
   const speakers = useMemo(() => speakersQ.data?.names ?? {}, [speakersQ.data])
-  const playerName =
-    useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ??
-    speakersQ.data?.player?.defaultName ??
-    '主角'
+  // 主角默认名固定「魔王」（游戏中主角的称呼）；用户可在设置里改
+  const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
   const progress = useReaderStore((s) => s.progress)

@@ -33,10 +33,8 @@ export function HeartlinkPage() {
 
   const speakersQ = useSpeakers()
   const speakers = useMemo(() => speakersQ.data?.names ?? {}, [speakersQ.data])
-  const playerName =
-    useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ??
-    speakersQ.data?.player?.defaultName ??
-    '主角'
+  // 主角默认名固定「魔王」（游戏中主角的称呼）
+  const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
   const playerSpeakers = useMemo(
     () => new Set(speakersQ.data?.player?.speakerIds ?? ['avg3_100']),
     [speakersQ.data],

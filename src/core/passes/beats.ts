@@ -13,7 +13,7 @@ export type Beat =
   | { k: 'bubble'; speaker: string; speakerId: string; text: string }
   | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: ChoiceOption[] }
   | { k: 'branch_open'; option: string; /** 所属选项组 id 与选项序号（1 基）——全文模式点击选项跳转定位用 */ group: string; pick: number }
-  | { k: 'merge'; count: number; forks: number; silent: string[] }
+  | { k: 'merge'; count: number; forks: number; silent: string[]; /** 参与本次合流的选项组 id（嵌套时内层在前）——分支/合流双向跳转用 */ groups: string[] }
   | { k: 'wave'; no: string }
   | { k: 'scene'; time: string; date: string; place: string }
 
@@ -76,7 +76,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
   const beats: Beat[] = []
   const skip = computeSkipSet(commands)
   const stack: Frame[] = []
-  const pendingClose: Array<{ titles: string[]; opened: Set<number> }> = []
+  const pendingClose: Array<{ group: string; titles: string[]; opened: Set<number> }> = []
   let lastMarker: string | null = null
   const meta: StoryMetaText = { recap: '', episode: '', title: '' }
 
@@ -119,7 +119,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
           fr.cur = null
         } else {
           stack.splice(stack.indexOf(fr), 1)
-          if (fr.opened.size > 0) pendingClose.push({ titles: fr.titles, opened: fr.opened })
+          if (fr.opened.size > 0) pendingClose.push({ group: fr.group, titles: fr.titles, opened: fr.opened })
           lastMarker = null
           if (stack.length === 0 && pendingClose.length > 0) {
             const total = pendingClose.reduce((s, p) => s + p.opened.size, 0)
@@ -129,7 +129,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
                 if (!p.opened.has(i + 1) && !silent.includes(t)) silent.push(t)
               })
             }
-            beats.push({ k: 'merge', count: total, forks: pendingClose.length, silent })
+            beats.push({ k: 'merge', count: total, forks: pendingClose.length, silent, groups: pendingClose.map((p) => p.group) })
             pendingClose.length = 0
           }
         }

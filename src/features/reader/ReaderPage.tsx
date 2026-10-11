@@ -109,24 +109,57 @@ export function ReaderPage() {
     })
   }
 
-  // 全文模式点击选项 → 滚动到该分支内容起点并闪烁（复用 ?at= 的定位高亮）
+  // 滚动到 beat 并闪烁（选项跳转/分支⇄合流双向导航共用）
+  const jumpToBeat = useCallback((i: number): void => {
+    const el = document.getElementById('beat-' + String(i))
+    if (el === null) return
+    programmatic.current = true
+    el.scrollIntoView({ block: 'start' })
+    window.setTimeout(() => {
+      programmatic.current = false
+    }, 300)
+    setFlash(i)
+    window.setTimeout(() => setFlash(null), 2400)
+  }, [])
+
+  // 全文模式点击选项 → 滚动到该分支内容起点
   const jumpToChoice = useCallback(
     (group: string, pick: number): void => {
       const beats = ft?.beats
       if (beats === undefined) return
       const i = beats.findIndex((b) => b.k === 'branch_open' && b.group === group && b.pick === pick)
       if (i < 0) return
-      const el = document.getElementById('beat-' + String(i))
-      if (el === null) return
-      programmatic.current = true
-      el.scrollIntoView({ block: 'start' })
-      window.setTimeout(() => {
-        programmatic.current = false
-      }, 300)
-      setFlash(i)
-      window.setTimeout(() => setFlash(null), 2400)
+      jumpToBeat(i)
     },
-    [ft],
+    [ft, jumpToBeat],
+  )
+
+  // 点击「分支」标记 → 跳到该组合流处
+  const jumpToMerge = useCallback(
+    (group: string): void => {
+      const beats = ft?.beats
+      if (beats === undefined) return
+      const i = beats.findIndex((b) => b.k === 'merge' && b.groups.includes(group))
+      if (i < 0) return
+      jumpToBeat(i)
+    },
+    [ft, jumpToBeat],
+  )
+
+  // 点击「合流」→ 跳回该组合流的选项卡（嵌套时取最近一个有选项卡的组）
+  const jumpBackToChoice = useCallback(
+    (groups: string[]): void => {
+      const beats = ft?.beats
+      if (beats === undefined) return
+      for (const g of groups) {
+        const i = beats.findIndex((b) => b.k === 'choice' && b.groupId === g)
+        if (i >= 0) {
+          jumpToBeat(i)
+          return
+        }
+      }
+    },
+    [ft, jumpToBeat],
   )
 
   if (status !== 'ready') return <NeedSource error={error} status={status} />
@@ -246,7 +279,19 @@ export function ReaderPage() {
                       (x) => x.k === 'branch_open' && x.group === b.groupId,
                     )
                   }
+                  branchJumpable={
+                    b.k === 'branch_open' &&
+                    ft.beats.some((x) => x.k === 'merge' && x.groups.includes(b.group))
+                  }
+                  mergeJumpable={
+                    b.k === 'merge' &&
+                    b.groups.some((g) =>
+                      ft.beats.some((x) => x.k === 'choice' && x.groupId === g),
+                    )
+                  }
                   onJumpChoice={jumpToChoice}
+                  onJumpMerge={jumpToMerge}
+                  onBackToChoice={jumpBackToChoice}
                 />
               </div>
             ))}
@@ -296,7 +341,13 @@ const BeatCard = memo(function BeatCard(props: {
   playerName: string
   /** choice 且存在可跳转的分支内容 → 选项行可点击（跳到分支起点） */
   jumpable?: boolean
+  /** branch_open 且存在对应合流 → 可点击（跳到合流处） */
+  branchJumpable?: boolean
+  /** merge 且存在对应选项卡 → 可点击（跳回选项） */
+  mergeJumpable?: boolean
   onJumpChoice?: (group: string, pick: number) => void
+  onJumpMerge?: (group: string) => void
+  onBackToChoice?: (groups: string[]) => void
 }) {
   const b = props.b
   if (b.k === 'talk') {
@@ -388,17 +439,53 @@ const BeatCard = memo(function BeatCard(props: {
   }
 // __RP6__
   if (b.k === 'branch_open') {
+    const jumpable = props.branchJumpable === true
+    const row = (
+      <>
+        <span>分支 ▸ {b.option}</span>
+        {jumpable && <span className="font-medium text-ss-ink-faint">到合流 ▾</span>}
+      </>
+    )
+    if (!jumpable) {
+      return (
+        <p className="rounded-r-pill border-l-4 border-ss-cyan bg-white px-3 py-1.5 text-xs font-bold text-ss-cyan-deep shadow-game">
+          {row}
+        </p>
+      )
+    }
     return (
-      <p className="rounded-r-pill border-l-4 border-ss-cyan bg-white px-3 py-1.5 text-xs font-bold text-ss-cyan-deep shadow-game">
-        分支 ▸ {b.option}
-      </p>
+      <button
+        type="button"
+        onClick={() => props.onJumpMerge?.(b.group)}
+        title="跳转到合流处"
+        className="flex w-full items-center justify-between gap-2 rounded-r-pill border-l-4 border-ss-cyan bg-white px-3 py-1.5 text-left text-xs font-bold text-ss-cyan-deep shadow-game transition-colors hover:bg-ss-cyan-soft"
+      >
+        {row}
+      </button>
     )
   }
   if (b.k === 'merge') {
+    const jumpable = props.mergeJumpable === true
+    const row = (
+      <>
+        <span>
+          合流 · 走过 {b.count} 个分支{b.silent.length > 0 ? ' · 未选：' + b.silent.join('、') : ''}
+        </span>
+        {jumpable && <span className="font-bold text-ss-primary">回到选项 ▴</span>}
+      </>
+    )
+    if (!jumpable) {
+      return <p className="rounded-pill bg-ss-tint-deep px-3 py-1 text-center text-xs text-ss-ink-soft">{row}</p>
+    }
     return (
-      <p className="rounded-pill bg-ss-tint-deep px-3 py-1 text-center text-xs text-ss-ink-soft">
-        合流 · 走过 {b.count} 个分支{b.silent.length > 0 ? ' · 未选：' + b.silent.join('、') : ''}
-      </p>
+      <button
+        type="button"
+        onClick={() => props.onBackToChoice?.(b.groups)}
+        title="跳回选项卡"
+        className="flex w-full items-center justify-center gap-4 rounded-pill bg-ss-tint-deep px-3 py-1 text-center text-xs text-ss-ink-soft transition-colors hover:bg-white hover:shadow-game"
+      >
+        {row}
+      </button>
     )
   }
   if (b.k === 'scene') {

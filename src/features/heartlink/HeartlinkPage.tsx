@@ -1,22 +1,32 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble } from '@/core/ui/primitives/chat-bubble'
+import { PhoneChoicePanel } from '@/core/ui/primitives/phone-choice'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/features/library/LibraryPage'
-import { useStory, useSpeakers } from '@/features/library/useLibrary'
+import { useSexWordsSync, useStory, useSpeakers } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
-import { extractBeats } from '@/core/passes/beats'
+import { computeSkipSet } from '@/core/passes/fold-animations'
+import type { Story } from '@/core/data/types'
+import {
+  createSession,
+  sessionPick,
+  sessionStep,
+  type PlaybackSession,
+} from '@/core/player/session'
+import type { PlayerContext, PlayerEvent } from '@/core/player/interpreter'
 import { useHeartlinkCatalog } from '@/features/heartlink/useHeartlink'
 
 // __HL2__
 export function HeartlinkPage() {
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
+  useSexWordsSync()
   const { conversations } = useHeartlinkCatalog()
   const [params, setParams] = useSearchParams()
   const contactId = params.get('contact')
@@ -62,10 +72,7 @@ export function HeartlinkPage() {
     )
   }
 
-  const beats =
-    story !== undefined && conv !== null && chapter !== null
-      ? extractBeats(story.commands, { speakers })
-      : null
+  const beats = story !== undefined && conv !== null && chapter !== null
 
   return (
     <div className="space-y-4">
@@ -118,13 +125,19 @@ export function HeartlinkPage() {
             </div>
             <PhoneFrame>
               <ChatHeader name={conv.contact.name} signature={conv.contact.signature ?? ''} />
-              <ChatFlow
-                key={chapter.storyId}
-                beats={beats === null ? null : beats.beats}
-                playerName={playerName}
-                playerSpeakers={playerSpeakers}
-                contactHue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
-              />
+              {beats ? (
+                <ChatFlow
+                  key={chapter.storyId}
+                  story={story!}
+                  speakers={speakers}
+                  playerName={playerName}
+                  playerSpeakers={playerSpeakers}
+                  groupChat={conv.contact.kind === 'group'}
+                  contactHue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
+                />
+              ) : (
+                <div className="h-[26rem] p-4 text-sm text-ss-ink-soft">加载中…</div>
+              )}
             </PhoneFrame>
           </div>
         )}
@@ -158,98 +171,147 @@ function ChatHeader(props: { name: string; signature: string }) {
 
 // __HL6__
 /** 单条消息的播放停留时长（毫秒，除以倍速）。 */
-function beatDelay(b: ReturnType<typeof extractBeats>['beats'][number]): number {
-  if (b.k === 'choice') return 700
-  if (b.k === 'wave' || b.k === 'merge' || b.k === 'branch_open') return 420
-  if (b.k === 'talk' && b.sticker) return 520
+function eventDelay(ev: PlayerEvent | undefined): number {
+  if (ev === undefined) return 300
+  if (ev.kind === 'choice') return 400
+  if (ev.kind === 'wave' || ev.kind === 'scene') return 420
+  if (ev.kind === 'talk' && ev.sticker) return 520
   return 850
 }
 
+/**
+ * 聊天流（解释器驱动）：逐条播放、选项可点选并影响后续分支、重播可重选。
+ * 群聊会话（contact.kind=group）在气泡上方显示发送者名。
+ */
 function ChatFlow(props: {
-  beats: ReturnType<typeof extractBeats>['beats'] | null
+  story: Story
+  speakers: Record<string, string>
   playerName: string
   playerSpeakers: Set<string>
+  groupChat: boolean
   contactHue: string
 }) {
+  const commands = props.story.commands
+  const skip = useMemo(() => computeSkipSet(commands), [commands])
+  const ctx: PlayerContext = useMemo(
+    () => ({ speakers: props.speakers, playerName: props.playerName }),
+    [props.speakers, props.playerName],
+  )
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const [visibleCount, setVisibleCount] = useState(0)
+  const [session, setSession] = useState<PlaybackSession>(() => createSession())
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
 
-  // 换话由父组件以 key 重挂载实现重置；此处仅负责逐条推进
+  const step = useCallback((): void => {
+    setSession((s) => sessionStep(commands, skip, ctx, s))
+  }, [commands, skip, ctx])
+
+  // 换话由父组件以 key 重挂载实现重置；此处负责逐条推进（停在选项等待选择）
   useEffect(() => {
-    if (props.beats === null || !playing) return
-    if (visibleCount >= props.beats.length) return
-    const delay = beatDelay(props.beats[visibleCount]) / speed
-    const t = setTimeout(() => setVisibleCount((c) => c + 1), delay)
+    if (!playing || session.pendingChoice !== null || session.finished) return
+    const last = session.history[session.history.length - 1]
+    const t = setTimeout(step, eventDelay(last) / speed)
     return () => clearTimeout(t)
-  }, [props.beats, visibleCount, playing, speed])
+  }, [session, playing, speed, step])
 
   // 播放中跟随滚动到底部
   useEffect(() => {
     const el = scrollRef.current
     if (el !== null && playing) el.scrollTop = el.scrollHeight
-  }, [visibleCount, playing])
+  }, [session, playing])
 
   // 数据切换或播放完毕 → 常规滚动兜底
   useEffect(() => {
     const el = scrollRef.current
     if (el !== null && !playing) el.scrollTop = el.scrollHeight
-  }, [props.beats, playing])
+  }, [props.story, playing])
 
-  const beats = props.beats
-  const shown = beats === null ? null : beats.slice(0, visibleCount)
-  const done = beats !== null && visibleCount >= beats.length
+  const done = session.finished
+  const history = session.history
+
+  const pick = (oi: number): void => {
+    setSession((s) => sessionPick(commands, skip, ctx, s, oi))
+  }
+
+  const replay = (): void => {
+    // 从头重播：清空 picks，可重新选择不同回复
+    setSession(createSession())
+    setPlaying(true)
+  }
+
+  const skipAll = (): void => {
+    // 快进到底：停在选项时自动选第一项继续（重播可重选）
+    setPlaying(false)
+    setSession((s0) => {
+      let s = s0
+      for (let guard = 0; guard < commands.length * 2; guard++) {
+        if (s.finished) break
+        s = s.pendingChoice !== null ? sessionPick(commands, skip, ctx, s, 0) : sessionStep(commands, skip, ctx, s)
+      }
+      return s
+    })
+  }
 
   return (
     <div>
       {/* 播放控制条 */}
-      {beats !== null && (
-        <div className="flex items-center gap-1.5 border-b border-ss-row-line bg-white px-3 py-1.5">
+      <div className="flex items-center gap-1.5 border-b border-ss-row-line bg-white px-3 py-1.5">
+        <button
+          type="button"
+          onClick={() => (done ? replay() : setPlaying(!playing))}
+          className="grid size-6 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105"
+          title={done ? '重新播放' : playing ? '暂停' : '播放'}
+        >
+          {done ? '↻' : playing ? '❚❚' : '▶'}
+        </button>
+        <ToggleGroup
+          type="single"
+          value={String(speed)}
+          onValueChange={(v) => {
+            if (v !== '') setSpeed(Number(v))
+          }}
+          className="rounded-pill border border-ss-row-line bg-ss-tint p-0.5"
+        >
+          {[1, 2, 4].map((s) => (
+            <ToggleGroupItem key={s} value={String(s)} size="sm" className="px-1.5 py-0">
+              ×{s}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {!done && (
           <button
             type="button"
-            onClick={() => (done ? (setVisibleCount(0), setPlaying(true)) : setPlaying(!playing))}
-            className="grid size-6 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105"
-            title={done ? '重新播放' : playing ? '暂停' : '播放'}
+            onClick={skipAll}
+            className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-ink-soft"
           >
-            {done ? '↻' : playing ? '❚❚' : '▶'}
+            跳过
           </button>
-          <ToggleGroup
-            type="single"
-            value={String(speed)}
-            onValueChange={(v) => {
-              if (v !== '') setSpeed(Number(v))
-            }}
-            className="rounded-pill border border-ss-row-line bg-ss-tint p-0.5"
+        )}
+        {session.history.length > 0 && (
+          <button
+            type="button"
+            onClick={replay}
+            className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-ink-soft"
           >
-            {[1, 2, 4].map((s) => (
-              <ToggleGroupItem key={s} value={String(s)} size="sm" className="px-1.5 py-0">
-                ×{s}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          {!done && (
-            <button
-              type="button"
-              onClick={() => {
-                setPlaying(false)
-                setVisibleCount(beats.length)
-              }}
-              className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-ink-soft"
-            >
-              跳过
-            </button>
-          )}
-          <span className="ml-auto text-10px text-ss-ink-faint">
-            {done ? '已读完' : playing ? '播放中…' : '已暂停'}
-          </span>
-        </div>
-      )}
+            重播
+          </button>
+        )}
+        <span className="ml-auto text-10px text-ss-ink-faint">
+          {session.pendingChoice !== null
+            ? '请选择回复…'
+            : done
+              ? '已读完'
+              : playing
+                ? '播放中…'
+                : '已暂停'}
+        </span>
+      </div>
       <div ref={scrollRef} className="h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3">
-        {beats === null && <p className="p-4 text-sm text-ss-ink-soft">加载中…</p>}
-        {shown !== null &&
-          shown.map((b, i) => {
-          if (b.k === 'talk' && b.channel === 'msg') {
+        {history.length === 0 && (
+          <p className="p-4 text-sm text-ss-ink-soft">点击 ▶ 开始播放。</p>
+        )}
+        {history.map((b, i) => {
+          if (b.kind === 'talk') {
             const mine = b.speakerId !== undefined && props.playerSpeakers.has(b.speakerId)
             if (b.sticker) {
               return (
@@ -260,61 +322,74 @@ function ChatFlow(props: {
                 </div>
               )
             }
+            if (b.channel !== 'msg') {
+              // pm 篇内偶发的旁白/电话台词：居中系统样式
+              return (
+                <p key={i} className="text-center text-10px text-ss-ink-faint">
+                  {b.speaker}：{b.text}
+                </p>
+              )
+            }
             return (
               <ChatBubble
                 key={i}
                 side={mine ? 'send' : 'recv'}
-                text={b.text}
+                text={b.text ?? ''}
                 avatarHue={props.contactHue}
+                senderName={props.groupChat && !mine ? b.speaker : undefined}
               />
             )
           }
-// __HL7__
-          if (b.k === 'choice') {
-            // 手机选项 = 玩家侧的候选气泡，与普通气泡同尺寸（游戏内即如此）
+          if (b.kind === 'choice') {
+            const picked = session.snap.picks[b.choice?.groupId ?? '']
+            if (picked === undefined) {
+              // 待选择：玩家侧候选气泡（与普通气泡同尺寸），可点选
+              return (
+                <PhoneChoicePanel
+                  key={i}
+                  options={(b.choice?.options ?? []).map((o) => o.title)}
+                  onPick={pick}
+                />
+              )
+            }
+            // 已选择：只显示所选回复气泡
+            const title = b.choice?.options[picked]?.title ?? ''
             return (
-              <div key={i} className="space-y-2.5">
-                {b.options.map((o, oi) => (
-                  <div key={oi} className="flex justify-end">
-                    <div className="relative max-w-[70%] rounded-game rounded-br-sm bg-white px-3.5 py-2 text-sm leading-relaxed text-ss-ink shadow-game ring-1 ring-ss-primary/40">
-                      <span
-                        className="absolute bottom-0 -right-1 size-3 rotate-45 rounded-[2px] bg-white"
-                        aria-hidden
-                      />
-                      {o.title}
-                    </div>
-                  </div>
-                ))}
+              <div key={i} className="flex justify-end">
+                <div className="relative max-w-[70%] rounded-game rounded-br-sm bg-ss-primary px-3.5 py-2 text-sm leading-relaxed text-white shadow-game">
+                  <span
+                    className="absolute bottom-0 -right-1 size-3 rotate-45 rounded-[2px] bg-ss-primary"
+                    aria-hidden
+                  />
+                  {title}
+                </div>
               </div>
             )
           }
-          if (b.k === 'branch_open') {
+          if (b.kind === 'scene') {
             return (
-              <p key={i} className="text-center text-10px font-semibold text-ss-ink-faint">
-                ▸ {b.option}
+              <p key={i} className="text-center text-10px text-ss-ink-faint">
+                {[b.scene?.time, b.scene?.date, b.scene?.place].filter(Boolean).join(' · ')}
               </p>
             )
           }
-          if (b.k === 'merge') {
+          if (b.kind === 'wave') {
             return (
               <p key={i} className="text-center text-10px text-ss-ink-faint">
-                — 合流 —
+                ··· 话题 {b.waveNo} ···
               </p>
             )
           }
-          if (b.k === 'wave') {
+          if (b.kind === 'end') {
             return (
-              <p key={i} className="text-center text-10px text-ss-ink-faint">
-                ··· 话题 {b.no} ···
+              <p key={i} className="text-center text-10px font-semibold text-ss-ink-soft">
+                — 完 —
               </p>
             )
           }
           return null
         })}
-      {beats !== null && beats.length === 0 && (
-        <p className="p-4 text-sm text-ss-ink-soft">本话没有消息。</p>
-      )}
-    </div>
+      </div>
     </div>
   )
 }

@@ -497,7 +497,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         code,
         title,
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
-        time: typeof ts['StoryChapterTimeStamp.' + r[1] + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + r[1] + '.1'] : undefined,
+        time: typeof ts['StoryChapterTimeStamp.' + r[3] + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + r[3] + '.1'] : undefined,
         depth: colSeq.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
         lane: laneMemo.get(r[2]) ?? 0,
       }
@@ -509,22 +509,23 @@ function buildMainlineTopo(langDir, dataDir, refs) {
     const colSeq = (() => {
       const m = new Map()
       const keyOf = (r) => r[2] ?? String(r[1])
+      // 时间的真正 Id 在字段 3（f3）：B/C 线节点通过它映射到与 A 线同时刻的 ts 行
       const timeOf = (r) => {
-        const v = ts['StoryChapterTimeStamp.' + r[1] + '.1']
+        const v = ts['StoryChapterTimeStamp.' + r[3] + '.1']
         return typeof v === 'string' && v !== '' ? v : undefined
       }
       const nonBe = list.filter((r) => beScripts.has(keyOf(r)) === false)
-      // 1) 有时间：按时间文本分组，组序 = 组内最小深度
+      // 1) 有时间：按时间文本分组；组序 = 组内最小 tsId（tsId 与时间严格递增对应）
       const tGroups = new Map()
       for (const r of nonBe) {
         const t = timeOf(r)
         if (t === undefined) continue
-        const g = tGroups.get(t) ?? { depth: Infinity, rows: [] }
-        g.depth = Math.min(g.depth, depthMemo.get(r[2]) ?? 0)
+        const g = tGroups.get(t) ?? { tsId: Infinity, rows: [] }
+        g.tsId = Math.min(g.tsId, Number(r[3]) || Infinity)
         g.rows.push(r)
         tGroups.set(t, g)
       }
-      const tSorted = [...tGroups.values()].sort((a, b) => a.depth - b.depth || a.rows[0].row - b.rows[0].row)
+      const tSorted = [...tGroups.values()].sort((a, b) => a.tsId - b.tsId || a.rows[0].row - b.rows[0].row)
       tSorted.forEach((g, i) => g.rows.forEach((r) => m.set(keyOf(r), i)))
       // 2) 无时间：父列+1（递归），同 code 合列
       const colOf = (s, seen) => {

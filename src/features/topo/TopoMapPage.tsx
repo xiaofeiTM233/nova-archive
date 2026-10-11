@@ -15,6 +15,7 @@ const ROW_H = 75
 const CARD_W = 160
 const CARD_H = 58
 const PAD = 28
+const TOP_H = 52 // 画布顶部时间胶囊区（竖排可容 2 个）
 
 // __TP2__
 export function TopoMapPage() {
@@ -170,18 +171,19 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
   const minLane = Math.min(0, ...nodes.map((n) => n.lane))
   const maxLane = Math.max(0, ...nodes.map((n) => n.lane))
   const width = PAD * 2 + (maxDepth + 1) * COL_W
-  const height = PAD * 2 + (maxLane - minLane + 1) * ROW_H
+  const height = TOP_H + PAD * 2 + (maxLane - minLane + 1) * ROW_H
   const pos = (n: MainlineNode): { x: number; y: number } => ({
     x: PAD + n.depth * COL_W,
-    y: PAD + (n.lane - minLane) * ROW_H,
+    y: TOP_H + PAD + (n.lane - minLane) * ROW_H,
   })
   const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
 
-  // 顶部时间胶囊：按节点铺（同列多个则并排；BE 的胶囊跟其父同列）
+  // 顶部时间胶囊：按列聚合、竖排去重（同列 08A/08B 各自时间上下排；相邻列不再横撞）
   const colPills = new Map<number, string[]>()
   const pushPill = (depth: number, t: string | undefined): void => {
     if (t === undefined) return
-    colPills.set(depth, [...(colPills.get(depth) ?? []), t])
+    const arr = colPills.get(depth) ?? []
+    if (arr.includes(t) === false) colPills.set(depth, [...arr, t])
   }
   for (const n of nodes) {
     pushPill(n.depth, n.time)
@@ -239,7 +241,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
         {[...colPills.entries()].map(([d, times]) => (
           <div
             key={'t' + String(d)}
-            className="absolute top-4 flex items-center gap-1"
+            className="absolute top-2 flex flex-col items-center gap-0.5"
             style={{
               left: PAD + d * COL_W + CARD_W / 2,
               transform: 'translateX(-50%)',

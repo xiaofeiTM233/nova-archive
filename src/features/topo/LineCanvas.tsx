@@ -63,16 +63,11 @@ export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) =>
   })
   const byScript = useMemo(() => new Map(nodes.map((n) => [n.script, n])), [nodes])
 
-  // 顶部时间胶囊：按列聚合、竖排去重（同列 08A/08B 各自时间上下排；相邻列不再横撞）
+  // 顶部时间胶囊：直接用落盘的列时间（colTimes[depth]），与节点自身 time（tooltip 实际时间）解耦
   const colPills = new Map<number, string[]>()
-  const pushPill = (depth: number, t: string | undefined): void => {
-    if (t === undefined) return
-    const arr = colPills.get(depth) ?? []
-    if (arr.includes(t) === false) colPills.set(depth, [...arr, t])
-  }
-  for (const n of nodes) {
-    pushPill(n.depth, n.time)
-    for (const b of n.be ?? []) pushPill(n.depth, b.time)
+  for (let d = 0; d <= maxDepth; d++) {
+    const arr = ch.colTimes?.[d] ?? []
+    if (arr.length > 0) colPills.set(d, arr)
   }
 
   // 拖拽平移（共用 hook：window 级监听 + 拖过吞 click）

@@ -273,6 +273,11 @@ export interface MainlineChapter {
   era: string
   nodes: MainlineNode[]
   edges: MainlineEdge[]
+  /**
+   * 列时间胶囊（排序轴）：colTimes[depth] = 该列顶部显示的时间文本列表。
+   * 由 f3 映射组时间落盘——与 node.time（节点自身实际时间，tooltip 用）是两个概念。
+   */
+  colTimes?: string[][]
 }
 
 export interface MainlineTopo {

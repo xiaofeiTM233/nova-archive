@@ -508,7 +508,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
         // 展示时间 = 节点自己的实际时间（own ts 行优先）；只有自己没有时才借用 f3 映射的排序时间
         time: tsOf(r[1]) ?? tsOf(r[3] ?? r[1]),
-        depth: colSeq.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
+        depth: colSeq.cols.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
         lane: laneMemo.get(r[2]) ?? 0,
       }
     }
@@ -527,13 +527,17 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       for (const r of nonBe) {
         const t = timeOf(r)
         if (t === undefined) continue
-        const g = tGroups.get(t) ?? { tsId: Infinity, rows: [] }
+        const g = tGroups.get(t) ?? { tsId: Infinity, rows: [], label: t }
         g.tsId = Math.min(g.tsId, Number(r[3] ?? r[1]) || Infinity)
         g.rows.push(r)
         tGroups.set(t, g)
       }
       const tSorted = [...tGroups.values()].sort((a, b) => a.tsId - b.tsId || a.rows[0].row - b.rows[0].row)
-      tSorted.forEach((g, i) => g.rows.forEach((r) => m.set(keyOf(r), i)))
+      const colTimes = []
+      tSorted.forEach((g, i) => {
+        colTimes[i] = [g.label]
+        g.rows.forEach((r) => m.set(keyOf(r), i))
+      })
       // 2) 无时间：父列+1（递归），同 code 合列
       const colOf = (s, seen) => {
         const r = scriptToRow.get(s)
@@ -573,7 +577,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         .filter((r) => m.has(keyOf(r)) === false)
         .sort((a, b) => (depthMemo.get(a[2]) ?? 0) - (depthMemo.get(b[2]) ?? 0) || a.row - b.row)
       for (const r of pending) assign(r)
-      return m
+      return { cols: m, colTimes }
     })()
     const nodes = list
       .filter((r) => beScripts.has(r[2] ?? String(r[1])) === false)
@@ -591,6 +595,10 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         if (nodeByScript.has(p)) edges.push({ from: p, to: target })
       }
     }
+    // 列时间胶囊数组按列号补齐（fallback 列无时间 → []）
+    const maxCol = nodes.reduce((mx, n) => Math.max(mx, n.depth), -1)
+    const colTimes = []
+    for (let i = 0; i <= maxCol; i++) colTimes.push(colSeq.colTimes[i] ?? [])
     return {
       chapter: ch,
       label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',
@@ -598,6 +606,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       era: typeof chap['StoryChapter.' + ch + '.3'] === 'string' ? chap['StoryChapter.' + ch + '.3'] : '',
       nodes,
       edges,
+      colTimes,
     }
   })
   return { chapters }

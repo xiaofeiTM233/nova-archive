@@ -65,9 +65,9 @@ export function TopoMapPage() {
                 <button
                   type="button"
                   onClick={() => setPickMode((m) => (m === 'poster' ? 'tabs' : 'poster'))}
-                  className="ml-auto rounded-pill bg-ss-tint px-2.5 py-1 text-10px font-bold text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
+                  className="ml-auto rounded-pill bg-ss-tint px-2.5 py-1 text-10px font-normal text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
                 >
-                  {pickMode === 'poster' ? '胶囊切换' : '海报切换'}
+                  切换
                 </button>
               </div>
               <div

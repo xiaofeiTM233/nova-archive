@@ -1,6 +1,7 @@
-﻿import { useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
 import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
 import { useReaderStore } from '@/core/store/readerStore'
@@ -29,6 +30,8 @@ export function SettingsPage() {
   const setHonorSize = useReaderStore((s) => s.setHonorSize)
   const stripBreaks = useReaderStore((s) => s.stripBreaks)
   const setStripBreaks = useReaderStore((s) => s.setStripBreaks)
+  const playerGender = useReaderStore((s) => s.playerGender)
+  const setPlayerGender = useReaderStore((s) => s.setPlayerGender)
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -178,6 +181,27 @@ export function SettingsPage() {
               <span className="ml-1.5 text-xs text-ss-ink-faint">==RT== / &lt;br&gt; 不再断行，连接为整段</span>
             </span>
           </label>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-ss-ink">主角性别</span>
+            <ToggleGroup
+              type="single"
+              value={playerGender}
+              onValueChange={(v) => {
+                if (v === 'female' || v === 'male') setPlayerGender(v)
+              }}
+              className="rounded-pill border border-ss-card-border bg-ss-tint p-0.5"
+            >
+              <ToggleGroupItem value="female" size="sm" className="px-3 py-0">
+                女（她）
+              </ToggleGroupItem>
+              <ToggleGroupItem value="male" size="sm" className="px-3 py-0">
+                男（他）
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <span className="text-xs text-ss-ink-faint">
+              ==SEXn== 代词取词：她/他、姐姐/哥哥……（词表来自数据包）
+            </span>
+          </div>
         </div>
       </GamePanel>
 

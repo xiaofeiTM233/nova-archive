@@ -1,7 +1,8 @@
-﻿/**
+/**
  * 魔术字 / 占位符 / Unity 富文本解析 —— 覆盖数据中实测出现的全部标记：
  * - ==RT== 换行  ==W== 打字停顿  ==PLAYER_NAME== 主角名占位
- * - ==SEXn== 文本变体分段（如男/女文案），配合变体切换
+ * - ==SEXn== 性别代词占位（他/她、哥哥/姐姐……，词表来自数据包 AvgUIText.SEX；
+ *   按设置页「主角性别」取词，缺失编号回退「TA」）
  * - 可忽略标记：==A1== ==A2== ==A4== ==B== ==P== ==Off== ==NOT_IN_LOG==（演出/动画用途）
  * - <r=注音>本体</r> Ruby 注音（魔术字，位置型：注音从标记位置居中上浮，
  *   不包裹/抓取周围文字；本体可为空，此时注音悬于标记点正上方）；
@@ -16,6 +17,7 @@ export type RtkNode =
   | { t: 'color'; v: string; children: RtkNode[] }
   | { t: 'align'; v: string; children: RtkNode[] }
   | { t: 'ph'; key: string }
+  | { t: 'sex'; n: number }
 
 const IGNORABLE = new Set(['A1', 'A2', 'A4', 'B', 'P', 'Off', 'NOT_IN_LOG'])
 
@@ -71,8 +73,9 @@ export function parseMarkup(raw: string): RtkNode[] {
       const key = next.m[1]
       if (key === 'RT') push({ t: 'br' })
       else if (key === 'PLAYER_NAME') push({ t: 'ph', key })
-      else if (IGNORABLE.has(key) || key === 'W') {
-        /* 忽略 */
+      else if (/^SEX(\d+)$/.test(key)) push({ t: 'sex', n: Number(key.slice(3)) })
+      else if (IGNORABLE.has(key) || key === 'W' || key === 'SEX') {
+        /* 忽略（==SEX== 无编号为空占位） */
       } else push({ t: 'text', v: next.m[0] })
       continue
     }
@@ -117,18 +120,8 @@ export function parseMarkup(raw: string): RtkNode[] {
   }
   return root
 }
-/** 文本变体分段（==SEXn== 分隔）；无变体时返回单段。 */
-export function splitVariants(raw: string): string[] {
-  if (!raw.includes('==SEX')) return [raw]
-  const parts = raw.split(/==SEX\d+==/)
-  const segs = parts.filter((s) => s !== '')
-  return segs.length > 0 ? segs : [raw]
-}
-
-/** 求纯文本（ruby 取本体、占位符替换、变体取第 variant 段）。 */
-export function plainOfRaw(raw: string, ph: MarkupPlaceholders = {}, variant = 0): string {
-  const segs = splitVariants(raw)
-  const seg = segs[Math.min(variant, segs.length - 1)] ?? ''
+/** 求纯文本（ruby 取本体、占位符/性别代词替换）。 */
+export function plainOfRaw(raw: string, ph: MarkupPlaceholders = {}): string {
   const walk = (nodes: RtkNode[]): string =>
     nodes
       .map((n) => {
@@ -136,10 +129,11 @@ export function plainOfRaw(raw: string, ph: MarkupPlaceholders = {}, variant = 0
         if (n.t === 'br') return '\n'
         if (n.t === 'ruby') return walk(n.children)
         if (n.t === 'ph') return ph[n.key] ?? '==' + n.key + '=='
+        if (n.t === 'sex') return ph['SEX' + String(n.n)] ?? 'TA'
         return walk(n.children)
       })
       .join('')
-  return walk(parseMarkup(seg)).replace(/\n{3,}/g, '\n\n').trim()
+  return walk(parseMarkup(raw)).replace(/\n{3,}/g, '\n\n').trim()
 }
 
 /** 资源名/空文本判定用的极简剥离。 */

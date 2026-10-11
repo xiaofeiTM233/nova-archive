@@ -1,6 +1,8 @@
-﻿import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { useReaderStore } from '@/core/store/readerStore'
 import type { Collection, Story, StoryRef } from '@/core/data/types'
 
 function useSourceReady(): boolean {
@@ -69,4 +71,21 @@ export function useContacts() {
     queryFn: () => source!.getContacts!(),
     enabled: ready && source?.getContacts !== undefined,
   })
+}
+
+/** ==SEXn== 性别代词表：拉取后注入 readerStore（渲染组件从 store 取，避免层层传参）。 */
+export function useSexWordsSync(): void {
+  const ready = useSourceReady()
+  const source = useDataSourceStore((s) => s.activeSource)
+  const available = ready && source?.getSexWords !== undefined
+  const q = useQuery({
+    queryKey: ['sex-words', source?.id ?? 'none'],
+    queryFn: () => source!.getSexWords!(),
+    enabled: available,
+  })
+  useEffect(() => {
+    if (q.data !== undefined) {
+      useReaderStore.getState().setSexWords(q.data.words ?? {})
+    }
+  }, [q.data])
 }

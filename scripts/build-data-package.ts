@@ -472,10 +472,11 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       bes.forEach((b) => {
         if (laneMemo.has(b[2]) === false) laneMemo.set(b[2], lane)
       })
-      // 2 分叉 → 上下对称展开（-1/+1）；其余居中分布
+      // 2 分叉 → 紧凑居中（-0.5/+0.5，两卡紧挨、中间不空道——前后汇合的分支没有「中间独立条」）；
+      // 3 条及以上 → 居中分布（-1/0/+1，中间一条独立）
       const offsets =
         lanesKids.length === 2
-          ? [-1, 1]
+          ? [-0.5, 0.5]
           : lanesKids.map((_, i) => i - Math.floor((lanesKids.length - 1) / 2))
       lanesKids.forEach((c, i) => {
         // 等该子节点的全部父节点都定位后：多父以父车道均值为中心，单父以父车道为基准，再按子序展开

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
@@ -36,7 +36,8 @@ export function TopoMapPage() {
   const [active, setActive] = useState(0)
   // 章节选择模式：海报卡（游戏选章）⇄ 胶囊 Tab（紧凑）
   const [pickMode, setPickMode] = useState<'poster' | 'tabs'>('poster')
-  const posterDs = useDragScroll()
+  const posterRef = useRef<HTMLDivElement | null>(null)
+  const posterDs = useDragScroll(posterRef)
   const activeIdx = Math.min(active, chapters.length - 1)
   const activeCh = activeIdx >= 0 ? chapters[activeIdx] : null
   const open = (id: string): void => {
@@ -75,7 +76,7 @@ export function TopoMapPage() {
                   (posterDs.dragging ? 'cursor-grabbing ' : 'cursor-grab ') +
                   (pickMode === 'poster' ? '' : ' hidden')
                 }
-                ref={posterDs.scrollRef}
+                ref={posterRef}
                 onPointerDown={posterDs.onPointerDown}
                 onClickCapture={posterDs.onClickCapture}
               >
@@ -226,11 +227,12 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
   }
 
   // 拖拽平移（共用 hook：window 级监听 + 拖过吞 click）
-  const ds = useDragScroll()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const ds = useDragScroll(scrollRef)
 
   return (
     <div
-      ref={ds.scrollRef}
+      ref={scrollRef}
       onPointerDown={ds.onPointerDown}
       onClickCapture={ds.onClickCapture}
       className={

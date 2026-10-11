@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 
-/** 横向容器按住拖动平移（拖动后短暂吞掉 click，防止松手误触内部按钮）。 */
-export function useDragScroll() {
-  const scrollRef = useRef<HTMLDivElement | null>(null)
+/**
+ * 横向容器按住拖动平移（拖动后短暂吞掉 click，防止松手误触内部按钮）。
+ * ref 由调用方 useRef 创建并自行挂到容器上（避免 react-compiler 的 render 期 ref 访问限制）。
+ */
+export function useDragScroll(scrollRef: RefObject<HTMLDivElement | null>) {
   const stateRef = useRef<{ startX: number; scrollLeft: number; moved: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
 
@@ -36,5 +38,5 @@ export function useDragScroll() {
     }
   }
 
-  return { scrollRef, dragging, onPointerDown, onClickCapture }
+  return { dragging, onPointerDown, onClickCapture }
 }

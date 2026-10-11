@@ -482,6 +482,9 @@ function buildMainlineTopo(langDir, dataDir, refs) {
     const bbmCh = ch <= 6 ? String(ch).padStart(2, '0') : ch === 7 ? '06x5' : String(ch - 1).padStart(2, '0')
     const toNode = (r) => {
       const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
+      // 关卡介绍：story 表该键同组 .2 字段（一句话简介，如「这是一朵终将燃起的火。」）
+      const base = typeof r[5] === 'string' ? r[5].replace(/\.\d+$/, '') : ''
+      const desc = base !== '' && typeof story[base + '.2'] === 'string' ? story[base + '.2'] : undefined
       const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
       let storyId = sid !== undefined && refIds.has(sid) ? sid : undefined
       if (storyId === undefined && (r[11] ?? 0) === 1) {
@@ -496,6 +499,7 @@ function buildMainlineTopo(langDir, dataDir, refs) {
         storyId,
         code,
         title,
+        desc,
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
         time: typeof ts['StoryChapterTimeStamp.' + r[3] + '.1'] === 'string' ? ts['StoryChapterTimeStamp.' + r[3] + '.1'] : undefined,
         depth: colSeq.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,

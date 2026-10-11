@@ -245,6 +245,10 @@ export interface MainlineNode {
   /** 编号（01 / 08A / 终局 / BT03 / 幕间 上） */
   code: string
   title: string
+  /** 关卡介绍（story 表 .2 一句话简介），tooltip 用 */
+  desc?: string
+  /** 预览图（数据包提供后填充） */
+  image?: string
   /** story=剧情 battle=战斗 memory=追忆（唱片圆卡） */
   kind: 'story' | 'battle' | 'memory'
   /** 时间胶囊（StoryChapterTimeStamp） */

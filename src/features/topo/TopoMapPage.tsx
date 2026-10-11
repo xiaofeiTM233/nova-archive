@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
@@ -223,6 +224,7 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
   // 拖拽平移（共用 hook：window 级监听 + 拖过吞 click）
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const ds = useDragScroll(scrollRef)
+  const [hover, setHover] = useState<{ n: MainlineNode; rect: DOMRect } | null>(null)
 
   return (
     <div
@@ -281,7 +283,8 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               key={n.script}
               className="absolute"
               style={{ left: p.x, top: p.y, width: CARD_W }}
-              title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
+              onMouseEnter={(e) => setHover({ n, rect: e.currentTarget.getBoundingClientRect() })}
+              onMouseLeave={() => setHover(null)}
             >
               {/* BE 白框：左右外扩到连接线间隙一半处（10px，盖住圆珠一半），上下外扩 4px、向下包住终局区；
                   垫在主卡后面，游戏内无描边，仅圆角半透明背景；主卡原样摆放不受白框影响 */}
@@ -302,7 +305,12 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
                 <div className="relative w-full cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
               )}
               {n.be?.map((b) => (
-                <div key={b.script} className="relative mt-1">
+                <div
+                  key={b.script}
+                  className="relative mt-1"
+                  onMouseEnter={(e) => setHover({ n: b, rect: e.currentTarget.getBoundingClientRect() })}
+                  onMouseLeave={() => setHover(null)}
+                >
                   <BeCard b={b} onOpen={props.onOpen} />
                 </div>
               ))}
@@ -310,6 +318,42 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
           )
         })}
       </div>
+      {hover !== null && <NodeTooltip n={hover.n} rect={hover.rect} />}
     </div>
+  )
+}
+
+/** 节点详情浮层（Portal，固定定位不被滚动容器裁剪）：预览图(预留) + 编号/关卡名 + 时间 + 介绍 */
+function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
+  const { n, rect } = props
+  const placeAbove = rect.top > 280
+  const left = Math.min(Math.max(rect.left + rect.width / 2, 140), window.innerWidth - 140)
+  const style: React.CSSProperties = placeAbove
+    ? { left, bottom: window.innerHeight - rect.top + 10 }
+    : { left, top: rect.bottom + 10 }
+  return createPortal(
+    <div
+      role="tooltip"
+      className="fixed z-50 w-64 -translate-x-1/2 rounded-card bg-ss-deep/95 p-3 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
+      style={style}
+    >
+      {n.image !== undefined && (
+        <img src={n.image} alt="" className="mb-2 aspect-video w-full rounded-[6px] object-cover" />
+      )}
+      <div className="flex items-baseline gap-1.5">
+        <span className="text-base font-black text-ss-cyan">{n.code}</span>
+        <span className="min-w-0 truncate text-sm font-bold">{n.title}</span>
+      </div>
+      {n.time !== undefined && (
+        <div className="mt-1.5">
+          <TimePill text={n.time} />
+        </div>
+      )}
+      {n.desc !== undefined && n.desc !== '' && (
+        <p className="mt-1.5 text-xs leading-relaxed text-white/85">{n.desc}</p>
+      )}
+      {n.storyId === undefined && <p className="mt-1.5 text-10px text-white/50">（无剧本存档）</p>}
+    </div>,
+    document.body,
   )
 }

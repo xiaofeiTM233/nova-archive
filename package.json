@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "build:data": "tsx scripts/build-data-package.ts"
+    "build:data": "tsx scripts/build-data-package.ts",
+    "serve:data": "node scripts/serve-data.mjs"
   },
   "dependencies": {
     "@radix-ui/react-progress": "^1.1.17",

@@ -68,8 +68,14 @@ export const useDataSourceStore = create<DataSourceState>()(
 
       async activateRemote(url, name) {
         get().addRemote(url, name)
-        set({ lastActive: url.trim().replace(/\/+$/, '') })
-        await get().activate(createRemoteSource(url, name))
+        const norm = url.trim().replace(/\/+$/, '')
+        try {
+          await get().activate(createRemoteSource(url, name))
+          set({ lastActive: norm }) // 仅成功时记住，失败不自动重试
+        } catch (err) {
+          set({ lastActive: null })
+          throw err
+        }
       },
 
       async activate(source) {

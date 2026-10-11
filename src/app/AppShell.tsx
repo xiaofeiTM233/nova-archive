@@ -17,12 +17,12 @@ const NAV_ITEMS = [
 ] as const
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  // 启动时自动重连上次的远程数据源（激活状态不持久化，只记 url）
+  // 启动时自动重连上次的远程数据源（激活状态不持久化，只记 url）；失败静默——各页会显示具体错误
   const lastActive = useDataSourceStore((s) => s.lastActive)
   const status = useDataSourceStore((s) => s.status)
   useEffect(() => {
     if (status === 'idle' && lastActive !== null) {
-      void useDataSourceStore.getState().activateRemote(lastActive)
+      useDataSourceStore.getState().activateRemote(lastActive).catch(() => {})
     }
   }, [status, lastActive])
   return (

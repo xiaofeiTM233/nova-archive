@@ -13,7 +13,7 @@ export const BUILTIN_SOURCES: BuiltinSource[] = [
   {
     id: 'demo-local',
     name: '本地演示数据包',
-    url: 'http://localhost:4173',
+    url: 'http://localhost:4174',
     note: 'npm run serve:data 提供的 story-data（596 篇剧本）',
   },
 ]

@@ -55,8 +55,15 @@ export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) =>
   const maxDepth = Math.max(0, ...nodes.map((n) => n.depth))
   const minLane = Math.min(0, ...nodes.map((n) => n.lane))
   const maxLane = Math.max(0, ...nodes.map((n) => n.lane))
+  // BE 终局卡叠在主卡下方（每张 mt-1 + h-8 ≈ 36px）：最低车道带终局卡时画布高度需包含，
+  // 否则终局卡被底边裁掉、容器出现竖向滚动条
+  const beBottom = nodes.reduce((mx, n) => {
+    if (n.be === undefined || n.be.length === 0) return mx
+    const y = TOP_H + PAD + (n.lane - minLane) * ROW_H
+    return Math.max(mx, y + CARD_H + n.be.length * 36 + 8)
+  }, 0)
   const width = PAD * 2 + (maxDepth + 1) * COL_W
-  const height = TOP_H + PAD * 2 + (maxLane - minLane + 1) * ROW_H
+  const height = Math.max(TOP_H + PAD * 2 + (maxLane - minLane + 1) * ROW_H, beBottom)
   const pos = (n: MainlineNode): { x: number; y: number } => ({
     x: PAD + n.depth * COL_W,
     y: TOP_H + PAD + (n.lane - minLane) * ROW_H,

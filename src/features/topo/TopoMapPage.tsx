@@ -145,7 +145,7 @@ function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
   const inner = (
     // 配色对齐 StoryCard 海报卡语言（深蓝令牌底 + 白字），不再用硬编码 hex
     <div className="flex h-10 w-full items-stretch overflow-hidden rounded-[7px] bg-ss-deep shadow-game ring-1 ring-white/15">
-      <span className="flex shrink-0 items-center bg-ss-deep-2 px-1.5 text-10px font-bold text-white/95">
+      <span className="flex shrink-0 items-center bg-ss-deep-2 px-1.5 text-[9px] font-normal text-white/90">
         {b.code}
       </span>
       <span className="flex min-w-0 flex-1 items-center px-2 text-xs font-bold text-white/95">

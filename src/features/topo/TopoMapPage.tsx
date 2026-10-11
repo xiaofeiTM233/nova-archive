@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
@@ -69,44 +69,46 @@ export function TopoMapPage() {
                   {pickMode === 'poster' ? '胶囊切换' : '海报切换'}
                 </button>
               </div>
-              {pickMode === 'poster' ? (
-                <div
-                  ref={posterDs.scrollRef}
-                  onPointerDown={posterDs.onPointerDown}
-                  onClickCapture={posterDs.onClickCapture}
-                  className={
-                    'flex gap-3 overflow-x-auto pb-1 select-none ' +
-                    (posterDs.dragging ? 'cursor-grabbing ' : 'cursor-grab ')
-                  }
-                >
+              <div
+                className={
+                  'flex gap-3 overflow-x-auto pb-1 select-none ' +
+                  (posterDs.dragging ? 'cursor-grabbing ' : 'cursor-grab ') +
+                  (pickMode === 'poster' ? '' : ' hidden')
+                }
+                ref={posterDs.scrollRef}
+                onPointerDown={posterDs.onPointerDown}
+                onClickCapture={posterDs.onClickCapture}
+              >
+                {chapters.map((c, i) => (
+                  <StoryCard
+                    key={c.chapter}
+                    no={posterNo(c)}
+                    chapter={c.label}
+                    title={c.name !== '' ? c.name : '—'}
+                    subtitle={
+                      c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
+                    }
+                    onClick={() => setActive(i)}
+                    className={
+                      'shrink-0 ' +
+                      (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
+                    }
+                  />
+                ))}
+              </div>
+              <Tabs
+                value={String(activeIdx)}
+                onValueChange={(v) => setActive(Number(v))}
+                className={pickMode === 'tabs' ? '' : 'hidden'}
+              >
+                <TabsList>
                   {chapters.map((c, i) => (
-                    <StoryCard
-                      key={c.chapter}
-                      no={posterNo(c)}
-                      chapter={c.label}
-                      title={c.name !== '' ? c.name : '—'}
-                      subtitle={
-                        c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
-                      }
-                      onClick={() => setActive(i)}
-                      className={
-                        'shrink-0 ' +
-                        (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
-                      }
-                    />
+                    <TabsTrigger key={c.chapter} value={String(i)}>
+                      {c.label}
+                    </TabsTrigger>
                   ))}
-                </div>
-              ) : (
-                <Tabs value={String(activeIdx)} onValueChange={(v) => setActive(Number(v))}>
-                  <TabsList>
-                    {chapters.map((c, i) => (
-                      <TabsTrigger key={c.chapter} value={String(i)}>
-                        {c.label}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
-              )}
+                </TabsList>
+              </Tabs>
             </GamePanel>
 
             {/* 章内统计与编号快捷（白卡面板） */}

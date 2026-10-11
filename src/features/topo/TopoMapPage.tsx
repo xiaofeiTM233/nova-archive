@@ -285,31 +285,32 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               style={{ left: p.x, top: p.y, width: CARD_W }}
               title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
             >
-              {/* BE 白框：垫在组合（主卡+终局区）背后的底板，与主卡同级叠放，四边露边、底部露出终局区 */}
+              {/* BE 白框：以主卡为基准向外扩一圈（-inset-1）、向下包住终局区，垫在主卡后面；
+                  主卡原样摆放不受白框影响（不内缩、不裁剪，hover 放大自由） */}
               {n.be !== undefined && n.be.length > 0 && (
                 <div
-                  className="absolute inset-0 rounded-card border border-white/30 bg-white/10 p-1 shadow-game"
+                  className="absolute -inset-1 rounded-card border border-white/30 bg-white/10 shadow-game"
                   aria-hidden
                 />
               )}
-              <div className={(n.be !== undefined && n.be.length > 0 ? 'space-y-1 p-1 ' : '') + 'relative'}>
-                {clickable ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      props.onOpen(n.storyId!)
-                    }}
-                    className="block w-full cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
-                  >
-                    {card}
-                  </button>
-                ) : (
-                  <div className="w-full cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
-                )}
-                {n.be?.map((b) => (
-                  <BeCard key={b.script} b={b} onOpen={props.onOpen} />
-                ))}
-              </div>
+              {clickable ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    props.onOpen(n.storyId!)
+                  }}
+                  className="relative block w-full cursor-pointer text-left transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-ss-cyan"
+                >
+                  {card}
+                </button>
+              ) : (
+                <div className="relative w-full cursor-default opacity-90 [filter:grayscale(0.4)]">{card}</div>
+              )}
+              {n.be?.map((b) => (
+                <div key={b.script} className="relative mt-1">
+                  <BeCard b={b} onOpen={props.onOpen} />
+                </div>
+              ))}
             </div>
           )
         })}

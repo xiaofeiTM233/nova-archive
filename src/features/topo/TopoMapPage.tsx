@@ -293,10 +293,10 @@ function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) => void }
               style={{ left: p.x, top: p.y, width: CARD_W }}
               title={n.storyId === undefined ? n.title + '（无剧本存档）' : n.title}
             >
-              {/* BE 白框：以主卡为基准向外扩一圈（-inset-1）、向下包住终局区，垫在主卡后面；
-                  游戏内无描边，仅圆角半透明背景；主卡原样摆放不受白框影响 */}
+              {/* BE 白框：左右外扩到连接线间隙一半处（10px，盖住圆珠一半），上下外扩 4px、向下包住终局区；
+                  垫在主卡后面，游戏内无描边，仅圆角半透明背景；主卡原样摆放不受白框影响 */}
               {n.be !== undefined && n.be.length > 0 && (
-                <div className="absolute -inset-1 rounded-card bg-white/10" aria-hidden />
+                <div className="absolute -inset-x-2.5 -inset-y-1 rounded-card bg-white/10" aria-hidden />
               )}
               {clickable ? (
                 <button

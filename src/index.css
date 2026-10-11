@@ -52,6 +52,7 @@
 
   /* ---- 形状 / 阴影 / 动效 ---- */
   --radius-game: 10px;   /* 白卡片 */
+  --radius-card: 10px;   /* 卡片容器（海报卡/白框/节点组合） */
   --radius-pill: 999px;  /* 胶囊按钮/选项卡 */
   --radius-phone: 36px;  /* 手机外框 */
   --shadow-game: 0 4px 14px rgb(23 52 111 / 0.16);

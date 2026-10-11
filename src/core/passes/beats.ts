@@ -1,10 +1,10 @@
-﻿/**
+/**
  * 语义 passes：命令流 → Beat[]（全分支静态视图）—— 对齐 reference/upstream-archive passes.extract_beats。
  * 供「全文模式」阅读、检索与后续分支拓扑使用；播放模式走 core/player 解释器。
  */
 import { bareText } from '../parse/markup'
 import { plainText } from '../parse/text-rules'
-import type { StoryCommand } from '../data/types'
+import type { SearchDoc, StoryCommand } from '../data/types'
 import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
 
@@ -12,7 +12,7 @@ export type Beat =
   | { k: 'talk'; speaker: string; speakerId: string; text: string; thought: boolean; sticker: boolean; channel: 'talk' | 'msg' | 'bubble' }
   | { k: 'bubble'; speaker: string; speakerId: string; text: string }
   | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: ChoiceOption[] }
-  | { k: 'branch_open'; option: string }
+  | { k: 'branch_open'; option: string; /** 所属选项组 id 与选项序号（1 基）——全文模式点击选项跳转定位用 */ group: string; pick: number }
   | { k: 'merge'; count: number; forks: number; silent: string[] }
   | { k: 'wave'; no: string }
   | { k: 'scene'; time: string; date: string; place: string }
@@ -152,7 +152,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
         const marker = f.group + ':' + String(kk)
         if (marker !== lastMarker) {
           const title = kk - 1 < f.titles.length ? f.titles[kk - 1] : '分支' + String(kk)
-          beats.push({ k: 'branch_open', option: title })
+          beats.push({ k: 'branch_open', option: title, group: f.group, pick: kk })
           lastMarker = marker
         }
         f.opened.add(kk)
@@ -204,4 +204,44 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
     }
   }
   return { meta, beats }
+}
+
+/** 单篇提取可检索句（SearchDoc）—— 纯函数，主线程 / Web Worker / 数据包构建脚本共用。 */
+export function extractDocs(
+  ref: { id: string; title: string; category: string; entry: SearchDoc['entry'] },
+  commands: StoryCommand[],
+  speakerNames: Record<string, string>,
+): SearchDoc[] {
+  const out: SearchDoc[] = []
+  const push = (speaker: string, text: string, beatIdx: number): void => {
+    const t = text.replace(/\s+/g, ' ').trim()
+    if (t === '') return
+    out.push({
+      storyId: ref.id,
+      storyTitle: ref.title,
+      category: ref.category,
+      entry: ref.entry,
+      beatIdx,
+      speaker,
+      text: t,
+      lower: t.toLowerCase(),
+    })
+  }
+  try {
+    const { beats } = extractBeats(commands, { speakers: speakerNames })
+    for (let i = 0; i < beats.length; i++) {
+      const b = beats[i]
+      if (b.k === 'talk') {
+        if (b.sticker) continue
+        push(b.speaker, b.text, i)
+      } else if (b.k === 'bubble') {
+        push(b.speaker, b.text, i)
+      } else if (b.k === 'choice') {
+        for (const o of b.options) push('', o.title, i)
+      }
+    }
+  } catch {
+    // 单篇失败不影响整体索引
+  }
+  return out
 }

@@ -1,4 +1,4 @@
-﻿import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { Badge } from '@/components/ui/badge'
@@ -7,15 +7,17 @@ import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/features/library/LibraryPage'
-import { useSpeakers, useStory, useStoryIndex } from '@/features/library/useLibrary'
+import { useSexWordsSync, useSpeakers, useStory, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
 import { extractBeats } from '@/core/passes/beats'
+import { PlayMode } from './PlayMode'
 
 // __RP2__
 export function ReaderPage() {
   const [params] = useSearchParams()
   const storyId = params.get('story')
+  useSexWordsSync()
   const storyIndexData = useStoryIndex().data
   const ref = useMemo(
     () => (storyIndexData ?? []).find((r) => r.id === storyId) ?? null,
@@ -39,6 +41,10 @@ export function ReaderPage() {
   const error = useDataSourceStore((s) => s.error)
   const progress = useReaderStore((s) => s.progress)
   const saved = storyId !== null ? progress[storyId] : undefined
+  // 阅读模式：全文（Beat 流）或播放（解释器逐句 + 选项交互）；URL ?mode=play 可直入播放
+  const [mode, setMode] = useState<'full' | 'play'>(() =>
+    params.get('mode') === 'play' ? 'play' : 'full',
+  )
 
   const ft = useMemo(
     () => (story !== undefined ? extractBeats(story.commands, { speakers }) : null),
@@ -103,6 +109,26 @@ export function ReaderPage() {
     })
   }
 
+  // 全文模式点击选项 → 滚动到该分支内容起点并闪烁（复用 ?at= 的定位高亮）
+  const jumpToChoice = useCallback(
+    (group: string, pick: number): void => {
+      const beats = ft?.beats
+      if (beats === undefined) return
+      const i = beats.findIndex((b) => b.k === 'branch_open' && b.group === group && b.pick === pick)
+      if (i < 0) return
+      const el = document.getElementById('beat-' + String(i))
+      if (el === null) return
+      programmatic.current = true
+      el.scrollIntoView({ block: 'start' })
+      window.setTimeout(() => {
+        programmatic.current = false
+      }, 300)
+      setFlash(i)
+      window.setTimeout(() => setFlash(null), 2400)
+    },
+    [ft],
+  )
+
   if (status !== 'ready') return <NeedSource error={error} status={status} />
   if (storyQuery.error !== null) {
     return (
@@ -154,14 +180,42 @@ export function ReaderPage() {
         </div>
       </Card>
 
-      {/* 卡片二：剧情记录（青色标题栏 + 台词卡流） */}
+      {/* 卡片二：剧情记录（青色标题栏 + 模式切换 + 台词流） */}
       <Card className="overflow-hidden shadow-game">
         <header className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-5 py-2.5">
           <h2 className="text-sm font-bold tracking-wide text-white">📍 剧情记录</h2>
-          <span className="text-xs text-white/85">
-            {ft !== null ? ft.beats.length + ' 句' : ''}
-          </span>
+          <div className="flex items-center gap-2">
+            {mode === 'full' && ft !== null && (
+              <span className="text-xs text-white/85">{ft.beats.length} 句</span>
+            )}
+            <div className="flex overflow-hidden rounded-pill border border-white/40 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setMode('full')}
+                className={
+                  'px-3 py-0.5 transition-colors ' +
+                  (mode === 'full' ? 'bg-white text-ss-cyan-deep' : 'text-white/85 hover:bg-white/15')
+                }
+              >
+                全文
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('play')}
+                className={
+                  'px-3 py-0.5 transition-colors ' +
+                  (mode === 'play' ? 'bg-white text-ss-cyan-deep' : 'text-white/85 hover:bg-white/15')
+                }
+              >
+                播放
+              </button>
+            </div>
+          </div>
         </header>
+        {mode === 'play' && story !== undefined ? (
+          <PlayMode story={story} speakers={speakers} playerName={playerName} storyId={story?.id ?? ref?.id ?? ''} />
+        ) : (
+          <>
         <div
           ref={scrollRef}
           onScroll={onScroll}
@@ -183,7 +237,17 @@ export function ReaderPage() {
                   (flash === i ? 'ring-2 ring-ss-cyan shadow-pop' : '')
                 }
               >
-                <BeatCard b={b} playerName={playerName} />
+                <BeatCard
+                  b={b}
+                  playerName={playerName}
+                  jumpable={
+                    b.k === 'choice' &&
+                    ft.beats.some(
+                      (x) => x.k === 'branch_open' && x.group === b.groupId,
+                    )
+                  }
+                  onJumpChoice={jumpToChoice}
+                />
               </div>
             ))}
           {ft !== null && ft.beats.length === 0 && (
@@ -193,6 +257,8 @@ export function ReaderPage() {
         <footer className="border-t border-ss-row-line bg-white px-5 py-2 text-xs text-ss-ink-faint">
           阅读位置已自动记忆 · 主角名可在「设置 → 阅读偏好」修改（替换 ==PLAYER_NAME==）
         </footer>
+          </>
+        )}
       </Card>
     </div>
   )
@@ -228,6 +294,9 @@ function LineTag(props: { text: string }) {
 const BeatCard = memo(function BeatCard(props: {
   b: ReturnType<typeof extractBeats>['beats'][number]
   playerName: string
+  /** choice 且存在可跳转的分支内容 → 选项行可点击（跳到分支起点） */
+  jumpable?: boolean
+  onJumpChoice?: (group: string, pick: number) => void
 }) {
   const b = props.b
   if (b.k === 'talk') {
@@ -267,6 +336,7 @@ const BeatCard = memo(function BeatCard(props: {
     )
   }
   if (b.k === 'choice') {
+    const jumpable = props.jumpable === true
     return (
       <Card className="p-3.5">
         {b.prompt !== '' && (
@@ -275,18 +345,43 @@ const BeatCard = memo(function BeatCard(props: {
           </p>
         )}
         <div className="space-y-1.5">
-          {b.options.map((o, oi) => (
-            <div
-              key={oi}
-              className="flex items-center justify-between gap-2 rounded-card border border-ss-card-border bg-ss-tint px-3.5 py-2"
-            >
-              <span className="text-sm text-ss-ink">
-                {o.title}
-                {o.desc !== '' && <span className="ml-2 text-xs text-ss-ink-faint">{o.desc}</span>}
-              </span>
-              {b.options.length > 1 && <LineTag text={'选项 ' + String(oi + 1)} />}
-            </div>
-          ))}
+          {b.options.map((o, oi) => {
+            const row = (
+              <>
+                <span className="text-sm text-ss-ink">
+                  {o.title}
+                  {o.desc !== '' && <span className="ml-2 text-xs text-ss-ink-faint">{o.desc}</span>}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  {jumpable && (
+                    <span className="text-10px text-ss-ink-faint">跳转分支 ▸</span>
+                  )}
+                  <LineTag text={b.options.length > 1 ? '选项 ' + String(oi + 1) : '选项'} />
+                </span>
+              </>
+            )
+            if (!jumpable) {
+              return (
+                <div
+                  key={oi}
+                  className="flex items-center justify-between gap-2 rounded-card border border-ss-card-border bg-ss-tint px-3.5 py-2"
+                >
+                  {row}
+                </div>
+              )
+            }
+            return (
+              <button
+                key={oi}
+                type="button"
+                onClick={() => props.onJumpChoice?.(b.groupId, oi + 1)}
+                title="跳转到该分支内容"
+                className="flex w-full items-center justify-between gap-2 rounded-card border border-ss-card-border bg-ss-tint px-3.5 py-2 text-left transition-colors hover:border-ss-primary hover:bg-white"
+              >
+                {row}
+              </button>
+            )
+          })}
         </div>
       </Card>
     )

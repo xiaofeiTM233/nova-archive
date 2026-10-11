@@ -570,8 +570,12 @@ function buildMainlineTopo(langDir, dataDir, refs) {
           groups.set(ck, g)
         }
         ;[...groups.values()]
-          .map((rows) => ({ rows, minId: Math.min(...rows.map((r) => Number(r[1]))) }))
-          .sort((a, b) => a.minId - b.minId || a.rows[0].row - b.rows[0].row)
+          .map((rows) => ({
+            rows,
+            depth: Math.min(...rows.map((r) => depthMemo.get(r[2]) ?? 0)),
+            minId: Math.min(...rows.map((r) => Number(r[1]))),
+          }))
+          .sort((a, b) => a.depth - b.depth || a.minId - b.minId || a.rows[0].row - b.rows[0].row)
           .forEach((g, i) => {
             let label
             for (const r of g.rows) {

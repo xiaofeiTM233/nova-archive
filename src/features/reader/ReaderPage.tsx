@@ -213,10 +213,18 @@ export function ReaderPage() {
         </div>
       </Card>
 
-      {/* 卡片二：剧情记录（青色标题栏 + 模式切换 + 台词流）——外壳对齐风格页 RecordDialog 规格 */}
-      <Card className="overflow-hidden bg-white shadow-pop">
+      {/* 卡片二：剧情记录（青色标题栏 + 模式切换 + 台词流）——外壳对齐风格页 RecordDialog 规格（无描边） */}
+      <Card className="overflow-hidden rounded-game border-0 bg-white shadow-pop">
         <header className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-5 py-2.5">
-          <h2 className="text-sm font-bold tracking-wide text-white">📍 剧情记录</h2>
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+              <path
+                d="M12 2a7 7 0 0 1 7 7c0 4.9-4.6 9.6-6.4 11.2a1 1 0 0 1-1.3 0C9.6 18.6 5 13.9 5 9a7 7 0 0 1 7-7Zm0 4.6A2.4 2.4 0 1 0 12 11.4 2.4 2.4 0 0 0 12 6.6Z"
+                fill="currentColor"
+              />
+            </svg>
+            剧情记录
+          </h2>
           <div className="flex items-center gap-2">
             {mode === 'full' && ft !== null && (
               <span className="text-xs text-white/85">{ft.beats.length} 句</span>

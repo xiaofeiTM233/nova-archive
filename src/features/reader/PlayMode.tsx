@@ -142,7 +142,7 @@ export function PlayMode(props: {
   const done = session.finished
 
   return (
-    <Card className="overflow-hidden bg-white shadow-pop">
+    <Card className="overflow-hidden rounded-game border-0 bg-white shadow-pop">
       {/* 播放控制条 */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ss-row-line bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-4 py-2">
         <span className="text-sm font-bold tracking-wide text-white">▶ 播放</span>

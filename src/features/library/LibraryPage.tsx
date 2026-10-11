@@ -79,11 +79,23 @@ export function LibraryPage() {
 export function NeedSource({ error, status }: { error: string | null; status: string }) {
   return (
     <GamePanel className="p-6 text-center">
-      <p className="text-sm text-ss-ink-soft">
-        {status === 'error'
-          ? `数据源加载失败：${error ?? '未知错误'}`
-          : '尚未配置数据源。请先在「设置」中导入本地数据包或配置远程数据源。'}
-      </p>
+      {status === 'error' ? (
+        <>
+          <p className="text-sm font-bold text-red-400">数据源加载失败</p>
+          <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap rounded-card bg-ss-deep/60 p-2.5 text-left text-xs leading-relaxed text-red-300">
+            {error ?? '未知错误'}
+          </pre>
+          <p className="mt-2 text-xs text-ss-ink-faint">
+            连接成功前此提示会一直保留。若是本地演示源，请先运行 <span className="font-mono">npm run serve:data</span>。
+          </p>
+        </>
+      ) : status === 'loading' ? (
+        <p className="text-sm text-ss-ink-soft">正在连接数据源…</p>
+      ) : (
+        <p className="text-sm text-ss-ink-soft">
+          尚未配置数据源。请先在「设置」中导入本地数据包或配置远程数据源。
+        </p>
+      )}
       <Link
         to="/settings"
         className="mt-3 inline-block rounded-game border border-ss-primary/70 px-4 py-2 text-sm text-ss-primary hover:border-ss-primary"

@@ -183,7 +183,7 @@ class PackageSource implements DataSource {
 async function fetchBody(url: string, as: 'json' | 'text'): Promise<string> {
   let res: Response
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    res = await fetch(url, { signal: AbortSignal.timeout(8000) })
   } catch (err) {
     throw new Error(
       `无法连接数据包服务器（${url}）：${err instanceof Error ? err.message : String(err)}` +

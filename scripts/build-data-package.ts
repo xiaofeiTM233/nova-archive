@@ -503,24 +503,65 @@ function buildMainlineTopo(langDir, dataDir, refs) {
       }
     }
     const beScripts = new Set([...beByParent.values()].flat().map((r) => r[2] ?? String(r[1])))
-    // 列位 = 编号单位序：同一数字（02A/02B/02）合列，BT/幕间等独立占列，缺号不压缩（连线跨空列延伸）
+    // 列位 = 剧情时间轴（游戏内规则）：同一时间戳的节点同列（如平行话 A/B、跨车道同时事件），
+    // 编号不参与对齐（游戏里 04A 与 02C 可同列）。缺时间的节点（文本表未配 B/C 线）回退「父列+1」顺延，
+    // 同名 code（追忆等）合列。列号不压缩——空列由连线跨过。
     const colSeq = (() => {
       const m = new Map()
-      const keyOf = (r) => {
+      const keyOf = (r) => r[2] ?? String(r[1])
+      const timeOf = (r) => {
+        const v = ts['StoryChapterTimeStamp.' + r[1] + '.1']
+        return typeof v === 'string' && v !== '' ? v : undefined
+      }
+      const nonBe = list.filter((r) => beScripts.has(keyOf(r)) === false)
+      // 1) 有时间：按时间文本分组，组序 = 组内最小深度
+      const tGroups = new Map()
+      for (const r of nonBe) {
+        const t = timeOf(r)
+        if (t === undefined) continue
+        const g = tGroups.get(t) ?? { depth: Infinity, rows: [] }
+        g.depth = Math.min(g.depth, depthMemo.get(r[2]) ?? 0)
+        g.rows.push(r)
+        tGroups.set(t, g)
+      }
+      const tSorted = [...tGroups.values()].sort((a, b) => a.depth - b.depth || a.rows[0].row - b.rows[0].row)
+      tSorted.forEach((g, i) => g.rows.forEach((r) => m.set(keyOf(r), i)))
+      // 2) 无时间：父列+1（递归），同 code 合列
+      const colOf = (s, seen) => {
+        const r = scriptToRow.get(s)
+        if (r === undefined) return undefined
+        const k = keyOf(r)
+        if (m.has(k)) return m.get(k)
+        if (seen.has(k)) return undefined
+        seen.add(k)
+        return assign(r, seen)
+      }
+      const codeKey = (r) => {
         const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
         return code.replace(/[A-Za-z]+$/, '') || code
       }
-      const groups = new Map() // key → { depth: 组内最小列, rows }
-      for (const r of list) {
-        if (beScripts.has(r[2] ?? String(r[1]))) continue
+      const codeGroups = new Map()
+      const assign = (r, seen = new Set()) => {
         const k = keyOf(r)
-        const g = groups.get(k) ?? { depth: Infinity, rows: [] }
-        g.depth = Math.min(g.depth, depthMemo.get(r[2]) ?? 0)
-        g.rows.push(r)
-        groups.set(k, g)
+        if (m.has(k)) return m.get(k)
+        if (seen.has(k)) return undefined
+        seen.add(k)
+        let base = -1
+        for (const p of r.parents) {
+          const c = colOf(p, seen)
+          if (c !== undefined) base = Math.max(base, c)
+        }
+        let col = base + 1
+        const ck = codeKey(r)
+        if (codeGroups.has(ck)) col = Math.max(col, codeGroups.get(ck))
+        else codeGroups.set(ck, col)
+        m.set(k, col)
+        return col
       }
-      const sorted = [...groups.values()].sort((a, b) => a.depth - b.depth || a.rows[0].row - b.rows[0].row)
-      sorted.forEach((g, i) => g.rows.forEach((r) => m.set(r[2] ?? String(r[1]), i)))
+      const pending = nonBe
+        .filter((r) => m.has(keyOf(r)) === false)
+        .sort((a, b) => (depthMemo.get(a[2]) ?? 0) - (depthMemo.get(b[2]) ?? 0) || a.row - b.row)
+      for (const r of pending) assign(r)
       return m
     })()
     const nodes = list

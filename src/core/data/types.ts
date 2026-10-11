@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 领域类型 —— 与 docs/data-model.md §4 对齐（数据包契约）。
  * 软件不内置任何游戏内容；一切文本/目录/角色名/联系人来自数据包。
  */
@@ -36,6 +36,8 @@ export interface PackageCapabilities {
   speakers: boolean
   /** 手机联系人/群聊文本 */
   contacts: boolean
+  /** ==SEXn== 性别代词表（他/她、哥哥/姐姐……，来自 AvgUIText.SEX） */
+  sexWords: boolean
   /** 指令 schema 字典（schema 非数据，推荐随包） */
   commandSchema: boolean
   /** 可选资源映射 */
@@ -54,6 +56,7 @@ export interface DataPackagePaths {
   optionSets?: string
   speakers?: string
   contacts?: string
+  sexWords?: string
   textDir?: string
   assetMap?: string
   searchIndex?: string
@@ -205,6 +208,11 @@ export interface ContactsDoc {
   contacts: Contact[]
 }
 
+/** ==SEXn== 性别代词表（sex-words.json）：n → 女主词 / 男主词。 */
+export interface SexWordsDoc {
+  words: Record<string, { female: string; male: string }>
+}
+
 export interface Contact {
   id: string
   kind: 'character' | 'group'
@@ -226,6 +234,25 @@ export interface Diagnostic {
   storyId?: string
   cmd?: string
   commandIndex?: number
+}
+
+/* ------------------------------------------------------------------ */
+/* 检索（句级文档，随包预置索引与运行时建索引共用）                        */
+/* ------------------------------------------------------------------ */
+
+/** 一条可检索的句子（台词 / 气泡 / 选项文案）。 */
+export interface SearchDoc {
+  storyId: string
+  storyTitle: string
+  category: string
+  entry: StoryEntryKind
+  /** beat 下标，用于跳转 /reader?at= 定位 */
+  beatIdx: number
+  /** 说话人显示名（选项文案为空串） */
+  speaker: string
+  text: string
+  /** 小写副本，避免每次查询重复 toLowerCase */
+  lower: string
 }
 
 /* ------------------------------------------------------------------ */
@@ -294,6 +321,9 @@ export interface DataSource {
   getStory(idOrRef: string | StoryRef): Promise<Story>
   getSpeakers?(): Promise<SpeakersDoc>
   getContacts?(): Promise<ContactsDoc>
+  getSexWords?(): Promise<SexWordsDoc>
   getTextTable?(locale: Locale, name: string): Promise<Record<string, string>>
   getMainlineTopo?(): Promise<MainlineTopo>
+  /** 随包预置检索索引（capabilities.search 时可用；缺失/为空时回退运行时建索引） */
+  getSearchIndex?(): Promise<{ docs: unknown[] } | null>
 }

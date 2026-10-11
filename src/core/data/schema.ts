@@ -1,4 +1,4 @@
-﻿/**
+/**
  * zod 运行时校验 —— 数据包契约的守门员。
  *
  * 原则（对齐 docs/data-model.md §0.9）：
@@ -15,6 +15,7 @@ const capabilitiesSchema = z.object({
   phone: z.boolean(),
   speakers: z.boolean(),
   contacts: z.boolean(),
+  sexWords: z.boolean().optional(),
   commandSchema: z.boolean(),
   assets: z.boolean(),
   search: z.boolean(),
@@ -29,6 +30,7 @@ const pathsSchema = z.object({
   optionSets: z.string().optional(),
   speakers: z.string().optional(),
   contacts: z.string().optional(),
+  sexWords: z.string().optional(),
   textDir: z.string().optional(),
   assetMap: z.string().optional(),
   searchIndex: z.string().optional(),

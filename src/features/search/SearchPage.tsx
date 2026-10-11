@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
@@ -9,7 +9,92 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useSpeakers, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { buildSearchIndex, runSearch, type SearchFilters, type SearchIndex } from './searchIndex'
+import type { StoryRef } from '@/core/data/types'
+import { cacheGetSearch, cachePutSearch } from '@/core/data/cache'
+import { finalizeIndex, runSearch, type SearchDoc, type SearchFilters, type SearchIndex } from './searchIndex'
+
+/** IndexedDB 中持久化的索引（含数据包指纹，重建后自动失效）。 */
+interface CachedSearch {
+  fingerprint: string
+  index: SearchIndex
+}
+
+const BATCH_SIZE = 20
+
+/**
+ * 索引获取管线（三级）：
+ * 1. IndexedDB 缓存命中（指纹 = 版本 + 构建时间 + 篇数）→ 秒开；
+ * 2. 数据包预置索引（capabilities.search）→ 免解析直读；
+ * 3. Web Worker 运行时建索引（提取在 Worker 内，主线程只做取篇 IO 与分批投递）。
+ */
+async function ensureSearchIndex(
+  source: NonNullable<ReturnType<typeof useDataSourceStore.getState>['activeSource']>,
+  refs: StoryRef[],
+  speakerNames: Record<string, string>,
+  onProgress: (done: number, total: number) => void,
+): Promise<SearchIndex | null> {
+  if (refs.length === 0) return null
+  const manifest = await source.getManifest()
+  const fingerprint = `${manifest.version}:${manifest.generatedAt ?? ''}:${refs.length}`
+  const cached = await cacheGetSearch<CachedSearch>(source.id)
+  if (cached !== undefined && cached.fingerprint === fingerprint) return cached.index
+
+  // 随包预置索引
+  if (source.getSearchIndex !== undefined && manifest.capabilities.search) {
+    try {
+      const preset = await source.getSearchIndex()
+      if (preset !== null) {
+        const index = finalizeIndex(preset.docs as SearchDoc[])
+        await cachePutSearch(source.id, { fingerprint, index } satisfies CachedSearch)
+        onProgress(refs.length, refs.length)
+        return index
+      }
+    } catch {
+      // 预置缺失 → 运行时建
+    }
+  }
+
+  // Worker 运行时建索引（分批请求-响应）
+  const worker = new Worker(new URL('./search-worker.ts', import.meta.url), { type: 'module' })
+  try {
+    const docs: SearchDoc[] = []
+    let done = 0
+    for (let i = 0; i < refs.length; i += BATCH_SIZE) {
+      const batch = refs.slice(i, i + BATCH_SIZE)
+      const items: Array<{ ref: (typeof batch)[number]; commands: import('@/core/data/types').StoryCommand[]; speakerNames: Record<string, string> }> = []
+      for (const ref of batch) {
+        try {
+          const story = await source.getStory(ref)
+          items.push({ ref, commands: story.commands, speakerNames })
+        } catch {
+          // 单篇失败不影响整体索引
+        }
+      }
+      const batchDocs = await new Promise<SearchDoc[]>((resolve, reject) => {
+        const onMessage = (e: MessageEvent): void => {
+          if (e.data?.type === 'batchDone') {
+            worker.removeEventListener('message', onMessage)
+            resolve(e.data.docs as SearchDoc[])
+          }
+        }
+        worker.addEventListener('message', onMessage)
+        worker.onerror = () => {
+          worker.removeEventListener('message', onMessage)
+          reject(new Error('检索索引 Worker 异常'))
+        }
+        worker.postMessage({ type: 'batch', items })
+      })
+      docs.push(...batchDocs)
+      done += batch.length
+      onProgress(done, refs.length)
+    }
+    const index = finalizeIndex(docs)
+    await cachePutSearch(source.id, { fingerprint, index } satisfies CachedSearch)
+    return index
+  } finally {
+    worker.terminate()
+  }
+}
 
 // __SP2__
 export function SearchPage() {
@@ -19,7 +104,7 @@ export function SearchPage() {
   const navigate = useNavigate()
 
   const storyIndexQ = useStoryIndex()
-  const refs = storyIndexQ.data ?? []
+  const refs = useMemo(() => storyIndexQ.data ?? [], [storyIndexQ.data])
   const speakersQ = useSpeakers()
   const speakerNames = useMemo(() => speakersQ.data?.names ?? {}, [speakersQ.data])
 
@@ -29,21 +114,24 @@ export function SearchPage() {
   const [filters, setFilters] = useState<SearchFilters>({ category: '', speaker: '' })
   const inputRef = useRef<HTMLInputElement | null>(null)
 
-  // 会话内只建一次；数据源/说话人表变化时重建（延时到宏任务，避免同步 setState）
+  // 索引获取（缓存/预置/Worker 三级管线）；数据源或说话人表变化时重建
   useEffect(() => {
     if (status !== 'ready' || source === null || refs.length === 0) return
     let alive = true
     const t = window.setTimeout(() => {
       if (!alive) return
-      setIndex(null)
       setProgress({ done: 0, total: refs.length })
-      void buildSearchIndex(refs, (r) => source.getStory(r), speakerNames, (done, total) => {
+      void ensureSearchIndex(source, refs, speakerNames, (done, total) => {
         if (alive) setProgress({ done, total })
-      }).then((idx) => {
-        if (!alive) return
-        setIndex(idx)
-        setProgress(null)
       })
+        .then((idx) => {
+          if (!alive) return
+          setIndex(idx)
+          setProgress(null)
+        })
+        .catch(() => {
+          if (alive) setProgress(null)
+        })
     }, 0)
     return () => {
       alive = false

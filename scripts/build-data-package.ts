@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 数据包构建脚本雏形（Phase 0）—— 用软件内同一套解析器（lua-lexer/parser/command-ir）
  * 把原始解包 Lua 组装成 docs/data-model.md 定义的数据包。
  *
@@ -11,6 +11,7 @@ import { join, basename } from 'node:path'
 import { buildCommands } from '../src/core/parse/command-ir'
 import { parseLua, LuaTable } from '../src/core/parse/lua-parser'
 import { decodeBytes, plainText } from '../src/core/parse/text-rules'
+import { extractDocs } from '../src/core/passes/beats'
 
 // __PART2__
 
@@ -150,6 +151,36 @@ function buildSpeakers(presetDir) {
       names,
       player: { speakerIds: ['avg3_100'], defaultName: '主角', placeholders: ['==PLAYER_NAME=='] },
     }
+  } catch {
+    return null
+  }
+}
+
+/** ==SEXn== 性别代词表（AvgUIText.SEX）：每条 { 女主词[], 男主词[] }，取各数组首个非空值。 */
+function buildSexWords(presetDir) {
+  if (presetDir === undefined) return null
+  try {
+    let text = readFileSync(join(presetDir, 'AvgUIText.lua'), 'utf8')
+    if (/^\s*local\s+[A-Za-z_]\w*\s*=/m.test(text)) {
+      text = text.replace(/^\s*local\s+[A-Za-z_]\w*\s*=/, '').replace(/\breturn\s+[A-Za-z_]\w*\s*$/, '')
+    }
+    const root = parseLua(text, 'AvgUIText.lua')
+    const sex = root instanceof LuaTable ? root.get('SEX') : null
+    if (!(sex instanceof LuaTable)) return null
+    const words = {}
+    for (const key of ['==SEX1==', '==SEX2==', '==SEX3==', '==SEX4==', '==SEX5==', '==SEX6==', '==SEX7==', '==SEX8==', '==SEX9==', '==SEX10==', '==SEX11==', '==SEX12==', '==SEX13==', '==SEX14==', '==SEX15==', '==SEX16==', '==SEX17==', '==SEX18==', '==SEX19==', '==SEX20==', '==SEX21==', '==SEX22==']) {
+      const entry = sex.get(key)
+      if (!(entry instanceof LuaTable)) continue
+      const firstOf = (t) => {
+        if (!(t instanceof LuaTable)) return ''
+        for (const v of t) if (typeof v === 'string' && v !== '') return decodeBytes(v)
+        return ''
+      }
+      const subs = [...entry].filter((x) => x instanceof LuaTable)
+      const n = key.slice(5, -2)
+      words[n] = { female: firstOf(subs[0]), male: firstOf(subs[1] !== undefined ? subs[1] : subs[0]) }
+    }
+    return Object.keys(words).length > 0 ? { words } : null
   } catch {
     return null
   }
@@ -693,6 +724,7 @@ function main() {
   const chatMap = decodeChatTable(args.data)
 
   const refs = []
+  const storiesForSearch = [] // 预置检索索引用（ref 元数据 + 命令流）
   if (args.lua !== undefined) {
     const files = readdirSync(args.lua).filter((f) => /\.lua(\.txt)?$/i.test(f))
     for (const f of files) {
@@ -736,6 +768,7 @@ function main() {
           hasBranch: s.hasBranch,
           commandCount: s.commands.length,
         })
+        storiesForSearch.push({ ref: refs[refs.length - 1], commands: s.commands })
       } catch (err) {
         diagnostics.push({ level: 'error', code: 'PARSE_FAILED', message: id + ': ' + String(err) })
       }
@@ -745,6 +778,28 @@ function main() {
   const speakers = buildSpeakers(args.preset)
   if (speakers !== null) writeJson(join(outDir, 'speakers.json'), speakers)
   if (contacts !== null) writeJson(join(outDir, 'contacts.json'), { contacts })
+
+  // ==SEXn== 性别代词表（他/她、哥哥/姐姐……，来自 AvgUIText.SEX）
+  const sexWords = buildSexWords(args.preset)
+  if (sexWords !== null) writeJson(join(outDir, 'sex-words.json'), sexWords)
+
+  // 随包预置检索索引（capabilities.search）：运行时免解析直读
+  const searchDocs = []
+  if (speakers !== null && storiesForSearch.length > 0) {
+    const names = speakers.names
+    for (const it of storiesForSearch) {
+      try {
+        searchDocs.push(...extractDocs(it.ref, it.commands, names))
+      } catch (err) {
+        diagnostics.push({ level: 'warn', code: 'SEARCH_EXTRACT_FAILED', message: it.ref.id + ': ' + String(err) })
+      }
+    }
+  }
+  if (searchDocs.length > 0) {
+    mkdirSync(join(outDir, 'search'), { recursive: true })
+    // 索引体积大（~10^5 句），不缩进落盘
+    writeFileSync(join(outDir, 'search', 'search-index.json'), JSON.stringify({ docs: searchDocs }) + '\n', 'utf8')
+  }
 
   if (args.lang !== undefined) {
     mkdirSync(join(outDir, 'text', 'zh-CN'), { recursive: true })
@@ -773,9 +828,10 @@ function main() {
       phone: refs.some((r) => r.entry === 'phone'),
       speakers: speakers !== null,
       contacts: contacts !== null,
+      sexWords: sexWords !== null,
       commandSchema: false,
       assets: false,
-      search: false,
+      search: searchDocs.length > 0,
       branches: false,
     },
     paths: {
@@ -784,7 +840,9 @@ function main() {
       storiesDir: 'stories/',
       speakers: speakers !== null ? 'speakers.json' : undefined,
       contacts: contacts !== null ? 'contacts.json' : undefined,
+      sexWords: sexWords !== null ? 'sex-words.json' : undefined,
       textDir: args.lang !== undefined ? 'text' : undefined,
+      searchIndex: searchDocs.length > 0 ? 'search/search-index.json' : undefined,
     },
     attribution: {
       sourceName: '游戏解包数据（用户自备）',

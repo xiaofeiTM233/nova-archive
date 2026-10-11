@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 数据源实现 —— 本地导入与远程配置共用一套「读 JSON + 校验 + 缓存」管线。
  *
  * - RemoteSource：托管在任意静态站点（GitHub Pages / Cloudflare Pages / OSS）的数据包
@@ -26,6 +26,7 @@ import type {
   Locale,
   MainlineChapter,
   MainlineTopo,
+  SexWordsDoc,
   SpeakersDoc,
   Story,
   StoryRef,
@@ -141,6 +142,12 @@ class PackageSource implements DataSource {
     return (await this.fetchJsonCached(manifest.paths.contacts)) as ContactsDoc
   }
 
+  async getSexWords(): Promise<SexWordsDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.sexWords) throw new Error('该数据包不含性别代词表')
+    return (await this.fetchJsonCached(manifest.paths.sexWords)) as SexWordsDoc
+  }
+
   async getTextTable(locale: Locale, name: string): Promise<Record<string, string>> {
     const manifest = await this.getManifest()
     if (!manifest.paths.textDir) throw new Error('该数据包不含文本表')
@@ -158,6 +165,18 @@ class PackageSource implements DataSource {
         : { chapters: [] }
     } catch {
       return { chapters: [] } // 数据包不含线路图时优雅降级
+    }
+  }
+
+  async getSearchIndex(): Promise<{ docs: unknown[] } | null> {
+    const manifest = await this.getManifest()
+    if (!manifest.capabilities.search || !manifest.paths.searchIndex) return null
+    try {
+      const json = await this.fetchJsonCached(manifest.paths.searchIndex)
+      const docs = (json as { docs?: unknown[] }).docs
+      return Array.isArray(docs) && docs.length > 0 ? { docs } : null
+    } catch {
+      return null // 预置索引缺失时回退运行时建索引
     }
   }
 

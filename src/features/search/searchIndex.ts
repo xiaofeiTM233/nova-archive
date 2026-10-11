@@ -1,20 +1,8 @@
-import { extractBeats } from '@/core/passes/beats'
-import type { Story, StoryEntryKind, StoryRef } from '@/core/data/types'
+import type { SearchDoc } from '@/core/data/types'
 
-/** 一条可检索的句子（台词 / 气泡 / 选项文案）。 */
-export interface SearchDoc {
-  storyId: string
-  storyTitle: string
-  category: string
-  entry: StoryEntryKind
-  /** beat 下标，用于跳转 /reader?at= 定位 */
-  beatIdx: number
-  /** 说话人显示名（选项文案为空串） */
-  speaker: string
-  text: string
-  /** 小写副本，避免每次查询重复 toLowerCase */
-  lower: string
-}
+// 句级提取在 core/passes/beats（供主线程 / Worker / 数据包构建脚本三方共用）
+export { extractDocs } from '@/core/passes/beats'
+export type { SearchDoc }
 
 export interface SearchIndex {
   docs: SearchDoc[]
@@ -23,69 +11,23 @@ export interface SearchIndex {
   categories: Array<{ name: string; count: number }>
 }
 
-/**
- * 逐篇解析并建立句级索引。
- * getStory 由调用方注入（复用 DataSource 缓存），onProgress 用于进度 UI。
- */
-export async function buildSearchIndex(
-  refs: StoryRef[],
-  getStory: (ref: StoryRef) => Promise<Story>,
-  speakerNames: Record<string, string>,
-  onProgress?: (done: number, total: number) => void,
-): Promise<SearchIndex> {
-  const docs: SearchDoc[] = []
+/** docs → 完整索引（统计说话人/分类频次）。 */
+export function finalizeIndex(docs: SearchDoc[]): SearchIndex {
   const speakerCount = new Map<string, number>()
   const categoryCount = new Map<string, number>()
-  let done = 0
-
-  for (const ref of refs) {
-    try {
-      const story = await getStory(ref)
-      const { beats } = extractBeats(story.commands, { speakers: speakerNames })
-      for (let i = 0; i < beats.length; i++) {
-        const b = beats[i]
-        if (b.k === 'talk') {
-          if (b.sticker) continue
-          push(ref, b.speaker, b.text, i)
-        } else if (b.k === 'bubble') {
-          push(ref, b.speaker, b.text, i)
-        } else if (b.k === 'choice') {
-          for (const o of b.options) push(ref, '', o.title, i)
-        }
-      }
-    } catch {
-      // 单篇失败不影响整体索引
-    }
-    done++
-    if (onProgress !== undefined && done % 25 === 0) onProgress(done, refs.length)
+  for (const d of docs) {
+    if (d.speaker !== '') speakerCount.set(d.speaker, (speakerCount.get(d.speaker) ?? 0) + 1)
+    categoryCount.set(d.category, (categoryCount.get(d.category) ?? 0) + 1)
   }
-  onProgress?.(refs.length, refs.length)
-
-  function push(ref: StoryRef, speaker: string, text: string, beatIdx: number): void {
-    const t = text.replace(/\s+/g, ' ').trim()
-    if (t === '') return
-    docs.push({
-      storyId: ref.id,
-      storyTitle: ref.title,
-      category: ref.category,
-      entry: ref.entry,
-      beatIdx,
-      speaker,
-      text: t,
-      lower: t.toLowerCase(),
-    })
-    if (speaker !== '') speakerCount.set(speaker, (speakerCount.get(speaker) ?? 0) + 1)
-    categoryCount.set(ref.category, (categoryCount.get(ref.category) ?? 0) + 1)
+  return {
+    docs,
+    speakers: [...speakerCount.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count),
+    categories: [...categoryCount.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count),
   }
-
-  const speakers = [...speakerCount.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count)
-  const categories = [...categoryCount.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count)
-
-  return { docs, speakers, categories }
 }
 
 export interface SearchFilters {

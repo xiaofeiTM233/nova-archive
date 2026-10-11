@@ -137,6 +137,26 @@
     @apply bg-ss-cyan-soft text-ss-ink-strong;
   }
 
+  /* 全站细滚动条：6px 圆角主色半透明，悬停加深 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(93 134 214 / 0.45) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgb(93 134 214 / 0.45);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgb(93 134 214 / 0.7);
+  }
+
   /* Ruby 注音（<r=注音>本体</r>）：绝对定位悬浮于字上方，完全不参与排版
      （不撑行高、不占宽度、不影响字距）；注音可能盖到上一行，属预期效果 */
   .ss-ruby {

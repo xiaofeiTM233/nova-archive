@@ -65,14 +65,14 @@ export function TopoMapPage() {
                 <button
                   type="button"
                   onClick={() => setPickMode((m) => (m === 'poster' ? 'tabs' : 'poster'))}
-                  className="ml-auto rounded-pill bg-ss-tint px-2.5 py-0.5 text-10px font-bold text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
+                  className="ml-auto rounded-pill bg-ss-tint px-1.5 py-0.5 text-[9px] font-bold leading-none text-ss-primary transition-colors hover:bg-ss-primary hover:text-white"
                 >
-                  {pickMode === 'poster' ? '胶囊切换' : '海报切换'}
+                  {pickMode === 'poster' ? '胶囊' : '海报'}
                 </button>
               </div>
               <div
                 className={
-                  'flex gap-3 overflow-x-auto pb-1 select-none ' +
+                  'flex gap-3 overflow-x-auto px-2 py-2 -m-1 select-none ' +
                   (posterDs.dragging ? 'cursor-grabbing ' : 'cursor-grab ') +
                   (pickMode === 'poster' ? '' : ' hidden')
                 }
@@ -102,9 +102,13 @@ export function TopoMapPage() {
                 onValueChange={(v) => setActive(Number(v))}
                 className={pickMode === 'tabs' ? '' : 'hidden'}
               >
-                <TabsList>
+                <TabsList className="h-auto p-0.5">
                   {chapters.map((c, i) => (
-                    <TabsTrigger key={c.chapter} value={String(i)}>
+                    <TabsTrigger
+                      key={c.chapter}
+                      value={String(i)}
+                      className="rounded-pill px-2 py-0.5 text-[11px] font-bold"
+                    >
                       {c.label}
                     </TabsTrigger>
                   ))}

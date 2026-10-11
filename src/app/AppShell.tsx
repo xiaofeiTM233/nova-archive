@@ -1,5 +1,7 @@
-﻿import { NavLink } from 'react-router-dom'
+﻿import { useEffect } from 'react'
+import { NavLink } from 'react-router-dom'
 
+import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { cn } from '@/lib/cn'
 
 const NAV_ITEMS = [
@@ -15,6 +17,14 @@ const NAV_ITEMS = [
 ] as const
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  // 启动时自动重连上次的远程数据源（激活状态不持久化，只记 url）
+  const lastActive = useDataSourceStore((s) => s.lastActive)
+  const status = useDataSourceStore((s) => s.status)
+  useEffect(() => {
+    if (status === 'idle' && lastActive !== null) {
+      void useDataSourceStore.getState().activateRemote(lastActive)
+    }
+  }, [status, lastActive])
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 border-b border-white/15 bg-ss-deep/90 backdrop-blur">

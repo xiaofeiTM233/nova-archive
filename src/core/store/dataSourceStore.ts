@@ -18,6 +18,8 @@ type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 interface DataSourceState {
   /** 已配置的远程数据源（持久化） */
   remoteSources: RemoteSourceConfig[]
+  /** 上次激活的远程源 url（持久化；启动时自动重连） */
+  lastActive: string | null
   /** 当前生效的数据源（不持久化实例） */
   activeSource: DataSource | null
   manifest: DataPackageManifest | null
@@ -38,6 +40,7 @@ export const useDataSourceStore = create<DataSourceState>()(
   persist(
     (set, get) => ({
       remoteSources: [],
+      lastActive: null,
       activeSource: null,
       manifest: null,
       status: 'idle',
@@ -65,6 +68,7 @@ export const useDataSourceStore = create<DataSourceState>()(
 
       async activateRemote(url, name) {
         get().addRemote(url, name)
+        set({ lastActive: url.trim().replace(/\/+$/, '') })
         await get().activate(createRemoteSource(url, name))
       },
 
@@ -95,6 +99,7 @@ export const useDataSourceStore = create<DataSourceState>()(
           status: 'idle',
           error: null,
           diagnostics: [],
+          lastActive: null,
         })
       },
 
@@ -108,7 +113,7 @@ export const useDataSourceStore = create<DataSourceState>()(
     }),
     {
       name: 'nova-archive:data-sources',
-      partialize: (s) => ({ remoteSources: s.remoteSources }),
+      partialize: (s) => ({ remoteSources: s.remoteSources, lastActive: s.lastActive }),
     },
   ),
 )

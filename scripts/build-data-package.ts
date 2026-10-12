@@ -538,22 +538,18 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       const colNames = Object.keys(official).sort((a, b) => Number(a) - Number(b))
       const colIndexOf = new Map(colNames.map((n, i) => [n, i]))
       const officialScripts = new Set(colNames.flatMap((n) => official[n].map((c) => c.id)))
-      // 官方车道直接来自 prefab 卡片 y（聚类离散化，主道=0）；部分章官方未编码 y（全 0），
-      // 且存在多卡列时回退「顺序→居中」换算（lane = i-(n-1)/2）
-      const hasLanes = officialScripts.size > 0 && colNames.some((n) => official[n].some((c) => c.lane !== 0))
       const nodeByScript = new Map()
       const nodes = []
       for (const colName of colNames) {
         const cards = official[colName]
+        // lane = 列内卡序居中（撤销官方 y 派生，回退到稳定布局；列序方案待定）
         cards.forEach((entry, laneIdx) => {
           const r = scriptToRow.get(entry.id)
           if (r === undefined) {
             diagnostics0.push({ level: 'warn', code: 'LAYOUT_ROW_UNKNOWN', message: `章 ${ch} 列 ${colName}: prefab 卡 ${entry.id} 不在 Story 表` })
             return
           }
-          // 官方已编码车道 → 直接用；未编码（全 0）→ 按卡序居中：lane = i-(n-1)/2
-          const lane = hasLanes ? (entry.lane ?? 0) : laneIdx - (cards.length - 1) / 2
-          const node = toNode(r, colIndexOf.get(colName), lane)
+          const node = toNode(r, colIndexOf.get(colName), laneIdx - (cards.length - 1) / 2)
           nodes.push(node)
           nodeByScript.set(node.script, node)
         })

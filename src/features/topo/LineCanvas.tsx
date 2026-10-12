@@ -113,17 +113,28 @@ export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) =>
             if (a === undefined || b === undefined) return null
             const pa = pos(a)
             const pb = pos(b)
-            // 游戏样式：父卡右中 → 子卡左中，直接斜线（分叉/汇合自然呈 < > 形）；
-            // 线端与卡边留出间隙（圆珠悬在间隙处，不贴卡）
+            // 游戏样式：父卡右中 → 子卡左中。异车道时水平出走、靠近目标再折（45° 进卡），
+            // 分支沿自己车道水平直行、到汇合卡前面才折上去/下（折点不过目标卡左缘）。
+            // 同车道保持直线。线端与卡边留出间隙（圆珠悬在间隙处，不贴卡）。
             const GAP = 10
             const x1 = pa.x + CARD_W + GAP
             const y1 = pa.y + CARD_H / 2
             const x2 = pb.x - GAP
             const y2 = pb.y + CARD_H / 2
+            const dy = y2 - y1
+            const segments: Array<[number, number, number, number]> = []
+            if (Math.abs(dy) < 1) {
+              segments.push([x1, y1, x2, y2])
+            } else {
+              const xj = Math.max(x1 + 24, x2 - Math.abs(dy))
+              segments.push([x1, y1, xj, y1], [xj, y1, x2, y2])
+            }
             return (
               <g key={i}>
                 {/* 连线规格对齐 TopoLink 原语：2px 白线(70%) + 两端 8px 圆珠(80%) */}
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(255,255,255,0.7)" strokeWidth={2} />
+                {segments.map(([sx, sy, ex, ey], k) => (
+                  <line key={k} x1={sx} y1={sy} x2={ex} y2={ey} stroke="rgba(255,255,255,0.7)" strokeWidth={2} />
+                ))}
                 <circle cx={x1} cy={y1} r={4} fill="rgba(255,255,255,0.8)" />
                 <circle cx={x2} cy={y2} r={4} fill="rgba(255,255,255,0.8)" />
               </g>

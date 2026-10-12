@@ -548,6 +548,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
         return [m ? 0 : 1, m ? Number(m[0]) : 0, code, script]
       }
       const laneByScript = new Map<string, number>()
+      const initialLane = new Map<string, number>() // 列内居中展开位（分叉成员的锚）
       const colIds = new Map<number, string[]>() // colIdx → code 序卡（上→下）
       for (const colName of colNames) {
         const ci = colIndexOf.get(colName)!
@@ -558,11 +559,14 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
         })
         colIds.set(ci, sorted)
         sorted.forEach((s, laneIdx) => {
-          laneByScript.set(s, laneIdx - (sorted.length - 1) / 2)
+          const lane = laneIdx - (sorted.length - 1) / 2
+          laneByScript.set(s, lane)
+          initialLane.set(s, lane)
         })
       }
-      // 迭代对齐：每卡向「父车道均值」靠拢 + 同列严格递增约束（保序投影，保证无重叠）。
-      // 分支长链（如 ch10 的 01A→BT01→02A→03A）逐列对齐成水平线，短分叉保持居中展开。
+      // 迭代对齐：1:1 延续卡（父单子）向父车道对齐（分支长链拉成水平线）；分叉成员
+      // （父有多子）保持初始展开位（上/中/下，如 ch6 的 02A/02B/02C）；多父（汇合）取父均值。
+      // 同列严格递增约束（保序投影，保证无重叠）。
       const parentsOfScript = new Map<string, string[]>()
       for (const r of list) if (r[2] !== undefined) parentsOfScript.set(r[2], r.parents ?? [])
       const childrenOfScript = new Map<string, string[]>()
@@ -586,6 +590,11 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
             if (lockedShortBranch.has(s)) return laneByScript.get(s)!
             const ps = (parentsOfScript.get(s) ?? []).filter((p) => laneByScript.has(p))
             if (ps.length === 0) return laneByScript.get(s)!
+            if (ps.length === 1) {
+              const p = ps[0]
+              // 分叉成员（父有多子）保持展开位；1:1 延续才对齐父车道
+              return (childrenOfScript.get(p)?.length ?? 1) > 1 ? initialLane.get(s)! : laneByScript.get(p)!
+            }
             return ps.reduce((acc, p) => acc + laneByScript.get(p)!, 0) / ps.length
           })
           let prev = -Infinity

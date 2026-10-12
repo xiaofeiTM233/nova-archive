@@ -634,13 +634,27 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       for (const [p, kidsAll] of childrenOfScript) {
         const kids = kidsAll.filter((k) => officialScripts.has(k))
         if (kids.length < 2) continue
-        const sorted = kids.slice().sort((a, b) => {
-          const ka = codeSortKey(a)
-          const kb = codeSortKey(b)
-          return ka[0] - kb[0] || ka[1] - kb[1] || String(ka[2]).localeCompare(String(kb[2])) || String(ka[3]).localeCompare(String(kb[3]))
+        const sorted = kids.slice().sort((x, y) => {
+          const kx = codeSortKey(x)
+          const ky = codeSortKey(y)
+          return kx[0] - ky[0] || kx[1] - ky[1] || String(kx[2]).localeCompare(String(ky[2])) || String(kx[3]).localeCompare(String(ky[3]))
         })
         const pl = laneByScript.get(p) ?? 0
         sorted.forEach((s, i) => laneByScript.set(s, pl + (2 * i - (sorted.length - 1)) / 2))
+      }
+      // 分支延续传播（组对称后）：1:1 链（唯一父→唯一子）对齐父车道，链式多遍传导——
+      // 没有汇流的分支整条链保持自己车道水平（如 ch8 的 09→10→11 上道、12→13→14→15 下道）
+      for (let pass = 0; pass < 4; pass++) {
+        for (const ci of [...colIds.keys()].sort((x, y) => x - y)) {
+          for (const s of colIds.get(ci)!) {
+            const ps = (parentsOfScript.get(s) ?? []).filter((q) => laneByScript.has(q))
+            if (ps.length !== 1) continue
+            const pp = ps[0]
+            if ((childrenOfScript.get(pp)?.length ?? 0) !== 1) continue // 分叉/汇合点不动
+            const lu = laneByScript.get(pp)!
+            if (laneByScript.get(s) !== lu) laneByScript.set(s, lu)
+          }
+        }
       }
       if (ch === 9) {
         // 显示第八章特调（对照游戏）：
@@ -662,9 +676,12 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
             i++
           }
         }
-        chainFix('STm08_17_a', 'STm08_16_a', -1) // 追忆组：13A(主道) → 上/中/下 = 0/1/2
+        chainFix('STm08_07', 'STm08_06', -1) // 追忆组 1：06(主道) → 上/中/下 = 0/1/2
+        chainFix('STm08_17_a', 'STm08_16_a', -1) // 追忆组 2：13A(主道) → 上/中/下 = 0/1/2
         chainFix('STm08_16_b', 'STm08_15', 2, true, 0) // B 链：13B/14B/15B 全第四行（跨列水平）
+        chainFix('STm08_20', 'STm08_16_a', 0, true, 0) // 14A 及其下游（BT03/15A）与 13A 同道
       }
+
       const nodeByScript = new Map()
       const nodes = []
       for (const colName of colNames) {

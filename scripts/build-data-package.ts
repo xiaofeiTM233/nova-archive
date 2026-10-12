@@ -627,33 +627,43 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
           for (const s of ids) laneByScript.set(s, (laneByScript.get(s) ?? 0) + delta)
         }
       }
-      // 分叉组对称（拉直后执行，父车道已定）：每个分叉组（父多子）按 code 序重排到
-      // 父车道两侧——n=2 → ±0.5 紧挨、n=3 → -1/0/+1，组中心始终对齐父车道
-      // （两条线汇合时对称居中，如 ch8 的 05A/05B、09/12；ch6 的 02A/02B/02C）。
-      // 只排官方布局内的卡，且排除「与父同列的子卡」（叠父下方的终局/BE 卡，不计入组内间距）
-      for (const [p, kidsAll] of childrenOfScript) {
-        const pCol = colOfScript.get(p)
-        const kids = kidsAll.filter((k) => officialScripts.has(k) && colOfScript.get(k) !== pCol)
-        if (kids.length < 2) continue
-        const sorted = kids.slice().sort((x, y) => {
+      // 分叉组对称（拉直后执行，父车道已定）：按列分组（列内全部是分叉成员的纯分叉列），
+      // 锚 = 组内各卡父 lane 均值，组内 code 序对称展开——n=2 → ±0.5、n=3 → -1/0/+1，
+      // 组中心对齐锚（多父汇合组如 ch4 的 04A/04B/04C 锚=03A/03B 均值=02/04B 主道）。
+      // 混合列（含非成员卡，如 ch10 列2 的 00b+真·终局）不重排。
+      for (const [ci, ids] of colIds) {
+        if (ids.length < 2 || !ids.every((s) => forkMembers.has(s))) continue
+        const base =
+          ids.map((s) => {
+            const ps = (parentsOfScript.get(s) ?? []).filter((q) => laneByScript.has(q))
+            if (ps.length === 0) return laneByScript.get(s)!
+            return ps.reduce((acc, q) => acc + laneByScript.get(q)!, 0) / ps.length
+          }).reduce((a, v) => a + v, 0) / ids.length
+        const sorted = ids.slice().sort((x, y) => {
           const kx = codeSortKey(x)
           const ky = codeSortKey(y)
           return kx[0] - ky[0] || kx[1] - ky[1] || String(kx[2]).localeCompare(String(ky[2])) || String(kx[3]).localeCompare(String(ky[3]))
         })
-        const pl = laneByScript.get(p) ?? 0
-        sorted.forEach((s, i) => laneByScript.set(s, pl + (2 * i - (sorted.length - 1)) / 2))
+        sorted.forEach((s, i) => laneByScript.set(s, base + (i - (sorted.length - 1) / 2)))
       }
       // 分支延续传播（组对称后）：1:1 链（唯一父→唯一子）对齐父车道，链式多遍传导——
       // 没有汇流的分支整条链保持自己车道水平（如 ch8 的 09→10→11 上道、12→13→14→15 下道）
       for (let pass = 0; pass < 4; pass++) {
         for (const ci of [...colIds.keys()].sort((x, y) => x - y)) {
-          for (const s of colIds.get(ci)!) {
+          const colCards = colIds.get(ci)!
+          for (const s of colCards) {
             const ps = (parentsOfScript.get(s) ?? []).filter((q) => laneByScript.has(q))
-            if (ps.length !== 1) continue
-            const pp = ps[0]
-            if ((childrenOfScript.get(pp)?.length ?? 0) !== 1) continue // 分叉/汇合点不动
-            const lu = laneByScript.get(pp)!
-            if (laneByScript.get(s) !== lu) laneByScript.set(s, lu)
+            if (ps.length === 0) continue
+            if (ps.length === 1) {
+              // 1:1 延续：对齐父车道
+              if ((childrenOfScript.get(ps[0])?.length ?? 0) !== 1) continue // 分叉/汇合点不动
+              const lu = laneByScript.get(ps[0])!
+              if (laneByScript.get(s) !== lu) laneByScript.set(s, lu)
+            } else if (colCards.length === 1) {
+              // 单卡列的多父汇合：对齐父均值（如 ch4 的 BT01 对齐 02/04B 主道）
+              const lu = ps.reduce((a, q) => a + laneByScript.get(q)!, 0) / ps.length
+              if (Math.abs(laneByScript.get(s)! - lu) > 1e-9) laneByScript.set(s, lu)
+            }
           }
         }
       }

@@ -594,11 +594,11 @@ export interface MainlineNode {
 - **卡片** = 列容器 `goGrid` 的子节点名（avgId），子节点顺序 = 列内车道（自上而下）；
 - **不在 prefab 列内的行**（终局/分支变体）= 叠父卡小卡（对应游戏 `BranchRoot`/`BranchGrid_*`）。
 
-prefab 层级用 UnityPy 从 `Persistent_Store/AssetBundles/ui_mainlineex.unity3d` 提取（依赖 CAB：global/ui_topbarex/ui_activity_10111/ui_avg/ui_big_sprites），产出 `mainline-layout.json`（构建输入，`--layout` 参数）。`Story` 表 f3（仅 ch10）即 `nodeTimeStampIndex`=列容器名，可与 prefab 交叉验证。
+prefab 层级用 UnityPy（`pip install UnityPy`）提取：遍历 `Persistent_Store/AssetBundles/ui_mainlineex.unity3d`（依赖 CAB 所在 bundle：global/ui_topbarex/ui_activity_10111/ui_avg/ui_big_sprites）内全部 Transform/RectTransform 的 typetree，找 `goChapter_*` 子树中「数字名列容器 → goGrid 子节点」，产出 `mainline-layout.json`（构建输入，`--layout` 参数）。`Story` 表 f3（仅 ch10）即 `nodeTimeStampIndex`=列容器名，可与 prefab 交叉验证。
 
 无官方布局的章（特别篇 6.5 的 goChapter_65 不在本地 bundle）回退推算：f9 分组 + 组内最大拓扑深度排列，列时间取「组内表序第一个可用时间（自身 ts → f3 ts → 剧本场景头）」，战斗关无源时间就近取邻列。
 
-**车道规则（官方布局章）**：lane = 官方 prefab 内卡片顺序（整数，自上而下）。**兜底章**：非 BE 子树围绕父车道按序展开（2 分叉 = ±0.5，N 分叉居中）；多父汇合取父车道均值为中心；同列卡片间距不足 1 整行（卡高 58px < 行距 75px）时依次下推。
+**车道规则（官方布局章）**：官方卡序（自上而下）转**居中车道** `lane = i - (n-1)/2`——单卡落在主线轴、两卡 ±0.5 紧挨、三卡 -1/0/+1，列内卡片中点始终与主线轴对齐（与游戏一致；直接用卡序 0/1 会顶对齐）。**兜底章**：非 BE 子树围绕父车道按序展开（2 分叉 = ±0.5，N 分叉居中）；多父汇合取父车道均值为中心；同列卡片间距不足 1 整行（卡高 58px < 行距 75px）时依次下推。
 
 **前端消费**：`features/topo/LineCanvas.tsx`（共用画布，主线页与线路图页复用）；主线选章页 `/mainline?chapter=N`，线路图页 `/graph?map=mainline`。
 

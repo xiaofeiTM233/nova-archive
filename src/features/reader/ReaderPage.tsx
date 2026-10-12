@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -39,6 +40,22 @@ export function ReaderPage() {
   }, [speakersQ.data, playerName])
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
+  const source = useDataSourceStore((s) => s.activeSource)
+  // 关卡介绍：从主线线路图节点数据取（story 表一句话简介）
+  const topoQ = useQuery({
+    queryKey: ['mainline-topo', source?.id ?? 'none'],
+    queryFn: () => source!.getMainlineTopo!(),
+    enabled: source !== null && source.getMainlineTopo !== undefined,
+  })
+  const stageDesc = useMemo(() => {
+    for (const ch of topoQ.data?.chapters ?? []) {
+      for (const n of ch.nodes) {
+        if (n.storyId === storyId) return n.desc
+        for (const b of n.be ?? []) if (b.storyId === storyId) return b.desc
+      }
+    }
+    return undefined
+  }, [topoQ.data, storyId])
   const progress = useReaderStore((s) => s.progress)
   const saved = storyId !== null ? progress[storyId] : undefined
   // 阅读模式：全文（Beat 流）或播放（解释器逐句 + 选项交互）；URL ?mode=play 可直入播放
@@ -195,13 +212,18 @@ export function ReaderPage() {
         </header>
         <div className="space-y-2 px-5 py-4 text-sm">
           <div className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-3">
-            <Kv k="所属分类" v={ref.category} />
-            <Kv k="篇目编号" v={ref.orderLabel ?? '-'} />
-            <Kv k="剧本形态" v={story?.entry ?? ref.entry} />
             <Kv k="剧本 ID" v={story?.id ?? ref.id} mono />
             {story?.meta?.episodeId !== undefined && <Kv k="集数代号" v={story.meta.episodeId} mono />}
             <Kv k="命令规模" v={(story?.commands.length ?? ref.commandCount ?? 0) + ' 条'} mono />
           </div>
+          {stageDesc !== undefined && stageDesc !== '' && (
+            <div className="pt-1">
+              <p className="mb-1 text-xs text-ss-ink-faint">关卡介绍</p>
+              <p className="rounded-r-game border-l-4 border-ss-cyan bg-ss-tint px-4 py-3 text-sm leading-relaxed text-ss-ink">
+                {stageDesc}
+              </p>
+            </div>
+          )}
           {story !== undefined && story.summary !== '' && (
             <div className="pt-1">
               <p className="mb-1 text-xs text-ss-ink-faint">官方跳过概要</p>

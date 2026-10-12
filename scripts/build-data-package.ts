@@ -562,13 +562,14 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
         const bes = beByParent.get(r[2])
         return bes !== undefined ? { ...node, be: bes.map(toNode) } : node
       })
-    // 列内去重叠：同列节点按 lane 排序后，间距不足 0.55 行的依次向下推（追忆等同列多卡兜底）
+    // 列内去重叠：同列节点按 lane 排序后，间距不足 1 行（卡高 58px < 行距 75px，0.55 行会压边）的依次下推
+    // （分叉+战斗同列时三卡各占一整行；2 分叉紧凑 ±0.5 间距恰 1.0 行不触发）
     const byCol = new Map()
     for (const n of nodes) byCol.set(n.depth, [...(byCol.get(n.depth) ?? []), n])
     for (const arr of byCol.values()) {
       arr.sort((a, b) => a.lane - b.lane || (a.storyId ?? '').localeCompare(b.storyId ?? ''))
       for (let i = 1; i < arr.length; i++) {
-        if (arr[i].lane - arr[i - 1].lane < 0.55) arr[i].lane = arr[i - 1].lane + 0.55
+        if (arr[i].lane - arr[i - 1].lane < 1) arr[i].lane = arr[i - 1].lane + 1
       }
     }
     const nodeByScript = new Map(nodes.map((n) => [n.script, n]))

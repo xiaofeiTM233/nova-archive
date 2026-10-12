@@ -565,10 +565,25 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       // 分支长链（如 ch10 的 01A→BT01→02A→03A）逐列对齐成水平线，短分叉保持居中展开。
       const parentsOfScript = new Map<string, string[]>()
       for (const r of list) if (r[2] !== undefined) parentsOfScript.set(r[2], r.parents ?? [])
+      const childrenOfScript = new Map<string, string[]>()
+      for (const [s, ps] of parentsOfScript) {
+        for (const p of ps) childrenOfScript.set(p, [...(childrenOfScript.get(p) ?? []), s])
+      }
+      // 短支锁定：父多子 + 唯一子是汇合点（该子有多父）→ 分叉后立即汇合，
+      // 保持对称居中的展开位置（两条线汇合时就该居中紧挨），不参与延续对齐
+      const lockedShortBranch = new Set<string>()
+      for (const [s, ps] of parentsOfScript) {
+        if (ps.length !== 1) continue
+        const p = ps[0]
+        if ((childrenOfScript.get(p) ?? []).length < 2) continue
+        const kids = childrenOfScript.get(s) ?? []
+        if (kids.length === 1 && (parentsOfScript.get(kids[0])?.length ?? 0) > 1) lockedShortBranch.add(s)
+      }
       for (let pass = 0; pass < 6; pass++) {
         for (const ci of [...colIds.keys()].sort((a, b) => a - b)) {
           const ids = colIds.get(ci)!
           const wants = ids.map((s) => {
+            if (lockedShortBranch.has(s)) return laneByScript.get(s)!
             const ps = (parentsOfScript.get(s) ?? []).filter((p) => laneByScript.has(p))
             if (ps.length === 0) return laneByScript.get(s)!
             return ps.reduce((acc, p) => acc + laneByScript.get(p)!, 0) / ps.length

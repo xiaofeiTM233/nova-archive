@@ -538,70 +538,50 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       const colNames = Object.keys(official).sort((a, b) => Number(a) - Number(b))
       const colIndexOf = new Map(colNames.map((n, i) => [n, i]))
       const officialScripts = new Set(colNames.flatMap((n) => official[n].map((c) => c.id)))
-      // 分支延续车道：官方 y 聚类值为基，1:1 延续边（唯一父→唯一子）把子卡对齐到父车道，
-      // 链式传导使每条分支线保持水平（如 ch10 的 01A→BT01→02A→03A）
-      const hasLanes = officialScripts.size > 0 && colNames.some((n) => official[n].some((c) => c.lane !== 0))
+      // 车道 = 列内按关卡编号（code）排序后居中——「A 上、B 中、C 下」由上到下；
+      // 排序键：数字前缀数值序（01A < 02A < 12），纯数字在前，字母战斗卡（BT01）在后，script 兜底
+      const codeOf = new Map<string, string>()
+      for (const r of rows) if (r[2] !== undefined) codeOf.set(r[2], typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1]))
+      const codeSortKey = (script: string) => {
+        const code = codeOf.get(script) ?? script
+        const m = /^\d+/.exec(code)
+        return [m ? 0 : 1, m ? Number(m[0]) : 0, code, script]
+      }
       const laneByScript = new Map<string, number>()
-      const colOfScript = new Map<string, number>()
-      const occupied = new Map<number, Set<number>>()
+      const colIds = new Map<number, string[]>() // colIdx → code 序卡（上→下）
       for (const colName of colNames) {
         const ci = colIndexOf.get(colName)!
-        const free = new Set<number>()
-        occupied.set(ci, free)
-        const cards = official[colName]
-        cards.forEach((entry, laneIdx) => {
-          const lane = hasLanes ? (entry.lane ?? 0) : laneIdx - (cards.length - 1) / 2
-          laneByScript.set(entry.id, lane)
-          colOfScript.set(entry.id, ci)
-          free.add(lane)
+        const sorted = official[colName].map((c) => c.id).sort((a, b) => {
+          const ka = codeSortKey(a)
+          const kb = codeSortKey(b)
+          return ka[0] - kb[0] || ka[1] - kb[1] || String(ka[2]).localeCompare(String(kb[2])) || String(ka[3]).localeCompare(String(kb[3]))
+        })
+        colIds.set(ci, sorted)
+        sorted.forEach((s, laneIdx) => {
+          laneByScript.set(s, laneIdx - (sorted.length - 1) / 2)
         })
       }
-      // 锚定压缩：每列以主道 0 为锚，负/正区各自保序压成连续整数，
-      // 消除官方 y 聚类噪声造成的列内空档（如 ch9 追忆 19a 与 18a 之间隔一档）
-      for (const [, free] of occupied) {
-        const vals = [...free].sort((a, b) => a - b)
-        if (vals.length === 0) continue
-        const neg = vals.filter((v) => v < 0).sort((a, b) => b - a) // 离 0 近→远
-        const pos = vals.filter((v) => v > 0).sort((a, b) => a - b)
-        const remap = new Map<number, number>()
-        neg.forEach((v, i) => remap.set(v, -(i + 1)))
-        if (free.has(0)) remap.set(0, 0)
-        pos.forEach((v, i) => remap.set(v, i + 1))
-        if ([...remap.entries()].every(([k, v]) => k === v)) continue
-        for (const [k, v] of remap) {
-          if (k !== v) {
-            free.delete(k)
-            free.add(v)
-            for (const [s, l] of laneByScript) if (l === k && occupied.get(colOfScript.get(s)!) === free) laneByScript.set(s, v)
-          }
-        }
-      }
+      // 迭代对齐：每卡向「父车道均值」靠拢 + 同列严格递增约束（保序投影，保证无重叠）。
+      // 分支长链（如 ch10 的 01A→BT01→02A→03A）逐列对齐成水平线，短分叉保持居中展开。
       const parentsOfScript = new Map<string, string[]>()
       for (const r of list) if (r[2] !== undefined) parentsOfScript.set(r[2], r.parents ?? [])
-      const childCount = new Map<string, number>()
-      for (const ps of parentsOfScript.values()) {
-        for (const p of ps) {
-          if (laneByScript.has(p)) childCount.set(p, (childCount.get(p) ?? 0) + 1)
-        }
-      }
-      const contEdges: [string, string][] = []
-      for (const [s, ps] of parentsOfScript) {
-        if (ps.length !== 1 || !laneByScript.has(s)) continue
-        const p = ps[0]
-        if ((childCount.get(p) ?? 0) === 1 && laneByScript.has(p) && colOfScript.get(s) !== colOfScript.get(p)) {
-          contEdges.push([p, s])
-        }
-      }
-      for (let pass = 0; pass < 3; pass++) {
-        for (const [u, v] of contEdges) {
-          const lu = laneByScript.get(u)!
-          if (laneByScript.get(v) === lu) continue
-          const freeV = occupied.get(colOfScript.get(v)!)!
-          const old = laneByScript.get(v)!
-          if (freeV.has(lu)) continue // 目标道被本列其它卡占用，保持
-          freeV.delete(old)
-          freeV.add(lu)
-          laneByScript.set(v, lu)
+      for (let pass = 0; pass < 6; pass++) {
+        for (const ci of [...colIds.keys()].sort((a, b) => a - b)) {
+          const ids = colIds.get(ci)!
+          const wants = ids.map((s) => {
+            const ps = (parentsOfScript.get(s) ?? []).filter((p) => laneByScript.has(p))
+            if (ps.length === 0) return laneByScript.get(s)!
+            return ps.reduce((acc, p) => acc + laneByScript.get(p)!, 0) / ps.length
+          })
+          let prev = -Infinity
+          ids.forEach((s, i) => {
+            const v = Math.max(wants[i], prev + 1)
+            laneByScript.set(s, v)
+            prev = v
+          })
+          for (let i = ids.length - 2; i >= 0; i--) {
+            laneByScript.set(ids[i], Math.min(laneByScript.get(ids[i])!, laneByScript.get(ids[i + 1])! - 1))
+          }
         }
       }
       const nodeByScript = new Map()

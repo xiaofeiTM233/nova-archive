@@ -39,8 +39,8 @@ export function MainlinePage() {
   const setChapter = (i: number): void => {
     void setParams({ chapter: String(i) }, { replace: false })
   }
-  // 章节选择模式：海报卡（游戏选章）⇄ 胶囊 Tab（紧凑）
-  const [pickMode, setPickMode] = useState<'poster' | 'tabs'>('poster')
+  // 章节选择模式：胶囊按钮（默认）⇄ 海报卡（游戏选章）
+  const [pickMode, setPickMode] = useState<'poster' | 'tabs'>('tabs')
   const posterRef = useRef<HTMLDivElement | null>(null)
   const posterDs = useDragScroll(posterRef)
   const open = (id: string): void => {

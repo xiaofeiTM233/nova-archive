@@ -5,7 +5,7 @@ import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
 import { useDragScroll } from './useDragScroll'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
-const COL_W = 264
+const COL_W = 236
 const ROW_H = 75
 const CARD_W = 160
 const CARD_H = 58

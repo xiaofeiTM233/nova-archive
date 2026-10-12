@@ -579,7 +579,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       const parentsOfScript = new Map<string, string[]>()
       for (const r of list) if (r[2] !== undefined) parentsOfScript.set(r[2], r.parents ?? [])
       const childCount = new Map<string, number>()
-      for (const [s, ps] of parentsOfScript) {
+      for (const ps of parentsOfScript.values()) {
         for (const p of ps) {
           if (laneByScript.has(p)) childCount.set(p, (childCount.get(p) ?? 0) + 1)
         }

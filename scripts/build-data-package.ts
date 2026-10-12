@@ -541,13 +541,16 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       const nodeByScript = new Map()
       const nodes = []
       for (const colName of colNames) {
-        official[colName].forEach((avgId, laneIdx) => {
+        const cards = official[colName]
+        // 官方卡序（自上而下）转居中车道：中点落在主线轴上（2 卡 = ±0.5，3 卡 = -1/0/+1，单卡 = 0）
+        const centerOffset = (cards.length - 1) / 2
+        cards.forEach((avgId, laneIdx) => {
           const r = scriptToRow.get(avgId)
           if (r === undefined) {
             diagnostics0.push({ level: 'warn', code: 'LAYOUT_ROW_UNKNOWN', message: `章 ${ch} 列 ${colName}: prefab 卡 ${avgId} 不在 Story 表` })
             return
           }
-          const node = toNode(r, colIndexOf.get(colName), laneIdx)
+          const node = toNode(r, colIndexOf.get(colName), laneIdx - centerOffset)
           nodes.push(node)
           nodeByScript.set(node.script, node)
         })

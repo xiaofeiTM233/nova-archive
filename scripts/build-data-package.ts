@@ -630,9 +630,10 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       // 分叉组对称（拉直后执行，父车道已定）：每个分叉组（父多子）按 code 序重排到
       // 父车道两侧——n=2 → ±0.5 紧挨、n=3 → -1/0/+1，组中心始终对齐父车道
       // （两条线汇合时对称居中，如 ch8 的 05A/05B、09/12；ch6 的 02A/02B/02C）。
-      // 只排官方布局内的卡（IsBranch 终局是叠卡，不计入组内间距）
+      // 只排官方布局内的卡，且排除「与父同列的子卡」（叠父下方的终局/BE 卡，不计入组内间距）
       for (const [p, kidsAll] of childrenOfScript) {
-        const kids = kidsAll.filter((k) => officialScripts.has(k))
+        const pCol = colOfScript.get(p)
+        const kids = kidsAll.filter((k) => officialScripts.has(k) && colOfScript.get(k) !== pCol)
         if (kids.length < 2) continue
         const sorted = kids.slice().sort((x, y) => {
           const kx = codeSortKey(x)

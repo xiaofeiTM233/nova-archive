@@ -591,7 +591,7 @@ export interface MainlineNode {
 游戏线路图 UI 由 `UI/MainlineEx/goChapter_{curChapter}.prefab` 驱动（curChapter：表 ch7 特别篇 6.5 = 65，其余 = 章号）：
 - **列** = prefab `Content` 下以数字命名的列容器（顺序即列序）；
 - **列时间** = `StoryChapterTimeStamp.{curChapter*100 + 列容器名}.1`（`RefreshTimeStamp` 公式）——**ts 表是「列时间槽表」而非关卡时间戳**（如 ch3 的 ts303=「红霞日 07:30」只对应列 3，与任何行 id 无关）；
-- **卡片** = 列容器 `goGrid` 的子节点名（avgId）；**车道 = 卡片 RectTransform 的 y 坐标聚类离散序再取反**——prefab 是 Unity 坐标（y 大=上），但游戏容器显示顺序与其相反（实证：ch1 游戏 08B 上/08A 下、ch9 追忆「上中下」三卡逆排），取反后与游戏显示一致。官方 y 为手工摆放的非均匀间距（如 ch6 双线章 A/B 线各自车道延续），12→13 这类不汇合的跨列线沿自己车道水平直行、不被中间列卡片遮挡；
+- **卡片** = 列容器 `goGrid` 的子节点名（avgId）；**车道 = 卡片 RectTransform 的 y 坐标**（聚类离散化为整数序，主道=0、上为正）——官方 y 为手工摆放的非均匀间距（如 ch6 双线章：A 线 +2 车道延续、B 线 0 车道），12→13 这类不汇合的跨列线因此沿自己车道水平直行、不被中间列卡片遮挡；
 - **不在 prefab 列内的行**（终局/分支变体）= 叠父卡小卡（对应游戏 `BranchRoot`/`BranchGrid_*`）。
 
 prefab 层级用 UnityPy（`pip install UnityPy`）提取：遍历 `Persistent_Store/AssetBundles/ui_mainlineex.unity3d`（依赖 CAB 所在 bundle：global/ui_topbarex/ui_activity_10111/ui_avg/ui_big_sprites）内全部 Transform/RectTransform 的 typetree，找 `goChapter_*` 子树中「数字名列容器 → goGrid 子节点」，产出 `mainline-layout.json`（构建输入，`--layout` 参数）。`Story` 表 f3（仅 ch10）即 `nodeTimeStampIndex`=列容器名，可与 prefab 交叉验证。

@@ -538,21 +538,85 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       const colNames = Object.keys(official).sort((a, b) => Number(a) - Number(b))
       const colIndexOf = new Map(colNames.map((n, i) => [n, i]))
       const officialScripts = new Set(colNames.flatMap((n) => official[n].map((c) => c.id)))
+      // 分支延续车道：官方 y 聚类值为基，1:1 延续边（唯一父→唯一子）把子卡对齐到父车道，
+      // 链式传导使每条分支线保持水平（如 ch10 的 01A→BT01→02A→03A）
+      const hasLanes = officialScripts.size > 0 && colNames.some((n) => official[n].some((c) => c.lane !== 0))
+      const laneByScript = new Map<string, number>()
+      const colOfScript = new Map<string, number>()
+      const occupied = new Map<number, Set<number>>()
+      for (const colName of colNames) {
+        const ci = colIndexOf.get(colName)!
+        const free = new Set<number>()
+        occupied.set(ci, free)
+        const cards = official[colName]
+        cards.forEach((entry, laneIdx) => {
+          const lane = hasLanes ? (entry.lane ?? 0) : laneIdx - (cards.length - 1) / 2
+          laneByScript.set(entry.id, lane)
+          colOfScript.set(entry.id, ci)
+          free.add(lane)
+        })
+      }
+      // 锚定压缩：每列以主道 0 为锚，负/正区各自保序压成连续整数，
+      // 消除官方 y 聚类噪声造成的列内空档（如 ch9 追忆 19a 与 18a 之间隔一档）
+      for (const [, free] of occupied) {
+        const vals = [...free].sort((a, b) => a - b)
+        if (vals.length === 0) continue
+        const neg = vals.filter((v) => v < 0).sort((a, b) => b - a) // 离 0 近→远
+        const pos = vals.filter((v) => v > 0).sort((a, b) => a - b)
+        const remap = new Map<number, number>()
+        neg.forEach((v, i) => remap.set(v, -(i + 1)))
+        if (free.has(0)) remap.set(0, 0)
+        pos.forEach((v, i) => remap.set(v, i + 1))
+        if ([...remap.entries()].every(([k, v]) => k === v)) continue
+        for (const [k, v] of remap) {
+          if (k !== v) {
+            free.delete(k)
+            free.add(v)
+            for (const [s, l] of laneByScript) if (l === k && occupied.get(colOfScript.get(s)!) === free) laneByScript.set(s, v)
+          }
+        }
+      }
+      const parentsOfScript = new Map<string, string[]>()
+      for (const r of list) if (r[2] !== undefined) parentsOfScript.set(r[2], r.parents ?? [])
+      const childCount = new Map<string, number>()
+      for (const [s, ps] of parentsOfScript) {
+        for (const p of ps) {
+          if (laneByScript.has(p)) childCount.set(p, (childCount.get(p) ?? 0) + 1)
+        }
+      }
+      const contEdges: [string, string][] = []
+      for (const [s, ps] of parentsOfScript) {
+        if (ps.length !== 1 || !laneByScript.has(s)) continue
+        const p = ps[0]
+        if ((childCount.get(p) ?? 0) === 1 && laneByScript.has(p) && colOfScript.get(s) !== colOfScript.get(p)) {
+          contEdges.push([p, s])
+        }
+      }
+      for (let pass = 0; pass < 3; pass++) {
+        for (const [u, v] of contEdges) {
+          const lu = laneByScript.get(u)!
+          if (laneByScript.get(v) === lu) continue
+          const freeV = occupied.get(colOfScript.get(v)!)!
+          const old = laneByScript.get(v)!
+          if (freeV.has(lu)) continue // 目标道被本列其它卡占用，保持
+          freeV.delete(old)
+          freeV.add(lu)
+          laneByScript.set(v, lu)
+        }
+      }
       const nodeByScript = new Map()
       const nodes = []
       for (const colName of colNames) {
-        const cards = official[colName]
-        // lane = 列内卡序居中（撤销官方 y 派生，回退到稳定布局；列序方案待定）
-        cards.forEach((entry, laneIdx) => {
+        for (const entry of official[colName]) {
           const r = scriptToRow.get(entry.id)
           if (r === undefined) {
             diagnostics0.push({ level: 'warn', code: 'LAYOUT_ROW_UNKNOWN', message: `章 ${ch} 列 ${colName}: prefab 卡 ${entry.id} 不在 Story 表` })
             return
           }
-          const node = toNode(r, colIndexOf.get(colName), laneIdx - (cards.length - 1) / 2)
+          const node = toNode(r, colIndexOf.get(colName), laneByScript.get(entry.id) ?? 0)
           nodes.push(node)
           nodeByScript.set(node.script, node)
-        })
+        }
       }
       // 不在官方列的行（终局/分支变体）→ 叠父卡小卡
       const extras = list.filter((r) => officialScripts.has(r[2] ?? String(r[1])) === false)

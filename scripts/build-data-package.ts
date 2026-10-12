@@ -599,6 +599,16 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
           }
         }
       }
+      // 主链拉直：每列 code 序第一卡（主线位）对齐到基准行，分支保持列内相对偏移。
+      // 显示第七/八章（表 ch8/ch9）开头在第二行（用户指定），其余章维持迭代结果。
+      const mainlineLane = ch === 8 || ch === 9 ? 1 : null
+      if (mainlineLane !== null) {
+        for (const [, ids] of colIds) {
+          const delta = mainlineLane - (laneByScript.get(ids[0]) ?? 0)
+          if (delta === 0) continue
+          for (const s of ids) laneByScript.set(s, (laneByScript.get(s) ?? 0) + delta)
+        }
+      }
       const nodeByScript = new Map()
       const nodes = []
       for (const colName of colNames) {

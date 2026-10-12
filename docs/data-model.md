@@ -587,22 +587,18 @@ export interface MainlineNode {
 }
 ```
 
-**数据来源**：Story 配置表（protobuf，`decodeStoryTable`）逐行解析 ——
-`id`（行 Id）、`script`（脚本名）、`parents`（f15，父关卡）、`f9`（列标识）、`f5/f6`（story 表 code/title 键）、`f10`（IsBranch）、`f11`（battle）；
-时间文本真源两处（按序取用）：
-1. `storychaptertimestamp` 表（`StoryChapterTimeStamp.{id}.1`，如「雾月 千塔日 13:10」；覆盖 139/196 行）；
-2. 关卡剧本内首个 `SetSceneHeading`（如「雨月1日 09:00」；覆盖 ts 缺失的关卡，两套日历文案一致——节日日名与数字日是同一时间轴）。
-仅战斗关（无 ts、无剧本）无数据源时间，就近沿时间轴取邻列。
+**数据来源（官方布局，反编译 `ChapterLineCtrl` 证实）**：
+游戏线路图 UI 由 `UI/MainlineEx/goChapter_{curChapter}.prefab` 驱动（curChapter：表 ch7 特别篇 6.5 = 65，其余 = 章号）：
+- **列** = prefab `Content` 下以数字命名的列容器（顺序即列序）；
+- **列时间** = `StoryChapterTimeStamp.{curChapter*100 + 列容器名}.1`（`RefreshTimeStamp` 公式）——**ts 表是「列时间槽表」而非关卡时间戳**（如 ch3 的 ts303=「红霞日 07:30」只对应列 3，与任何行 id 无关）；
+- **卡片** = 列容器 `goGrid` 的子节点名（avgId），子节点顺序 = 列内车道（自上而下）；
+- **不在 prefab 列内的行**（终局/分支变体）= 叠父卡小卡（对应游戏 `BranchRoot`/`BranchGrid_*`）。
 
-**列规则（f9 单一真源，已废弃旧「编号合组/f3 分组/跨章继承」）**：
+prefab 层级用 UnityPy 从 `Persistent_Store/AssetBundles/ui_mainlineex.unity3d` 提取（依赖 CAB：global/ui_topbarex/ui_activity_10111/ui_avg/ui_big_sprites），产出 `mainline-layout.json`（构建输入，`--layout` 参数）。`Story` 表 f3（仅 ch10）即 `nodeTimeStampIndex`=列容器名，可与 prefab 交叉验证。
 
-| 规则 | 说明 |
-|---|---|
-| 列分组 | f9 去掉 `_a/_b/_c` 单字母后缀归主干列（08A/08B/终局 同列）；`_ba` 等双字母后缀为独立顺序关；无 f9 的章首行自成一列 |
-| 列序 | 组内**最大拓扑深度**（父子链即游戏列序；战斗挂父关卡之后的列），无链（特别篇）回退表序 |
-| 列时间 | 组内表序第一个可用时间（自身 ts → f3 映射 ts → 剧本场景头）；战斗列无源时间就近取邻列（左优先） |
+无官方布局的章（特别篇 6.5 的 goChapter_65 不在本地 bundle）回退推算：f9 分组 + 组内最大拓扑深度排列，列时间取「组内表序第一个可用时间（自身 ts → f3 ts → 剧本场景头）」，战斗关无源时间就近取邻列。
 
-**车道规则**：非 BE 子树围绕父车道按序展开（2 分叉 = ±1，N 分叉居中）；多父汇合取父车道均值为中心；**IsBranch 行也记车道**（=父车道），否则其子节点会因父未定位而全部落到 lane 0 重叠；最后按列做**线性去重叠**（同列间距 < 0.55 行则依次下推）。
+**车道规则（官方布局章）**：lane = 官方 prefab 内卡片顺序（整数，自上而下）。**兜底章**：非 BE 子树围绕父车道按序展开（2 分叉 = ±0.5，N 分叉居中）；多父汇合取父车道均值为中心；同列卡片间距不足 1 整行（卡高 58px < 行距 75px）时依次下推。
 
 **前端消费**：`features/topo/LineCanvas.tsx`（共用画布，主线页与线路图页复用）；主线选章页 `/mainline?chapter=N`，线路图页 `/graph?map=mainline`。
 

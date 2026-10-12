@@ -394,16 +394,15 @@ function decodeChatTable(dataDir) {
 }
 
 /**
- * 主线线路图数据 v3（对齐游戏选章网格 + 参考截图）：
- * - 行来源：Story 配置表（Chapter=权威章节，特别篇=table ch7）
- * - 网格布局落盘：depth=列（时间线横向），lane=行（分叉车道）
- *   · depth = 起点最长路分层
- *   · lane：分叉以父 lane 为中心上下展开（3 分支 → -1/0/+1），汇合回主线
- *   · IsBranch 节点 = 挂父节点正下方（special，黑金菱形牌，如 真·终局）
- * - 追忆节点（title 以「追忆」开头）→ kind=memory（唱片圆卡）
- * - edges：ParentStoryId → 子关系的连线表（渲染 SVG 连线用）
+ * 主线线路图数据（官方布局驱动）：
+ * - 列/车道/列时间全部来自游戏 UI 预制体（goChapter_N.prefab）与 ts 表官方公式：
+ *   · 列容器名 = 时间戳索引 i，列时间 = ts(curChapter*100 + i)（ChapterLineCtrl.RefreshTimeStamp）
+ *   · 卡片 = goGrid 子节点名（avgId），顺序 = 列内车道（自上而下）
+ *   · 不在 prefab 列内的行（终局/分支变体）= 叠父卡小卡（BranchRoot 渲染）
+ * - curChapter 映射：表 ch7（特别篇 6.5）= 65（ts 6501-6512），其余 = 章号
+ * - 无官方布局的章（特别篇 prefab 缺失）回退 f9 分组 + 拓扑深度算法
  */
-function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
+function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
   const readJson = (name) => {
     try {
       return JSON.parse(readFileSync(join(langDir, name), 'utf8'))
@@ -431,6 +430,14 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
   }
   const rows = decodeStoryTable(dataDir)
   if (rows === null || rows.length === 0) return null
+  let officialLayout = null
+  if (layoutPath !== undefined) {
+    try {
+      officialLayout = JSON.parse(readFileSync(layoutPath, 'utf8'))
+    } catch {
+      diagnostics0.push({ level: 'warn', code: 'LAYOUT_READ_FAILED', message: '官方布局文件读取失败，全部章节回退推算布局' })
+    }
+  }
 
   const scriptToRow = new Map(rows.map((r) => [r[2], r]))
   const byChapter = new Map()
@@ -495,7 +502,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
     }
     // BT 战斗节点 → bbm 脚本：bbm{显示章}_bt{序号}（显示章：表 1-6 直映，7=6.5 特别篇，8-10 → 07-09）
     const bbmCh = ch <= 6 ? String(ch).padStart(2, '0') : ch === 7 ? '06x5' : String(ch - 1).padStart(2, '0')
-    const toNode = (r) => {
+    const toNode = (r, depth, lane) => {
       const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
       // 关卡介绍：story 表该键同组 .2 字段（一句话简介，如「这是一朵终将燃起的火。」）
       const base = typeof r[5] === 'string' ? r[5].replace(/\.\d+$/, '') : ''
@@ -516,19 +523,86 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
         title,
         desc,
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
-        // 展示时间 = 节点实际时间：自身 ts → f3 映射 ts（ch10 B/C 线）→ 剧本内首个场景头
+        // 展示时间 = 节点自己的实际时间（own ts 行优先）；只有自己没有时才借用 f3 映射的排序时间
         time: tsOf(tsIdOf(r)) ?? (sid !== undefined ? sceneHeads.get(sid) : undefined),
-        depth: colSeq.cols.get(r[2] ?? String(r[1])) ?? depthMemo.get(r[2]) ?? 0,
-        lane: laneMemo.get(r[2]) ?? 0,
+        depth: depth ?? 0,
+        lane: lane ?? 0,
       }
     }
     const beScripts = new Set([...beByParent.values()].flat().map((r) => r[2] ?? String(r[1])))
+
+    // 官方布局：列容器名=时间戳索引，goGrid 子节点顺序=车道；curChapter 映射（特别篇 6.5=65）
+    const curCh = ch === 7 ? 65 : ch
+    const official = officialLayout !== null ? officialLayout[String(curCh)] : null
+    if (official !== null && official !== undefined) {
+      const colNames = Object.keys(official).sort((a, b) => Number(a) - Number(b))
+      const colIndexOf = new Map(colNames.map((n, i) => [n, i]))
+      const officialScripts = new Set(colNames.flatMap((n) => official[n]))
+      const nodeByScript = new Map()
+      const nodes = []
+      for (const colName of colNames) {
+        official[colName].forEach((avgId, laneIdx) => {
+          const r = scriptToRow.get(avgId)
+          if (r === undefined) {
+            diagnostics0.push({ level: 'warn', code: 'LAYOUT_ROW_UNKNOWN', message: `章 ${ch} 列 ${colName}: prefab 卡 ${avgId} 不在 Story 表` })
+            return
+          }
+          const node = toNode(r, colIndexOf.get(colName), laneIdx)
+          nodes.push(node)
+          nodeByScript.set(node.script, node)
+        })
+      }
+      // 不在官方列的行（终局/分支变体）→ 叠父卡小卡
+      const extras = list.filter((r) => officialScripts.has(r[2] ?? String(r[1])) === false)
+      for (const r of extras) {
+        const parent = (r.parents ?? []).find((p) => nodeByScript.has(p))
+        if (parent !== undefined) {
+          const nodeByP = nodeByScript.get(parent)
+          nodeByP.be = [...(nodeByP.be ?? []), toNode(r, nodeByP.depth, nodeByP.lane)]
+        } else {
+          diagnostics0.push({ level: 'warn', code: 'LAYOUT_ROW_UNATTACHED', message: `章 ${ch}: ${r[2] ?? r[1]} 不在官方布局且父节点均未上卡，丢弃` })
+        }
+      }
+      // edges：父在官方卡内
+      const edges = []
+      for (const r of list) {
+        const target = r[2] ?? String(r[1])
+        if (nodeByScript.has(target) === false) continue
+        for (const p of r.parents) {
+          if (nodeByScript.has(p)) edges.push({ from: p, to: target })
+        }
+      }
+      // 列时间 = 官方公式 ts(curChapter*100 + 列号)；缺 → 就近邻列
+      const colTimes = colNames.map((n) => {
+        const t = tsOf(curCh * 100 + Number(n))
+        return t !== undefined ? [t] : []
+      })
+      for (let i = 0; i < colTimes.length; i++) {
+        if (colTimes[i].length > 0) continue
+        for (let d = 1; d < colTimes.length; d++) {
+          if (i - d >= 0 && colTimes[i - d].length > 0) {
+            colTimes[i] = [colTimes[i - d][0]]
+            break
+          }
+          if (i + d < colTimes.length && colTimes[i + d].length > 0) {
+            colTimes[i] = [colTimes[i + d][0]]
+            break
+          }
+        }
+      }
+      return {
+        chapter: ch,
+        label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',
+        name: typeof chap['StoryChapter.' + ch + '.2'] === 'string' ? chap['StoryChapter.' + ch + '.2'] : '',
+        era: typeof chap['StoryChapter.' + ch + '.3'] === 'string' ? chap['StoryChapter.' + ch + '.3'] : '',
+        nodes,
+        edges,
+        colTimes,
+      }
+    }
+
+    // 兜底（无官方布局的章）：f9 分组 + 拓扑深度推算
     const nonBe = list.filter((r) => beScripts.has(r[2] ?? String(r[1])) === false)
-    // 列位真源 = 表 f9（游戏线路图列标识「C{章}_{列}」）：
-    // · 同列分叉带 _a/_b/_c 单字母后缀（08A/08B/终局 同列），去掉后缀归主干列
-    // · 双字母后缀（_ba/_bb/_bc）是独立顺序关（ch7 多段关），不合并
-    // · CBA 前缀 = 战斗后桥接关，自成列；每章恰一行无 f9（章首），自成一列
-    // 列序 = 组内最小表序；列时间 = 组内表序第一个可用时间（自身 ts → f3 ts → 剧本场景头）
     const colSeq = (() => {
       const m = new Map()
       const keyOf = (r) => r[2] ?? String(r[1])
@@ -555,14 +629,12 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
         })
       return { cols: m, colTimes }
     })()
-    const nodes = list
-      .filter((r) => beScripts.has(r[2] ?? String(r[1])) === false)
-      .map((r) => {
-        const node = toNode(r)
-        const bes = beByParent.get(r[2])
-        return bes !== undefined ? { ...node, be: bes.map(toNode) } : node
-      })
-    // 列内去重叠：同列节点按 lane 排序后，间距不足 1 行（卡高 58px < 行距 75px，0.55 行会压边）的依次下推
+    const nodes = nonBe.map((r) => {
+      const node = toNode(r, colSeq.cols.get(r[2] ?? String(r[1])), laneMemo.get(r[2]) ?? 0)
+      const bes = beByParent.get(r[2])
+      return bes !== undefined ? { ...node, be: bes.map((b) => toNode(b, node.depth, node.lane)) } : node
+    })
+    // 列内去重叠：同列节点按 lane 排序后，间距不足 1 行（卡高 58px < 行距 75px）的依次下推
     // （分叉+战斗同列时三卡各占一整行；2 分叉紧凑 ±0.5 间距恰 1.0 行不触发）
     const byCol = new Map()
     for (const n of nodes) byCol.set(n.depth, [...(byCol.get(n.depth) ?? []), n])
@@ -576,7 +648,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
     const edges = []
     for (const r of list) {
       const target = r[2] ?? String(r[1])
-      if (beScripts.has(target)) continue // BE 叠在父卡内，不画连线
+      if (nodeByScript.has(target) === false) continue
       for (const p of r.parents) {
         if (nodeByScript.has(p)) edges.push({ from: p, to: target })
       }
@@ -611,7 +683,6 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads) {
   })
   return { chapters }
 }
-
 /** STm01_08_a → stm01_08_a（脚本 id 统一小写） */
 function lowerScriptId(s) {
   return s.toLowerCase()
@@ -729,8 +800,8 @@ function main() {
   writeJson(join(outDir, 'catalog', 'collections.json'), { collections: buildCollections(refs) })
   writeJson(join(outDir, 'stories', 'index.json'), { stories: refs })
 
-  // 主线线路图（Story 配置表：f9 列标识 + ParentStoryId 链 + 战斗/分支/时间胶囊）
-  const topo = buildMainlineTopo(args.lang, args.data, refs, sceneHeads)
+  // 主线线路图（官方 UI 预制体布局 goChapter_N + Story 表 ParentStoryId 链）
+  const topo = buildMainlineTopo(args.lang, args.data, refs, sceneHeads, args.layout)
   if (topo !== null) writeJson(join(outDir, 'catalog', 'mainline-topo.json'), topo)
 
   writeJson(join(outDir, 'manifest.json'), {

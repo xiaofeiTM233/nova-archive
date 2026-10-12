@@ -575,6 +575,11 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       for (const [s, ps] of parentsOfScript) {
         for (const p of ps) childrenOfScript.set(p, [...(childrenOfScript.get(p) ?? []), s])
       }
+      // 分叉成员：父有多子的卡（参与分叉组对称排布，主链拉直跳过其所在纯分叉列）
+      const forkMembers = new Set<string>()
+      for (const kids of childrenOfScript.values()) {
+        if (kids.length > 1) for (const k of kids) forkMembers.add(k)
+      }
       // 短支锁定：父多子 + 唯一子是汇合点（该子有多父）→ 分叉后立即汇合，
       // 保持对称居中的展开位置（两条线汇合时就该居中紧挨），不参与延续对齐
       const lockedShortBranch = new Set<string>()
@@ -611,19 +616,38 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
         }
       }
       // 主链拉直：每列 code 序第一卡（主线位）对齐到基准行，分支保持列内相对偏移。
+      // 纯分叉列（列内全部是分叉成员）跳过——组对称位在拉直后按父车道重排。
       // 显示第七/八章（表 ch8/ch9）开头在第二行（用户指定），其余章维持迭代结果。
       const mainlineLane = ch === 8 || ch === 9 ? 1 : null
       if (mainlineLane !== null) {
         for (const [, ids] of colIds) {
+          if (ids.every((s) => forkMembers.has(s))) continue
           const delta = mainlineLane - (laneByScript.get(ids[0]) ?? 0)
           if (delta === 0) continue
           for (const s of ids) laneByScript.set(s, (laneByScript.get(s) ?? 0) + delta)
         }
       }
+      // 分叉组对称（拉直后执行，父车道已定）：每个分叉组（父多子）按 code 序重排到
+      // 父车道两侧——n=2 → ±0.5 紧挨、n=3 → -1/0/+1，组中心始终对齐父车道
+      // （两条线汇合时对称居中，如 ch8 的 05A/05B、09/12；ch6 的 02A/02B/02C）。
+      // 只排官方布局内的卡（IsBranch 终局是叠卡，不计入组内间距）
+      for (const [p, kidsAll] of childrenOfScript) {
+        const kids = kidsAll.filter((k) => officialScripts.has(k))
+        if (kids.length < 2) continue
+        const sorted = kids.slice().sort((a, b) => {
+          const ka = codeSortKey(a)
+          const kb = codeSortKey(b)
+          return ka[0] - kb[0] || ka[1] - kb[1] || String(ka[2]).localeCompare(String(kb[2])) || String(ka[3]).localeCompare(String(kb[3]))
+        })
+        const pl = laneByScript.get(p) ?? 0
+        sorted.forEach((s, i) => laneByScript.set(s, pl + (2 * i - (sorted.length - 1)) / 2))
+      }
       if (ch === 9) {
         // 显示第八章特调（对照游戏）：
-        // ① 追忆链组（同列同 code 链，组内父链相连）：中卡与前面主卡对齐，组内 = 父-1/父/父+1
-        // ② B 分支链（13B→14B→15B）：放第四行（外部父 lane + 2），与追忆下行错开
+        // ① 13A 占主道（与主链同水平）
+        // ② 追忆链组（同列同 code 链，组内父链相连）：中卡与 13A 对齐，组内 = 13A-1/13A/13A+1
+        // ③ B 分支链（13B→14B→15B）：放第四行（外部父 lane + 2），与追忆下行错开
+        laneByScript.set('STm08_16_a', laneByScript.get('STm08_15') ?? 1)
         const chainFix = (head: string, baseScript: string, startOffset: number, crossCol = false, step = 1) => {
           const base = laneByScript.get(baseScript)
           if (base === undefined) return
@@ -638,8 +662,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
             i++
           }
         }
-        chainFix('STm08_07', 'STm08_06', -1) // 追忆组 1：06(主道) → 上/中/下 = 0/1/2
-        chainFix('STm08_17_a', 'STm08_16_a', -1) // 追忆组 2：13A(主道) → 上/中/下 = 0/1/2
+        chainFix('STm08_17_a', 'STm08_16_a', -1) // 追忆组：13A(主道) → 上/中/下 = 0/1/2
         chainFix('STm08_16_b', 'STm08_15', 2, true, 0) // B 链：13B/14B/15B 全第四行（跨列水平）
       }
       const nodeByScript = new Map()

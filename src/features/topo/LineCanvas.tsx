@@ -113,17 +113,19 @@ export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) =>
             if (a === undefined || b === undefined) return null
             const pa = pos(a)
             const pb = pos(b)
-            // 游戏样式：父卡右中 → 子卡左中。异车道时水平出走、靠近目标再折（45° 进卡），
-            // 分支沿自己车道水平直行、到汇合卡前面才折上去/下（折点不过目标卡左缘）。
-            // 同车道保持直线。线端与卡边留出间隙（圆珠悬在间隙处，不贴卡）。
+            // 游戏样式：父卡右中 → 子卡左中。相邻列直接斜线连（汇合呈 < > 形）；
+            // 跨列（中间隔空列/其它卡）异车道才水平出走、靠近目标再折（45° 进卡），
+            // 分支沿自己车道水平直行、到汇合卡前面才折上去/下。同车道保持直线。
+            // 线端与卡边留出间隙（圆珠悬在间隙处，不贴卡）。
             const GAP = 10
             const x1 = pa.x + CARD_W + GAP
             const y1 = pa.y + CARD_H / 2
             const x2 = pb.x - GAP
             const y2 = pb.y + CARD_H / 2
             const dy = y2 - y1
+            const crossCol = b.depth - a.depth > 1
             const segments: Array<[number, number, number, number]> = []
-            if (Math.abs(dy) < 1) {
+            if (Math.abs(dy) < 1 || !crossCol) {
               segments.push([x1, y1, x2, y2])
             } else {
               const xj = Math.max(x1 + 24, x2 - Math.abs(dy))

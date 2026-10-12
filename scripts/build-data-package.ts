@@ -549,6 +549,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       }
       const laneByScript = new Map<string, number>()
       const initialLane = new Map<string, number>() // 列内居中展开位（分叉成员的锚）
+      const colOfScript = new Map<string, number>() // script → 官方列 index
       const colIds = new Map<number, string[]>() // colIdx → code 序卡（上→下）
       for (const colName of colNames) {
         const ci = colIndexOf.get(colName)!
@@ -562,6 +563,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
           const lane = laneIdx - (sorted.length - 1) / 2
           laneByScript.set(s, lane)
           initialLane.set(s, lane)
+          colOfScript.set(s, ci)
         })
       }
       // 迭代对齐：1:1 延续卡（父单子）向父车道对齐（分支长链拉成水平线）；分叉成员
@@ -617,6 +619,28 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
           if (delta === 0) continue
           for (const s of ids) laneByScript.set(s, (laneByScript.get(s) ?? 0) + delta)
         }
+      }
+      if (ch === 9) {
+        // 显示第八章特调（对照游戏）：
+        // ① 追忆链组（同列同 code 链，组内父链相连）：中卡与前面主卡对齐，组内 = 父-1/父/父+1
+        // ② B 分支链（13B→14B→15B）：放第四行（外部父 lane + 2），与追忆下行错开
+        const chainFix = (head: string, baseScript: string, startOffset: number, crossCol = false, step = 1) => {
+          const base = laneByScript.get(baseScript)
+          if (base === undefined) return
+          const col = colOfScript.get(head)
+          let cur: string | undefined = head
+          let i = 0
+          while (cur !== undefined && laneByScript.has(cur)) {
+            laneByScript.set(cur, base + startOffset + i * step)
+            // 追忆组只沿同列走（组内）；B 链可跨列（13B→14B 中间隔追忆组列）
+            const kids = (childrenOfScript.get(cur) ?? []).filter((k) => crossCol || colOfScript.get(k) === col)
+            cur = kids.length === 1 ? kids[0] : undefined
+            i++
+          }
+        }
+        chainFix('STm08_07', 'STm08_06', -1) // 追忆组 1：06(主道) → 上/中/下 = 0/1/2
+        chainFix('STm08_17_a', 'STm08_16_a', -1) // 追忆组 2：13A(主道) → 上/中/下 = 0/1/2
+        chainFix('STm08_16_b', 'STm08_15', 2, true, 0) // B 链：13B/14B/15B 全第四行（跨列水平）
       }
       const nodeByScript = new Map()
       const nodes = []

@@ -217,7 +217,7 @@ function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
         </div>
       )}
       {n.desc !== undefined && n.desc !== '' && (
-        <p className="mt-1 text-11px leading-snug text-white/85">{n.desc}</p>
+        <p className="mt-1 text-10px leading-snug text-white/80">{n.desc}</p>
       )}
       {n.storyId === undefined && <p className="mt-1 text-10px text-white/50">（无剧本存档）</p>}
     </div>,

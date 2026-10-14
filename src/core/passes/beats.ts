@@ -9,7 +9,7 @@ import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
 
 export type Beat =
-  | { k: 'talk'; speaker: string; speakerId: string; text: string; thought: boolean; sticker: boolean; channel: 'talk' | 'msg' | 'bubble' }
+  | { k: 'talk'; speaker: string; speakerId: string; text: string; thought: boolean; sticker?: string; channel: 'talk' | 'msg' | 'bubble' }
   | { k: 'bubble'; speaker: string; speakerId: string; text: string }
   | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: ChoiceOption[] }
   | { k: 'branch_open'; option: string; /** 所属选项组 id 与选项序号（1 基）——全文模式点击选项跳转定位用 */ group: string; pick: number }
@@ -144,7 +144,9 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
       if (bareText(text) === '') continue
       const talkType = String(c.param[0])
       const spk = c.param[1]
-      const sticker = c.cmd === 'SetPhoneMsg' && isResourceName(bareText(text))
+      // SetPhoneMsg 的资源名文本 = 表情/图片贴纸（emoji_xxx / pic_xxx）
+      const bare = bareText(text)
+      const sticker = c.cmd === 'SetPhoneMsg' && isResourceName(bare) ? bare : undefined
       if (c.cmd === 'SetTalk' && isResourceName(bareText(text))) continue
       const fr = active()
       if (fr) {

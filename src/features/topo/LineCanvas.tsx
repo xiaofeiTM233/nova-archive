@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
+import { enneadAssetUrl } from '@/core/assets/cdn'
 import { useDragScroll } from './useDragScroll'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
 
@@ -192,9 +193,16 @@ export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) =>
   )
 }
 
-/** 节点详情浮层（Portal，固定定位不被滚动容器裁剪）：预览图(预留) + 编号/关卡名 + 时间 + 介绍 */
+/** 节点详情浮层（Portal，固定定位不被滚动容器裁剪）：预览图 + 编号/关卡名 + 时间 + 介绍 */
 function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
   const { n, rect } = props
+  // 预览图：该章横幅（banner_avg_chapterX）；09-01-d（第九章 ED 后日谈）特用 chapter9_ed
+  const imageUrl =
+    n.storyId === 'stm09_01_d'
+      ? enneadAssetUrl('banner_avg_chapter9_ed')
+      : n.banner !== undefined
+        ? enneadAssetUrl(n.banner)
+        : null
   const placeAbove = rect.top > 280
   const left = Math.min(Math.max(rect.left + rect.width / 2, 140), window.innerWidth - 140)
   const style: React.CSSProperties = placeAbove
@@ -206,8 +214,8 @@ function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
       className="fixed z-50 w-48 -translate-x-1/2 rounded-card bg-ss-deep/95 px-2.5 py-2 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
       style={style}
     >
-      {n.image !== undefined && (
-        <img src={n.image} alt="" className="mb-1.5 aspect-video w-full rounded-[5px] object-cover" />
+      {imageUrl !== null && (
+        <img src={imageUrl} alt="" className="mb-1.5 aspect-video w-full rounded-[5px] object-cover" />
       )}
       <div className="flex items-baseline gap-1">
         <span className="text-sm font-black text-ss-cyan">{n.code}</span>

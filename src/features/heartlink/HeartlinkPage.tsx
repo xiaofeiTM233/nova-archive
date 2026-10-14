@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
-import { ChatBubble } from '@/core/ui/primitives/chat-bubble'
+import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
 import { PhoneChoicePanel } from '@/core/ui/primitives/phone-choice'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/features/library/LibraryPage'
@@ -21,6 +21,7 @@ import {
 } from '@/core/player/session'
 import type { PlayerContext, PlayerEvent } from '@/core/player/interpreter'
 import { useHeartlinkCatalog } from '@/features/heartlink/useHeartlink'
+import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 
 // __HL2__
 export function HeartlinkPage() {
@@ -42,11 +43,17 @@ export function HeartlinkPage() {
   }, [conv, seq])
 
   const speakersQ = useSpeakers()
+  // 素材解析（头像等，CDN 镜像可在设置中切换）
+  const assets = useAssetResolver()
   // 主角默认名固定「魔王」（游戏中主角的称呼）
   const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
-  const playerSpeakers = useMemo(
-    () => new Set(speakersQ.data?.player?.speakerIds ?? ['avg3_100']),
+  const playerSpeakerIds = useMemo(
+    () => speakersQ.data?.player?.speakerIds ?? ['avg3_100'],
     [speakersQ.data],
+  )
+  const playerSpeakers = useMemo(
+    () => new Set(playerSpeakerIds),
+    [playerSpeakerIds],
   )
   // 玩家行的说话人名跟随主角名
   const speakers = useMemo(() => {
@@ -90,6 +97,7 @@ export function HeartlinkPage() {
                 <ContactRow
                   key={c.contact.id}
                   name={c.contact.name}
+                  avatarUrl={assets.avgHead(c.speakerId)}
                   preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
                   badge={c.chapters.length}
                   active={conv?.contact.id === c.contact.id}
@@ -124,7 +132,11 @@ export function HeartlinkPage() {
               </span>
             </div>
             <PhoneFrame>
-              <ChatHeader name={conv.contact.name} signature={conv.contact.signature ?? ''} />
+              <ChatHeader
+                name={conv.contact.name}
+                signature={conv.contact.signature ?? ''}
+                avatarUrl={assets.avgHead(conv.speakerId)}
+              />
               {beats ? (
                 <ChatFlow
                   key={chapter.storyId}
@@ -133,7 +145,9 @@ export function HeartlinkPage() {
                   playerName={playerName}
                   playerSpeakers={playerSpeakers}
                   groupChat={conv.contact.kind === 'group'}
-                  contactHue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
+                  assets={assets}
+                  contactAvatar={assets.avgHead(conv.speakerId)}
+                  playerAvatar={assets.avgHead(playerSpeakerIds[0] ?? '')}
                 />
               ) : (
                 <div className="h-[26rem] p-4 text-sm text-ss-ink-soft">加载中…</div>
@@ -146,13 +160,13 @@ export function HeartlinkPage() {
   )
 }
 // __HL5__
-function ChatHeader(props: { name: string; signature: string }) {
+function ChatHeader(props: { name: string; signature: string; avatarUrl?: string | null }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-ss-row-line bg-white px-3 py-2">
-      <span
-        className="size-9 rounded-pill border-2 border-white shadow-game"
-        style={{ background: 'linear-gradient(135deg,#f7b7c8,#d85f84)' }}
-        aria-hidden
+      <ChatAvatar
+        url={props.avatarUrl}
+        hue="linear-gradient(135deg,#f7b7c8,#d85f84)"
+        className="size-9 shrink-0"
       />
       <div className="min-w-0">
         <p className="flex items-center gap-1 text-sm font-bold text-ss-ink-strong">
@@ -189,7 +203,11 @@ function ChatFlow(props: {
   playerName: string
   playerSpeakers: Set<string>
   groupChat: boolean
-  contactHue: string
+  assets: AssetResolver
+  /** 联系人头像（单聊 recv 侧） */
+  contactAvatar: string | null
+  /** 玩家头像（send 侧） */
+  playerAvatar: string | null
 }) {
   const commands = props.story.commands
   const skip = useMemo(() => computeSkipSet(commands), [commands])
@@ -314,11 +332,20 @@ function ChatFlow(props: {
           if (b.kind === 'talk') {
             const mine = b.speakerId !== undefined && props.playerSpeakers.has(b.speakerId)
             if (b.sticker) {
+              const stickerUrl = props.assets.phoneSticker(b.sticker)
               return (
                 <div key={i} className={mine ? 'flex justify-end' : 'flex'}>
-                  <span className="rounded-game bg-white px-3 py-2 text-sm text-ss-ink shadow-game">
-                    ［表情］
-                  </span>
+                  {stickerUrl !== null ? (
+                    <img
+                      src={stickerUrl}
+                      alt="表情"
+                      className="max-w-32 rounded-game bg-white p-1 shadow-game"
+                    />
+                  ) : (
+                    <span className="rounded-game bg-white px-3 py-2 text-sm text-ss-ink shadow-game">
+                      ［表情］
+                    </span>
+                  )}
                 </div>
               )
             }
@@ -335,7 +362,14 @@ function ChatFlow(props: {
                 key={i}
                 side={mine ? 'send' : 'recv'}
                 text={b.text ?? ''}
-                avatarHue={props.contactHue}
+                avatarHue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
+                avatarUrl={
+                  mine
+                    ? props.playerAvatar
+                    : props.groupChat && b.speakerId !== undefined
+                      ? props.assets.avgHead(b.speakerId)
+                      : props.contactAvatar
+                }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
               />
             )

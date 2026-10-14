@@ -430,6 +430,22 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
   }
   const rows = decodeStoryTable(dataDir)
   if (rows === null || rows.length === 0) return null
+  // 选章卡竖版章节图（storychapter.bytes f8=Icon/MapChapter/chapter_stage_XX）→ 取末段名，
+  // 从 api.ennead.cc/stella/assets/<名>.png 加载（文件名保留原大小写，如 chapter_stage_SP1）
+  const chapterImage = new Map()
+  // 关卡预览横幅（storychapter.bytes f9=UI/big_sprites/banner_avg_chapterXX）→ 线路图节点预览图，
+  // 按章取图（09-01-d 关特用 banner_avg_chapter9_ed，前端特判）
+  const chapterBanner = new Map()
+  const scPath = dataDir !== undefined ? findTableFile(dataDir, 'storychapter.bytes') : null
+  if (scPath !== null) {
+    const { rows: scRows } = parseTableBytes(readFileSync(scPath), 'storychapter.bytes')
+    for (const { fields } of scRows) {
+      const rec = {}
+      for (const { f, w, v } of fields) if (rec[f] === undefined) rec[f] = w === 2 ? v.toString('utf8') : v
+      if (typeof rec[8] === 'string' && rec[8] !== '') chapterImage.set(Number(rec[1]), rec[8].split('/').pop())
+      if (typeof rec[9] === 'string' && rec[9] !== '') chapterBanner.set(Number(rec[1]), rec[9].split('/').pop())
+    }
+  }
   let officialLayout = null
   if (layoutPath !== undefined) {
     try {
@@ -522,6 +538,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
         code,
         title,
         desc,
+        banner: chapterBanner.get(ch),
         kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
         // 展示时间 = 节点自己的实际时间（own ts 行优先）；只有自己没有时才借用 f3 映射的排序时间
         time: tsOf(tsIdOf(r)) ?? (sid !== undefined ? sceneHeads.get(sid) : undefined),
@@ -631,7 +648,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       // 锚 = 组内各卡父 lane 均值，组内 code 序对称展开——n=2 → ±0.5、n=3 → -1/0/+1，
       // 组中心对齐锚（多父汇合组如 ch4 的 04A/04B/04C 锚=03A/03B 均值=02/04B 主道）。
       // 混合列（含非成员卡，如 ch10 列2 的 00b+真·终局）不重排。
-      for (const [ci, ids] of colIds) {
+      for (const [, ids] of colIds) {
         if (ids.length < 2 || !ids.every((s) => forkMembers.has(s))) continue
         const base =
           ids.map((s) => {
@@ -750,6 +767,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
         label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',
         name: typeof chap['StoryChapter.' + ch + '.2'] === 'string' ? chap['StoryChapter.' + ch + '.2'] : '',
         era: typeof chap['StoryChapter.' + ch + '.3'] === 'string' ? chap['StoryChapter.' + ch + '.3'] : '',
+        image: chapterImage.get(ch),
         nodes,
         edges,
         colTimes,
@@ -831,6 +849,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       label: typeof chap['StoryChapter.' + ch + '.1'] === 'string' ? chap['StoryChapter.' + ch + '.1'] : '第 ' + ch + ' 章',
       name: typeof chap['StoryChapter.' + ch + '.2'] === 'string' ? chap['StoryChapter.' + ch + '.2'] : '',
       era: typeof chap['StoryChapter.' + ch + '.3'] === 'string' ? chap['StoryChapter.' + ch + '.3'] : '',
+      image: chapterImage.get(ch),
       nodes,
       edges,
       colTimes,

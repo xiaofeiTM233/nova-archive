@@ -1,10 +1,12 @@
-﻿import { cn } from '@/lib/cn'
+import { ChatAvatar } from '@/core/ui/primitives/chat-bubble'
+import { cn } from '@/lib/cn'
 
 /** 心链联系人行：头像 + 名字 + 预览（选中态为蓝底白字胶囊卡）。可传 onClick 变为可点。 */
 export function ContactRow(props: {
   name: string
   preview?: string
   hue?: string
+  avatarUrl?: string | null
   badge?: number
   pinned?: boolean
   active?: boolean
@@ -29,10 +31,10 @@ export function ContactRow(props: {
       )}
     >
       <span className="relative shrink-0">
-        <span
-          className="block size-10 rounded-pill border-2 border-white shadow-game"
-          style={{ background: props.hue ?? 'linear-gradient(135deg,#b7cdf1,#5d86d6)' }}
-          aria-hidden
+        <ChatAvatar
+          url={props.avatarUrl}
+          hue={props.hue}
+          className="size-10"
         />
         {props.badge !== undefined && (
           <span className="absolute -right-1 -top-1 grid min-w-4.5 place-items-center rounded-pill bg-ss-pink px-1 text-10px font-bold leading-4.5 text-white">

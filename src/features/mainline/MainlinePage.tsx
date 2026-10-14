@@ -8,6 +8,7 @@ import { StoryCard } from '@/core/ui/primitives/story-card'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { enneadAssetUrl } from '@/core/assets/cdn'
 import { LineCanvas } from '@/features/topo/LineCanvas'
 import { useDragScroll } from '@/features/topo/useDragScroll'
 import type { MainlineChapter } from '@/core/data/types'
@@ -92,6 +93,7 @@ export function MainlinePage() {
                     subtitle={
                       c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
                     }
+                    imageUrl={c.image !== undefined ? enneadAssetUrl(c.image) : null}
                     onClick={() => setChapter(i)}
                     className={
                       'shrink-0 ' +

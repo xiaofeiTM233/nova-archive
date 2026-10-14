@@ -11,6 +11,7 @@ import { NeedSource } from '@/features/library/LibraryPage'
 import { useSexWordsSync, useSpeakers, useStory, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
+import { useAssetResolver } from '@/core/assets/useAssets'
 import { extractBeats } from '@/core/passes/beats'
 import { PlayMode } from './PlayMode'
 
@@ -377,11 +378,13 @@ const BeatCard = memo(function BeatCard(props: {
   onBackToChoice?: (groups: string[]) => void
 }) {
   const b = props.b
+  const assets = useAssetResolver()
   if (b.k === 'talk') {
     const tags: string[] = []
     if (b.thought) tags.push('心声')
     if (b.channel === 'msg') tags.push('短信')
     if (b.sticker) tags.push('表情')
+    const stickerUrl = b.sticker ? assets.phoneSticker(b.sticker) : null
     return (
       <Card className="animate-fade-in px-4 py-3">
         <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -394,9 +397,17 @@ const BeatCard = memo(function BeatCard(props: {
             <LineTag key={t} text={t} />
           ))}
         </div>
-        <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
-          <MarkupText raw={b.sticker ? '［表情］' : b.text} playerName={props.playerName} />
-        </p>
+        {stickerUrl !== null ? (
+          <img
+            src={stickerUrl}
+            alt="表情"
+            className="max-w-40 rounded-game bg-white p-1 shadow-game"
+          />
+        ) : (
+          <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
+            <MarkupText raw={b.sticker ? '［表情］' : b.text} playerName={props.playerName} />
+          </p>
+        )}
       </Card>
     )
   }

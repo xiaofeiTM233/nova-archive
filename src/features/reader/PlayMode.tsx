@@ -21,6 +21,7 @@ import {
 } from '@/core/player/session'
 import type { PlayerContext, PlayerEvent } from '@/core/player/interpreter'
 import { useReaderStore } from '@/core/store/readerStore'
+import { useAssetResolver } from '@/core/assets/useAssets'
 
 /** 自动播放时非台词事件的停留毫秒（除以倍速）。 */
 function eventDelay(ev: PlayerEvent | undefined, autoDelay: number): number {
@@ -40,6 +41,7 @@ export function PlayMode(props: {
   const { story, storyId } = props
   const commands = story.commands
   const skip = useMemo(() => computeSkipSet(commands), [commands])
+  const assets = useAssetResolver()
   const ctx: PlayerContext = useMemo(
     () => ({ speakers: props.speakers, playerName: props.playerName }),
     [props.speakers, props.playerName],
@@ -210,6 +212,7 @@ export function PlayMode(props: {
             if (ev.thought) tags.push('心声')
             if (ev.channel === 'msg') tags.push('短信')
             if (ev.sticker) tags.push('表情')
+            const stickerUrl = ev.sticker ? assets.phoneSticker(ev.sticker) : null
             return (
               <Card key={i} className="animate-fade-in px-4 py-3">
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -227,17 +230,25 @@ export function PlayMode(props: {
                     </span>
                   ))}
                 </div>
-                <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
-                  {isLatest && !done ? (
-                    <TypewriterText
-                      raw={ev.sticker ? '［表情］' : (ev.text ?? '')}
-                      playerName={props.playerName}
-                      onDone={onTypingDone}
-                    />
-                  ) : (
-                    <MarkupText raw={ev.sticker ? '［表情］' : (ev.text ?? '')} playerName={props.playerName} />
-                  )}
-                </p>
+                {stickerUrl !== null ? (
+                  <img
+                    src={stickerUrl}
+                    alt="表情"
+                    className="max-w-40 rounded-game bg-white p-1 shadow-game"
+                  />
+                ) : (
+                  <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
+                    {isLatest && !done ? (
+                      <TypewriterText
+                        raw={ev.sticker ? '［表情］' : (ev.text ?? '')}
+                        playerName={props.playerName}
+                        onDone={onTypingDone}
+                      />
+                    ) : (
+                      <MarkupText raw={ev.sticker ? '［表情］' : (ev.text ?? '')} playerName={props.playerName} />
+                    )}
+                  </p>
+                )}
               </Card>
             )
           }

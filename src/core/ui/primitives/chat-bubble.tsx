@@ -1,10 +1,43 @@
+import { useState } from 'react'
+
 import { cn } from '@/lib/cn'
+
+/**
+ * 圆形头像：有素材 URL 时显示真实头像图，加载失败或无素材回退渐变色块。
+ * 对应游戏心链对话的头像位（联系人 / 发送者 / 玩家）。
+ */
+export function ChatAvatar(props: {
+  url?: string | null
+  hue?: string
+  className?: string
+}) {
+  const [failed, setFailed] = useState(false)
+  if (props.url !== undefined && props.url !== null && !failed) {
+    return (
+      <img
+        src={props.url}
+        alt=""
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={cn('rounded-pill border-2 border-white object-cover shadow-game', props.className)}
+      />
+    )
+  }
+  return (
+    <span
+      className={cn('block rounded-pill border-2 border-white shadow-game', props.className)}
+      style={{ background: props.hue ?? 'linear-gradient(135deg,#7fd8a8,#3f9e6b)' }}
+      aria-hidden
+    />
+  )
+}
 
 /** 聊天气泡：收到=白底蓝字，发出=蓝底白字（对应游戏心链对话）。群聊时显示发送者名。 */
 export function ChatBubble(props: {
   side: 'recv' | 'send'
   text: string
   avatarHue?: string
+  avatarUrl?: string | null
   showAvatar?: boolean
   /** 群聊发送者名（显示在气泡上方小字） */
   senderName?: string
@@ -13,11 +46,7 @@ export function ChatBubble(props: {
   return (
     <div className={cn('flex items-end gap-2', recv ? 'justify-start' : 'justify-end')}>
       {recv && props.showAvatar !== false && (
-        <span
-          className="size-9 shrink-0 rounded-pill border-2 border-white shadow-game"
-          style={{ background: props.avatarHue ?? 'linear-gradient(135deg,#7fd8a8,#3f9e6b)' }}
-          aria-hidden
-        />
+        <ChatAvatar url={props.avatarUrl} hue={props.avatarHue} className="size-9 shrink-0" />
       )}
       <div className={cn('max-w-[70%]', props.senderName !== undefined && 'space-y-0.5')}>
         {props.senderName !== undefined && (
@@ -44,10 +73,10 @@ export function ChatBubble(props: {
         </div>
       </div>
       {!recv && props.showAvatar !== false && (
-        <span
-          className="size-9 shrink-0 rounded-pill border-2 border-white shadow-game"
-          style={{ background: 'linear-gradient(135deg,#9db9e8,#4a72c9)' }}
-          aria-hidden
+        <ChatAvatar
+          url={props.avatarUrl}
+          className="size-9 shrink-0"
+          hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
         />
       )}
     </div>

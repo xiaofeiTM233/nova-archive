@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 播放解释器：按游戏语义走命令流。
  * - 选项：遇到 Begin 时若该组已有「玩家选择」则自动跳到对应分支，否则停下等待选择；
  * - 走到其它分支的 JumpTo 时跳到同组 End 之后（实现「只播所选分支」）；
@@ -15,7 +15,7 @@ export interface PlayerEvent {
   speakerId?: string
   text?: string
   thought?: boolean
-  sticker?: boolean
+  sticker?: string
   channel?: 'talk' | 'msg' | 'bubble'
   scene?: { time: string; date: string; place: string }
   waveNo?: string
@@ -145,7 +145,8 @@ export function advance(
         continue
       }
       const talkType = String(c.param[0] ?? '0')
-      const sticker = c.cmd === 'SetPhoneMsg' && isResourceName(text)
+      // SetPhoneMsg 的资源名文本 = 表情/图片贴纸（emoji_xxx / pic_xxx）
+      const sticker = c.cmd === 'SetPhoneMsg' && isResourceName(text) ? text : undefined
       if (c.cmd === 'SetTalk' && isResourceName(text)) {
         idx++
         continue
@@ -178,7 +179,7 @@ export function advance(
       const ev: PlayerEvent = {
         kind: 'talk', idx, speakerId, speaker: nameOf(ctx, speakerId),
         text: text.replaceAll('==PLAYER_NAME==', ctx.playerName),
-        thought: false, sticker: false, channel: 'bubble',
+        thought: false, channel: 'bubble',
       }
       return { snap: stop(ev, idx + 1), events: [ev] }
     }

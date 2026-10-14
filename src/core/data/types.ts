@@ -274,8 +274,8 @@ export interface MainlineNode {
   title: string
   /** 关卡介绍（story 表 .2 一句话简介），tooltip 用 */
   desc?: string
-  /** 预览图（数据包提供后填充） */
-  image?: string
+  /** 关卡预览横幅名（该章 storychapter.bytes f9 → banner_avg_chapterX，tooltip 预览图用） */
+  banner?: string
   /** story=剧情 battle=战斗 memory=追忆（唱片圆卡） */
   kind: 'story' | 'battle' | 'memory'
   /** 时间胶囊（StoryChapterTimeStamp） */
@@ -298,6 +298,8 @@ export interface MainlineChapter {
   label: string
   name: string
   era: string
+  /** 章节竖版图名（storychapter.bytes f8 → chapter_stage_XX，选章海报卡从 api.ennead.cc 加载 .png） */
+  image?: string
   nodes: MainlineNode[]
   edges: MainlineEdge[]
   /**

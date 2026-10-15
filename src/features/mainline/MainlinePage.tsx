@@ -94,9 +94,11 @@ export function MainlinePage() {
                       c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
                     }
                     imageUrl={c.image !== undefined ? enneadAssetUrl(c.image) : null}
-                    variant={c.image === 'chapter_stage_SP1' ? 'arch' : 'rect'}
                     onClick={() => setChapter(i)}
-                    className={'shrink-0 ' + (i === activeIdx ? '' : 'opacity-80')}
+                    className={
+                      'shrink-0 ' +
+                      (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
+                    }
                   />
                 ))}
               </div>

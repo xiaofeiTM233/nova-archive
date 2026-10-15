@@ -79,8 +79,11 @@
   默认=chapter_stage 插画（416:616）+ 右上编号白字 + Star_01 星饰素材（CSS 白化+发光+`animate-star-twinkle` 闪烁）
   + 下部左对齐按内容宽三层：章名**深蓝胶囊白字**、✦白底标题条、白底副题条（文字层为游戏 UI 既有元素，保留）；
   **辉光底/线框非默认展示且不做 hover 特效（用户拍板：只移除自创点击特效，文字层保留）**——
-  点击时 Light_01 辉光底（外扩一圈）+ Line_01 霓虹线框闪现后淡出（`animate-flash-out` 0.55s，
+  点击时辉光底+霓虹线框闪现后淡出（`animate-flash-out` 0.55s，
   对应游戏 setout 里 imglight_1/imgline 亮起→灭）；锁定态=goLock：50% 暗层 + Lock 开口锁素材（青色光晕）。
+  **两种规格（游戏原生，2026-10-15 用户指出）**：rect=普通章（Light_01/Line_01 矩形，插画 416:616）、
+  arch=特别篇（Light_02/Line_02 拱顶形，插画 chapter_stage_SP1 390:667）；MainlinePage 按
+  `c.image === 'chapter_stage_SP1'` 判定 arch。
   素材均经 `enneadAssetUrl('StoryChapter_Xxx')` 直连 api.ennead.cc；
   其余素材（Txt_01 条饰/Light_02 拱形光/Line_02 拱形框/Particle 粒子/db_stage_story_* 精灵图）同样可直连调用备用。
 

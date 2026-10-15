@@ -33,11 +33,13 @@ export function Chip(props: { label: string; value?: string; className?: string 
 }
 
 /**
- * 章节海报卡（对齐游戏选章渲染）：默认=chapter_stage 插画（416:616）
+ * 章节海报卡（对齐游戏选章渲染）：默认=chapter_stage 插画
  * + 右上编号白字 + Star_01 星饰（白化发光、闪烁循环）
  * + 下部「深蓝章名胶囊（白字）/ ✦标题白条 / 副题白条」左对齐按内容宽叠放；
- * 点击时辉光闪现（对应游戏 setout：Light_01 辉光底外扩一圈 + Line_01 霓虹线框闪光后淡出）；
+ * 点击时辉光闪现（对应游戏 setout：辉光底外扩一圈 + 霓虹线框闪光后淡出）；
  * 锁定态对齐游戏 goLock 结构：50% 暗层 + Lock 开口锁素材（青色光晕）。
+ * 两种规格（游戏原生）：rect=普通章（Light_01/Line_01 矩形 416:616），
+ * arch=特别篇（Light_02/Line_02 拱顶 390:667，配 chapter_stage_SP1）。
  */
 export function StoryCard(props: {
   no: string
@@ -45,10 +47,13 @@ export function StoryCard(props: {
   title: string
   subtitle?: string
   imageUrl?: string | null
+  /** 卡片规格：rect=普通章（默认），arch=特别篇拱形 */
+  variant?: 'rect' | 'arch'
   locked?: boolean
   className?: string
   onClick?: () => void
 }) {
+  const arch = props.variant === 'arch'
   // 点击闪光（游戏 setout：imgline/imglight 亮起后淡出）
   const [flash, setFlash] = useState(false)
   return (
@@ -64,8 +69,11 @@ export function StoryCard(props: {
         props.className,
       )}
     >
-      {/* 卡面插画：原生比例 416:616；渐变仅作无图 fallback */}
-      <div className="relative aspect-[416/616] w-full overflow-hidden">
+      {/* 卡面插画：rect 原生比例 416:616 / arch 拱形 390:667；渐变仅作无图 fallback */}
+      <div
+        className="relative w-full overflow-hidden"
+        style={{ aspectRatio: arch ? '390 / 667' : '416 / 616' }}
+      >
         {props.imageUrl !== undefined && props.imageUrl !== null ? (
           <img src={props.imageUrl} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
@@ -82,17 +90,17 @@ export function StoryCard(props: {
           />
         </span>
       </div>
-      {/* 点击闪光（游戏 setout）：辉光底（imglight_1，外扩一圈）+ 霓虹线框（imgline）亮起后淡出 */}
+      {/* 点击闪光（游戏 setout）：辉光底（imglight_1/2，外扩一圈）+ 霓虹线框（imgline/2）亮起后淡出 */}
       {flash && (
         <>
           <img
-            src={enneadAssetUrl('StoryChapter_Light_01')}
+            src={enneadAssetUrl(arch ? 'StoryChapter_Light_02' : 'StoryChapter_Light_01')}
             alt=""
             aria-hidden
             className="pointer-events-none absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] animate-flash-out object-cover"
           />
           <img
-            src={enneadAssetUrl('StoryChapter_Line_01')}
+            src={enneadAssetUrl(arch ? 'StoryChapter_Line_02' : 'StoryChapter_Line_01')}
             alt=""
             aria-hidden
             className="pointer-events-none absolute inset-0 size-full animate-flash-out object-cover"

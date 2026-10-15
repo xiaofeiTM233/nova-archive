@@ -87,12 +87,7 @@ export function MainlinePage() {
                 {chapters.map((c, i) => (
                   <StoryCard
                     key={c.chapter}
-                    no={posterNo(c)}
-                    chapter={c.label}
-                    title={c.name !== '' ? c.name : '—'}
-                    subtitle={
-                      c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
-                    }
+                    title={c.label + (c.name !== '' ? `《${c.name}》` : '')}
                     imageUrl={c.image !== undefined ? enneadAssetUrl(c.image) : null}
                     onClick={() => setChapter(i)}
                     className={
@@ -134,13 +129,6 @@ export function MainlinePage() {
       )}
     </div>
   )
-}
-
-/** 海报大编号：第 1-6 章直映，特别篇=6.5，之后 07/08/09 */
-function posterNo(c: MainlineChapter): string {
-  if (c.chapter <= 6) return String(c.chapter).padStart(2, '0')
-  if (c.chapter === 7) return '6.5'
-  return String(c.chapter - 1).padStart(2, '0')
 }
 
 /** 编号快捷行：01 02 … BT01 … 点击直达该话 */

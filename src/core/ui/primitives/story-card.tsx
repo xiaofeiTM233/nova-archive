@@ -51,7 +51,7 @@ export function StoryCard(props: {
       type="button"
       onClick={props.onClick}
       className={cn(
-        'group relative block w-44 overflow-hidden text-left shadow-game transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-ss-cyan',
+        'group relative block w-44 overflow-hidden text-left transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-ss-cyan',
         props.className,
       )}
     >

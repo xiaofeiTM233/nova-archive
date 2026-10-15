@@ -71,10 +71,10 @@ export function StoryCard(props: {
       </div>
       {/* 文字叠层：悬浮于图片下部（不贴底，副题下方仍露图片，对齐游戏选章）；
           三条均为游戏同款斜切条形状（db_chapter_title_1 白模为 / 向斜切圆角端块，
-          此处按 SectionBar 惯例以 skewX(-10deg) 复刻形状），章名/标题深蓝底白字
-          （✦ 青色前缀），副题白底深字卡内居中 */}
+          此处按 SectionBar 惯例以 skewX(-10deg) 复刻形状），章名半透明蓝底白字、
+          标题深蓝底白字（✦ 青色前缀），副题白底深字卡内居中 */}
       <span className="absolute inset-x-1.5 bottom-[12%] block">
-        <span className="mb-1 block w-fit rounded-sm bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white [transform:skewX(-10deg)]">
+        <span className="mb-1 block w-fit rounded-sm bg-ss-primary-deep/45 px-2.5 py-0.5 text-xs font-bold text-white [transform:skewX(-10deg)]">
           <span className="block [transform:skewX(10deg)]">{props.chapter}</span>
         </span>
         <span className="block w-fit rounded-sm bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white [transform:skewX(-10deg)]">

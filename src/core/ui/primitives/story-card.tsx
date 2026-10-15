@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn'
+import { enneadAssetUrl } from '@/core/assets/cdn'
 
 /** 青色渐变分节标题条（如「消耗材料」「主旋律技能」）。 */
 export function SectionBar(props: { text: string; className?: string }) {
@@ -32,8 +33,9 @@ export function Chip(props: { label: string; value?: string; className?: string 
 export type StoryCardTone = 'default' | 'locked'
 
 /**
- * 章节海报卡（对齐游戏选章样式）：图片铺满卡面（自带白框即描边）+ 右上编号星饰 +
- * 图片下部「章名胶囊 / ✦标题白条 / 副题白条」三层贴边叠放；无图时为渐变占位。
+ * 章节海报卡（对齐游戏选章渲染）：图片铺满卡面（自带白框即描边）+ 右上编号星饰（闪烁循环）
+ * + hover 光扫 + 图片下部「章名胶囊（深蓝底白字）/ ✦标题白条 / 副题白条」左对齐叠放；
+ * 锁定态对齐游戏 goLock 结构：50% 暗层 + 开口锁图标（StoryChapter_Lock 素材，青色光晕）+ 锁定文字。
  */
 export function StoryCard(props: {
   no: string
@@ -63,35 +65,40 @@ export function StoryCard(props: {
         )}
         <span className="absolute right-1.5 top-1 flex items-end gap-1 text-4xl font-black leading-none text-white drop-shadow">
           {props.no}
-          <span className="mb-1 text-xs" aria-hidden>
+          {/* 星饰闪烁循环（对应游戏 fx/star） */}
+          <span className="mb-1 animate-star-twinkle text-xs" aria-hidden>
             ✦
           </span>
         </span>
       </div>
-      {/* 文字叠层：压在图片下部、整体左右内缩（不贴卡缘，白条位于白框内侧，对齐游戏选章）；
+      {/* hover 光扫（对应游戏 imgline/imglight 高光线） */}
+      <span
+        className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent opacity-0 group-hover:animate-sheen"
+        aria-hidden
+      />
+      {/* 文字叠层：压在图片下部、左对齐按内容宽（标题条/副题条 w-fit，对齐游戏选章）；
           胶囊与标题条之间留空隙，标题条与副题条无缝 */}
-      <span className="absolute inset-x-1.5 bottom-0 block">
-        <span className="mb-1.5 block w-fit rounded-pill bg-white px-2.5 py-0.5 text-xs font-bold text-ss-primary-ink">
+      <span className="absolute inset-x-1.5 bottom-0 flex flex-col items-start">
+        <span className="mb-1.5 rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white">
           {props.chapter}
         </span>
-        <span className="block bg-white px-2 py-1 text-sm font-bold text-ss-primary-ink">
+        <span className="bg-white px-2 py-1 text-sm font-bold text-ss-primary-ink">
           <span className="text-ss-cyan">✦ </span>
           {props.title}
         </span>
         {props.subtitle !== undefined && props.subtitle !== '' && (
-          <span className="block truncate bg-white/85 px-2 py-0.5 text-xs text-ss-ink-soft">
-            {props.subtitle}
-          </span>
+          <span className="max-w-full truncate bg-white/85 px-2 py-0.5 text-xs text-ss-ink-soft">{props.subtitle}</span>
         )}
       </span>
+      {/* 锁定态（游戏 goLock：暗层 0.5 + imgLock 开口锁 + 光晕 + txtLock 文字） */}
       {props.locked === true && (
-        <span className="absolute inset-0 grid place-items-center bg-ss-deep/60 text-white">
-          <svg viewBox="0 0 24 24" className="size-7" aria-hidden>
-            <path
-              d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2 0h6V8a3 3 0 0 0-6 0Z"
-              fill="currentColor"
-            />
-          </svg>
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-ss-deep/50">
+          <img
+            src={enneadAssetUrl('StoryChapter_Lock')}
+            alt=""
+            className="w-9 [filter:drop-shadow(0_0_8px_rgb(39_207_226/0.9))]"
+          />
+          <span className="text-xs font-medium text-white/90">未解锁</span>
         </span>
       )}
     </button>

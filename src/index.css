@@ -64,6 +64,8 @@
 
   --animate-fade-in: ss-fade-in 0.25s ease-out both;
   --animate-rise-in: ss-rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-star-twinkle: ss-star-twinkle 2.4s ease-in-out infinite;
+  --animate-sheen: ss-sheen 0.9s ease-out both;
 
   @keyframes ss-fade-in {
     from { opacity: 0; }
@@ -72,6 +74,17 @@
   @keyframes ss-rise-in {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  /* 选章卡星饰闪烁（对应游戏 fx/star 循环） */
+  @keyframes ss-star-twinkle {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.82); }
+  }
+  /* 选章卡 hover 光扫（对应游戏 imgline/imglight 高光线） */
+  @keyframes ss-sheen {
+    from { transform: translateX(-120%) skewX(-14deg); opacity: 0; }
+    30% { opacity: 1; }
+    to { transform: translateX(340%) skewX(-14deg); opacity: 0; }
   }
 }
 

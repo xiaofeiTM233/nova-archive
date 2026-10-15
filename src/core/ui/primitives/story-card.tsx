@@ -82,17 +82,19 @@ export function StoryCard(props: {
           配色与形状对齐游戏 prefab（ui_mainlineex/StoryChapterPanel）：章号 = 白底深字条
           db_chapter_title_1（文字 #263C78）、章名 = 深蓝底白字条 db_chapter_title_2 + 青色 ✦、
           副题 = 白底深字条 db_chapter_title_4。四条素材在 prefab 中 localEulerAngles.z 均为 0、
-          db_chapter_title_1 网格为正交矩形，故此处用水平矩形（不再 skewX）*/}
-      <span className="absolute inset-x-1.5 bottom-[12%] block">
-        <span className="mb-1 block w-fit rounded-sm bg-white px-2.5 py-0.5 text-xs font-bold text-ss-primary-ink">
+          db_chapter_title_1 网格为正交矩形，故此处用水平矩形（不再 skewX）。
+          尺寸按 prefab 实测比例（卡 414×600）：章号条左内缩 19/414≈5%、章名条宽 424/414≈102%
+          两侧微出界、副题条左起 8.5/414≈2% 宽 397/414≈96%。*/}
+      <span className="absolute inset-x-0 bottom-[6.5%] block">
+        <span className="mb-1 ml-[5%] block w-fit rounded-sm bg-white px-2.5 py-0.5 text-xs font-bold text-ss-primary-ink">
           {props.chapter}
         </span>
-        <span className="block w-fit rounded-sm bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white">
+        <span className="-ml-[3.4%] block w-[102.4%] rounded-sm bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white">
           <span className="text-ss-cyan">✦ </span>
           {props.title}
         </span>
         {props.subtitle !== undefined && props.subtitle !== '' && (
-          <span className="mx-auto mt-0.5 block w-fit max-w-full truncate rounded-sm bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
+          <span className="mt-0.5 ml-[2%] block w-[96%] truncate rounded-sm bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
             {props.subtitle}
           </span>
         )}

@@ -33,7 +33,8 @@ export type StoryCardTone = 'default' | 'locked'
 
 /**
  * 章节海报卡（对齐游戏选章样式）：图片铺满卡面（自带白框即描边）+ 右上编号星饰 +
- * 图片下部悬浮「章名深蓝胶囊 / ✦标题深蓝底白字条 / 副题白底条」叠放；无图时为渐变占位。
+ * 图片下部悬浮「章名深蓝斜切条 / ✦标题深蓝斜切条 / 副题白斜切条」（skewX 复刻
+ * 游戏白模 db_chapter_title_1 形状）；无图时为渐变占位。
  */
 export function StoryCard(props: {
   no: string
@@ -69,18 +70,22 @@ export function StoryCard(props: {
         </span>
       </div>
       {/* 文字叠层：悬浮于图片下部（不贴底，副题下方仍露图片，对齐游戏选章）；
-          章名深蓝胶囊白字、标题深蓝底白字条（✦ 青色前缀）、副题白底深字条卡内居中 */}
+          三条均为游戏同款斜切条形状（db_chapter_title_1 白模为 / 向斜切圆角端块，
+          此处按 SectionBar 惯例以 skewX(-10deg) 复刻形状），章名/标题深蓝底白字
+          （✦ 青色前缀），副题白底深字卡内居中 */}
       <span className="absolute inset-x-1.5 bottom-[12%] block">
-        <span className="mb-1 block w-fit rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white">
-          {props.chapter}
+        <span className="mb-1 block w-fit rounded-sm bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white [transform:skewX(-10deg)]">
+          <span className="block [transform:skewX(10deg)]">{props.chapter}</span>
         </span>
-        <span className="block w-fit bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white">
-          <span className="text-ss-cyan">✦ </span>
-          {props.title}
+        <span className="block w-fit rounded-sm bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white [transform:skewX(-10deg)]">
+          <span className="block [transform:skewX(10deg)]">
+            <span className="text-ss-cyan">✦ </span>
+            {props.title}
+          </span>
         </span>
         {props.subtitle !== undefined && props.subtitle !== '' && (
-          <span className="mx-auto mt-0.5 block w-fit max-w-full truncate bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
-            {props.subtitle}
+          <span className="mx-auto mt-0.5 block w-fit max-w-full truncate rounded-sm bg-white px-2 py-0.5 text-xs text-ss-ink-soft [transform:skewX(-10deg)]">
+            <span className="block [transform:skewX(10deg)]">{props.subtitle}</span>
           </span>
         )}
       </span>

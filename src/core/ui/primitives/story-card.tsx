@@ -33,8 +33,7 @@ export type StoryCardTone = 'default' | 'locked'
 
 /**
  * 章节海报卡（对齐游戏选章样式）：图片铺满卡面（自带白框即描边）+ 右上编号星饰 +
- * 图片下部悬浮「章名深蓝斜切条 / ✦标题深蓝斜切条 / 副题白斜切条」（skewX 复刻
- * 游戏白模 db_chapter_title_1 形状）；无图时为渐变占位。
+ * 图片下部悬浮「章号白条 / 章名深蓝条（✦ 青色前缀）/ 副题白条」；无图时为渐变占位。
  */
 export function StoryCard(props: {
   no: string
@@ -79,25 +78,22 @@ export function StoryCard(props: {
           </span>
         </span>
       </div>
-      {/* 文字叠层：悬浮于图片下部（不贴底，副题下方仍露图片，对齐游戏选章）；
-          三条均为游戏同款斜切条形状（db_chapter_title_1 白模为 / 向斜切圆角端块，
-          此处按 SectionBar 惯例以 skewX(-10deg) 复刻形状）。配色对齐游戏 prefab
-          （ui_mainlineex/StoryChapterPanel）：章号 = 白底深字条 db_chapter_title_1
-          （文字 #263C78）、章名 = 深蓝底白字条 db_chapter_title_2 + 青色 ✦、
-          副题 = 白底深字条 db_chapter_title_4 */}
+      {/* 文字叠层：悬浮于图片下部（不贴底，副题下方仍露图片，对齐游戏选章）。
+          配色与形状对齐游戏 prefab（ui_mainlineex/StoryChapterPanel）：章号 = 白底深字条
+          db_chapter_title_1（文字 #263C78）、章名 = 深蓝底白字条 db_chapter_title_2 + 青色 ✦、
+          副题 = 白底深字条 db_chapter_title_4。四条素材在 prefab 中 localEulerAngles.z 均为 0、
+          db_chapter_title_1 网格为正交矩形，故此处用水平矩形（不再 skewX）*/}
       <span className="absolute inset-x-1.5 bottom-[12%] block">
-        <span className="mb-1 block w-fit rounded-sm bg-white px-2.5 py-0.5 text-xs font-bold text-ss-primary-ink [transform:skewX(-10deg)]">
-          <span className="block [transform:skewX(10deg)]">{props.chapter}</span>
+        <span className="mb-1 block w-fit rounded-sm bg-white px-2.5 py-0.5 text-xs font-bold text-ss-primary-ink">
+          {props.chapter}
         </span>
-        <span className="block w-fit rounded-sm bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white [transform:skewX(-10deg)]">
-          <span className="block [transform:skewX(10deg)]">
-            <span className="text-ss-cyan">✦ </span>
-            {props.title}
-          </span>
+        <span className="block w-fit rounded-sm bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white">
+          <span className="text-ss-cyan">✦ </span>
+          {props.title}
         </span>
         {props.subtitle !== undefined && props.subtitle !== '' && (
-          <span className="mx-auto mt-0.5 block w-fit max-w-full truncate rounded-sm bg-white px-2 py-0.5 text-xs text-ss-ink-soft [transform:skewX(-10deg)]">
-            <span className="block [transform:skewX(10deg)]">{props.subtitle}</span>
+          <span className="mx-auto mt-0.5 block w-fit max-w-full truncate rounded-sm bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
+            {props.subtitle}
           </span>
         )}
       </span>

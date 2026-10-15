@@ -33,7 +33,7 @@ export type StoryCardTone = 'default' | 'locked'
 
 /**
  * 章节海报卡（对齐游戏选章样式）：图片铺满卡面（自带白框即描边）+ 右上编号星饰 +
- * 图片下部「章名胶囊 / ✦标题白条 / 副题白条」三层贴边叠放；无图时为渐变占位。
+ * 图片下部悬浮「章名深蓝胶囊 / ✦标题深蓝底白字条 / 副题白底条」叠放；无图时为渐变占位。
  */
 export function StoryCard(props: {
   no: string
@@ -61,25 +61,25 @@ export function StoryCard(props: {
         ) : (
           <div className="size-full bg-gradient-to-b from-ss-deep-2 to-ss-deep" />
         )}
-        <span className="absolute right-1.5 top-1 flex items-end gap-1 text-4xl font-black leading-none text-white drop-shadow">
+        <span className="absolute right-1.5 top-1 flex items-start gap-0.5 text-4xl font-black leading-none text-white drop-shadow">
           {props.no}
-          <span className="mb-1 text-xs" aria-hidden>
+          <span className="text-xs" aria-hidden>
             ✦
           </span>
         </span>
       </div>
-      {/* 文字叠层：压在图片下部、整体左右内缩（不贴卡缘，白条位于白框内侧，对齐游戏选章）；
-          章名胶囊深蓝底白字（游戏选章样式），胶囊与标题条之间留空隙，标题条与副题条无缝 */}
-      <span className="absolute inset-x-1.5 bottom-0 block">
-        <span className="mb-1.5 block w-fit rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white">
+      {/* 文字叠层：悬浮于图片下部（不贴底，副题下方仍露图片，对齐游戏选章）；
+          章名深蓝胶囊白字、标题深蓝底白字条（✦ 青色前缀）、副题白底深字条卡内居中 */}
+      <span className="absolute inset-x-1.5 bottom-[12%] block">
+        <span className="mb-1 block w-fit rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white">
           {props.chapter}
         </span>
-        <span className="block bg-white px-2 py-1 text-sm font-bold text-ss-primary-ink">
+        <span className="block w-fit bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white">
           <span className="text-ss-cyan">✦ </span>
           {props.title}
         </span>
         {props.subtitle !== undefined && props.subtitle !== '' && (
-          <span className="block truncate bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
+          <span className="mx-auto mt-0.5 block w-fit max-w-full truncate bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
             {props.subtitle}
           </span>
         )}

@@ -43,9 +43,14 @@ export function StoryCard(props: {
   subtitle?: string
   imageUrl?: string | null
   locked?: boolean
+  selected?: boolean
   className?: string
   onClick?: () => void
 }) {
+  // 选中态：多层 drop-shadow 沿图片透明轮廓（素材自带白框）发光，而非 div 方框
+  const selectedGlow = props.selected
+    ? '[filter:drop-shadow(0_0_1px_var(--color-ss-cyan))_drop-shadow(0_0_3px_var(--color-ss-cyan))_drop-shadow(0_0_6px_var(--color-ss-cyan))]'
+    : ''
   return (
     <button
       type="button"
@@ -58,9 +63,14 @@ export function StoryCard(props: {
       {/* 图片原生比例 416:616，无背景纯图片（contain 留空透明）；渐变仅作无图 fallback */}
       <div className="aspect-[416/616] w-full">
         {props.imageUrl !== undefined && props.imageUrl !== null ? (
-          <img src={props.imageUrl} alt="" loading="lazy" className="size-full object-contain" />
+          <img
+            src={props.imageUrl}
+            alt=""
+            loading="lazy"
+            className={cn('size-full object-contain', selectedGlow)}
+          />
         ) : (
-          <div className="size-full bg-gradient-to-b from-ss-deep-2 to-ss-deep" />
+          <div className={cn('size-full bg-gradient-to-b from-ss-deep-2 to-ss-deep', selectedGlow)} />
         )}
         <span className="absolute right-1.5 top-1 flex items-start gap-0.5 text-4xl font-black leading-none text-white drop-shadow">
           {props.no}

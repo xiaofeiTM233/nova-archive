@@ -61,17 +61,17 @@ export function StoryCard(props: {
         ) : (
           <div className="size-full bg-gradient-to-b from-ss-deep-2 to-ss-deep" />
         )}
-        <span className="absolute right-1.5 top-1 flex items-end gap-1 text-4xl font-black leading-none text-white [text-shadow:0_2px_6px_rgb(29_58_128/0.65),0_1px_1px_rgb(29_58_128/0.55)]">
+        <span className="absolute right-1.5 top-1 flex items-end gap-1 text-4xl font-black leading-none text-white drop-shadow">
           {props.no}
-          <span className="mb-1 text-xs [text-shadow:0_1px_3px_rgb(29_58_128/0.65)]" aria-hidden>
+          <span className="mb-1 text-xs" aria-hidden>
             ✦
           </span>
         </span>
       </div>
       {/* 文字叠层：压在图片下部、整体左右内缩（不贴卡缘，白条位于白框内侧，对齐游戏选章）；
-          胶囊与标题条之间留空隙，标题条与副题条无缝 */}
+          章名胶囊深蓝底白字（游戏选章样式），胶囊与标题条之间留空隙，标题条与副题条无缝 */}
       <span className="absolute inset-x-1.5 bottom-0 block">
-        <span className="mb-1.5 block w-fit rounded-pill bg-white px-2.5 py-0.5 text-xs font-bold text-ss-primary-ink">
+        <span className="mb-1.5 block w-fit rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white">
           {props.chapter}
         </span>
         <span className="block bg-white px-2 py-1 text-sm font-bold text-ss-primary-ink">
@@ -79,7 +79,7 @@ export function StoryCard(props: {
           {props.title}
         </span>
         {props.subtitle !== undefined && props.subtitle !== '' && (
-          <span className="block truncate bg-white/85 px-2 py-0.5 text-xs text-ss-ink-soft">
+          <span className="block truncate bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
             {props.subtitle}
           </span>
         )}

@@ -76,16 +76,16 @@
 ## 7. 修正记录（对照游戏特写）
 
 - **章节海报卡 StoryCard**（对照 20-52-21 截图 + 解包 StoryChapter 素材重做，2026-10-15）：
-  默认=chapter_stage 插画（416:616）+ 右上编号白字 + Star_01 星饰素材（CSS 白化+发光+`animate-star-twinkle` 闪烁）
+  常态=chapter_stage 纯插画（**游戏 back 动画证据：imglight_1/imglight_2/imgline 全程为 0，
+  常态无任何辉光/线框/选中特效**）+ 右上编号白字 + Star_01 星饰素材（CSS 白化+发光+`animate-star-twinkle` 闪烁）
   + 下部左对齐按内容宽三层：章名**深蓝胶囊白字**、✦白底标题条、白底副题条（文字层为游戏 UI 既有元素，保留）；
-  **辉光底/线框非默认展示且不做 hover 特效（用户拍板：只移除自创点击特效，文字层保留）**——
-  点击时辉光底+霓虹线框闪现后淡出（`animate-flash-out` 0.55s，
-  对应游戏 setout 里 imglight_1/imgline 亮起→灭）；锁定态=goLock：50% 暗层 + Lock 开口锁素材（青色光晕）。
-  **两种规格（游戏原生，2026-10-15 用户指出）**：rect=普通章（Light_01/Line_01 矩形，插画 416:616）、
-  arch=特别篇（Light_02/Line_02 拱顶形，插画 chapter_stage_SP1 390:667）；MainlinePage 按
-  `c.image === 'chapter_stage_SP1'` 判定 arch。
+  **点击时**辉光底+霓虹线框闪现后淡出（`animate-flash-out` 0.55s，对应游戏 setout 里
+  imglight_1/imgline 亮起→灭）；锁定态=goLock：50% 暗层 + Lock 开口锁素材（青色光晕）。
+  **等高排列（游戏横向列表，宽度由比例推出）**：rect=普通章（Light_01/Line_01 矩形，插画 416:616）、
+  arch=特别篇（Light_02/Line_02 拱顶形，插画 chapter_stage_SP1 390:667，更窄）；
+  MainlinePage 按 `c.image === 'chapter_stage_SP1'` 判定 arch，选中章仅 opacity 区分（无 ring 等自创特效）。
   素材均经 `enneadAssetUrl('StoryChapter_Xxx')` 直连 api.ennead.cc；
-  其余素材（Txt_01 条饰/Light_02 拱形光/Line_02 拱形框/Particle 粒子/db_stage_story_* 精灵图）同样可直连调用备用。
+  其余素材（Txt_01 条饰/Particle 粒子/db_stage_story_* 精灵图）同样可直连调用备用。
 
 - **拓扑节点**（对照 01B/BT03 特写重做）：白卡=剧情（大号加粗编号 + 蓝色文档图标 + 深蓝标题）、
   青渐变卡=战斗（白字 + 交叉剑图标）；两态右侧均为**贴右缘的双层填充雪佛龙**（方向暗示），

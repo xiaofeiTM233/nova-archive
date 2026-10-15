@@ -33,13 +33,13 @@ export function Chip(props: { label: string; value?: string; className?: string 
 }
 
 /**
- * 章节海报卡（对齐游戏选章渲染）：默认=chapter_stage 插画
- * + 右上编号白字 + Star_01 星饰（白化发光、闪烁循环）
+ * 章节海报卡（对齐游戏选章渲染）：常态=chapter_stage 纯插画（游戏 back 动画中
+ * imglight/imgline 全为 0，无任何常态特效）+ 右上编号白字 + Star_01 星饰（白化发光、闪烁循环）
  * + 下部「深蓝章名胶囊（白字）/ ✦标题白条 / 副题白条」左对齐按内容宽叠放；
- * 点击时辉光闪现（对应游戏 setout：辉光底外扩一圈 + 霓虹线框闪光后淡出）；
+ * 点击时辉光闪现（对应游戏 setout：辉光底外扩一圈 + 霓虹线框亮起后淡出）；
  * 锁定态对齐游戏 goLock 结构：50% 暗层 + Lock 开口锁素材（青色光晕）。
- * 两种规格（游戏原生）：rect=普通章（Light_01/Line_01 矩形 416:616），
- * arch=特别篇（Light_02/Line_02 拱顶 390:667，配 chapter_stage_SP1）。
+ * 等高排列（游戏横向列表）：高度固定，宽度由规格比例推出——
+ * rect=普通章（Light_01/Line_01 矩形 416:616），arch=特别篇（Light_02/Line_02 拱顶 390:667）。
  */
 export function StoryCard(props: {
   no: string
@@ -47,7 +47,7 @@ export function StoryCard(props: {
   title: string
   subtitle?: string
   imageUrl?: string | null
-  /** 卡片规格：rect=普通章（默认），arch=特别篇拱形 */
+  /** 卡片规格：rect=普通章（默认），arch=特别篇拱形（更窄） */
   variant?: 'rect' | 'arch'
   locked?: boolean
   className?: string
@@ -65,15 +65,13 @@ export function StoryCard(props: {
         props.onClick?.()
       }}
       className={cn(
-        'group relative block w-44 text-left shadow-game transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-ss-cyan',
+        'relative block h-64 text-left shadow-game focus-visible:outline-2 focus-visible:outline-ss-cyan',
         props.className,
       )}
+      style={{ aspectRatio: arch ? '390 / 667' : '416 / 616' }}
     >
-      {/* 卡面插画：rect 原生比例 416:616 / arch 拱形 390:667；渐变仅作无图 fallback */}
-      <div
-        className="relative w-full overflow-hidden"
-        style={{ aspectRatio: arch ? '390 / 667' : '416 / 616' }}
-      >
+      {/* 卡面插画铺满卡面；渐变仅作无图 fallback */}
+      <div className="absolute inset-0 overflow-hidden">
         {props.imageUrl !== undefined && props.imageUrl !== null ? (
           <img src={props.imageUrl} alt="" loading="lazy" className="size-full object-cover" />
         ) : (

@@ -96,10 +96,7 @@ export function MainlinePage() {
                     imageUrl={c.image !== undefined ? enneadAssetUrl(c.image) : null}
                     variant={c.image === 'chapter_stage_SP1' ? 'arch' : 'rect'}
                     onClick={() => setChapter(i)}
-                    className={
-                      'shrink-0 ' +
-                      (i === activeIdx ? 'ring-2 ring-ss-cyan ring-offset-2 ring-offset-ss-deep' : 'opacity-90')
-                    }
+                    className={'shrink-0 ' + (i === activeIdx ? '' : 'opacity-80')}
                   />
                 ))}
               </div>

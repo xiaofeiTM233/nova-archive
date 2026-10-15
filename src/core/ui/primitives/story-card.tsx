@@ -61,9 +61,9 @@ export function StoryCard(props: {
         ) : (
           <div className="size-full bg-gradient-to-b from-ss-deep-2 to-ss-deep" />
         )}
-        <span className="absolute right-1.5 top-1 flex items-end gap-1 text-4xl font-black leading-none text-white drop-shadow">
+        <span className="absolute right-1.5 top-1 flex items-end gap-1 text-4xl font-black leading-none text-white [text-shadow:0_2px_6px_rgb(29_58_128/0.65),0_1px_1px_rgb(29_58_128/0.55)]">
           {props.no}
-          <span className="mb-1 text-xs" aria-hidden>
+          <span className="mb-1 text-xs [text-shadow:0_1px_3px_rgb(29_58_128/0.65)]" aria-hidden>
             ✦
           </span>
         </span>

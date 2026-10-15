@@ -75,13 +75,14 @@
 
 ## 7. 修正记录（对照游戏特写）
 
-- **章节海报卡 StoryCard**（对照 20-52-21 截图 + 解包 StoryChapter 动画重做，2026-10-15）：
-  右上大编号白字 + 小星饰（`animate-star-twinkle` 闪烁循环，对应游戏 fx/star）；hover 白色高光光扫
-  （`animate-sheen`，对应 imgline/imglight 高光线）；下部三层左对齐按内容宽——
-  章名**深蓝胶囊白字**（非白底）、✦白底标题条、白底副题条；锁定态对齐游戏 goLock 结构：
-  50% 暗层 + 开口锁图标（ennead 素材 `StoryChapter_Lock`，青色光晕）+「未解锁」文字。
-  游戏选章卡特效素材（Line/Light/Lock/Star/Txt/Particle）均可经
-  `enneadAssetUrl('StoryChapter_Xxx')` 直连 api.ennead.cc 调用。
+- **章节海报卡 StoryCard**（对照 20-52-21 截图 + 解包 StoryChapter 素材重做，2026-10-15）：
+  卡片由 StoryChapter 特效素材真实渲染（全部经 `enneadAssetUrl` 直连 api.ennead.cc）：
+  Light_01 青色辉光底（外扩一圈 opacity-50，四周露淡青光边）→ chapter_stage 插画（416:616）
+  → Line_01 霓虹线框叠加卡面 → 右上编号白字 + Star_01 星饰素材（CSS 白化+发光+`animate-star-twinkle` 闪烁）
+  → hover 光扫 `animate-sheen` → 下部左对齐按内容宽三层：章名**深蓝胶囊白字**、✦白底标题条、
+  **Txt_01 副题条底图**（右端自带 ••• 渐隐装饰）+ 文字叠加；锁定态对齐 goLock：
+  50% 暗层 + Lock 开口锁素材（青色光晕）+「未解锁」文字。
+  其余素材（Light_02 拱形光/Line_02 拱形框/Particle 粒子/db_stage_story_* 精灵图）同样可直连调用备用。
 
 - **拓扑节点**（对照 01B/BT03 特写重做）：白卡=剧情（大号加粗编号 + 蓝色文档图标 + 深蓝标题）、
   青渐变卡=战斗（白字 + 交叉剑图标）；两态右侧均为**贴右缘的双层填充雪佛龙**（方向暗示），

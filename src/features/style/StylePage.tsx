@@ -107,9 +107,9 @@ export function StylePage() {
       <GamePanel className="p-4">
         <h3 className="mb-3 text-sm font-bold text-ss-ink-strong">章节海报卡</h3>
         <div className="flex flex-wrap gap-4">
-          <StoryCard imageUrl={null} />
-          <StoryCard />
-          <StoryCard locked />
+          <StoryCard no="07" chapter="第七章" title="示例篇章" subtitle="尾声·示例副题" />
+          <StoryCard no="08" chapter="第八章" title="另一篇章" subtitle="12 示例" />
+          <StoryCard no="09" chapter="第九章" title="锁定篇章" locked />
         </div>
       </GamePanel>
       <GamePanel className="p-4">

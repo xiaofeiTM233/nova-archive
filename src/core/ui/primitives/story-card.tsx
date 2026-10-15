@@ -33,14 +33,17 @@ export function Chip(props: { label: string; value?: string; className?: string 
 }
 
 /**
- * 章节海报卡（对齐游戏选章渲染，仅保留 StoryChapter 素材支持的样式）：
- * 默认=chapter_stage 插画（416:616）+ 右上 Star_01 星饰（白化发光、闪烁循环）；
+ * 章节海报卡（对齐游戏选章渲染）：默认=chapter_stage 插画（416:616）
+ * + 右上编号白字 + Star_01 星饰（白化发光、闪烁循环）
+ * + 下部「深蓝章名胶囊（白字）/ ✦标题白条 / 副题白条」左对齐按内容宽叠放；
  * 点击时辉光闪现（对应游戏 setout：Light_01 辉光底外扩一圈 + Line_01 霓虹线框闪光后淡出）；
  * 锁定态对齐游戏 goLock 结构：50% 暗层 + Lock 开口锁素材（青色光晕）。
  */
 export function StoryCard(props: {
-  /** 原生悬停提示（章名），不做可见渲染 */
-  title?: string
+  no: string
+  chapter: string
+  title: string
+  subtitle?: string
   imageUrl?: string | null
   locked?: boolean
   className?: string
@@ -51,7 +54,6 @@ export function StoryCard(props: {
   return (
     <button
       type="button"
-      title={props.title}
       onClick={() => {
         setFlash(true)
         window.setTimeout(() => setFlash(false), 600)
@@ -69,13 +71,16 @@ export function StoryCard(props: {
         ) : (
           <div className="size-full bg-gradient-to-b from-ss-deep-2 to-ss-deep" />
         )}
-        {/* 星饰（游戏 fx/star → Star_01 素材）：白化 + 发光 + 闪烁循环 */}
-        <img
-          src={enneadAssetUrl('StoryChapter_Star_01')}
-          alt=""
-          aria-hidden
-          className="absolute right-2 top-2 w-2.5 animate-star-twinkle [filter:brightness(0)_invert(1)_drop-shadow(0_0_3px_rgb(255_255_255/0.9))]"
-        />
+        <span className="absolute right-1.5 top-1 flex items-end gap-1 text-4xl font-black leading-none text-white drop-shadow">
+          {props.no}
+          {/* 星饰（游戏 fx/star → Star_01 素材）：白化 + 发光 + 闪烁循环 */}
+          <img
+            src={enneadAssetUrl('StoryChapter_Star_01')}
+            alt=""
+            aria-hidden
+            className="mb-1.5 w-2.5 animate-star-twinkle [filter:brightness(0)_invert(1)_drop-shadow(0_0_3px_rgb(255_255_255/0.9))]"
+          />
+        </span>
       </div>
       {/* 点击闪光（游戏 setout）：辉光底（imglight_1，外扩一圈）+ 霓虹线框（imgline）亮起后淡出 */}
       {flash && (
@@ -94,6 +99,21 @@ export function StoryCard(props: {
           />
         </>
       )}
+      {/* 文字叠层：压在图片下部、左对齐按内容宽；胶囊与标题条之间留空隙，标题条与副题条无缝 */}
+      <span className="absolute inset-x-2 bottom-1.5 flex flex-col items-start">
+        <span className="mb-1.5 rounded-pill bg-ss-primary-deep px-2.5 py-0.5 text-xs font-bold text-white">
+          {props.chapter}
+        </span>
+        <span className="bg-white px-2 py-1 text-sm font-bold text-ss-primary-ink">
+          <span className="text-ss-cyan">✦ </span>
+          {props.title}
+        </span>
+        {props.subtitle !== undefined && props.subtitle !== '' && (
+          <span className="max-w-full truncate bg-white/85 px-2 py-0.5 text-xs text-ss-ink-soft">
+            {props.subtitle}
+          </span>
+        )}
+      </span>
       {/* 锁定态（游戏 goLock：暗层 0.5 + imgLock 开口锁 + 光晕） */}
       {props.locked === true && (
         <span className="absolute inset-0 grid place-items-center bg-ss-deep/50">

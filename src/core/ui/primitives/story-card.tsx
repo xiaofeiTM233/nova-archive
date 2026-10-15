@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import { cn } from '@/lib/cn'
 import { enneadAssetUrl } from '@/core/assets/cdn'
 
@@ -32,8 +34,8 @@ export function Chip(props: { label: string; value?: string; className?: string 
 
 /**
  * 章节海报卡（对齐游戏选章渲染，仅保留 StoryChapter 素材支持的样式）：
- * Light_01 青色辉光底（外扩一圈 opacity-50 露淡青光边）→ chapter_stage 插画（416:616）
- * → Line_01 霓虹线框叠加卡面 → 右上 Star_01 星饰（白化发光、闪烁循环）；
+ * 默认=chapter_stage 插画（416:616）+ 右上 Star_01 星饰（白化发光、闪烁循环）；
+ * 点击时辉光闪现（对应游戏 setout：Light_01 辉光底外扩一圈 + Line_01 霓虹线框闪光后淡出）；
  * 锁定态对齐游戏 goLock 结构：50% 暗层 + Lock 开口锁素材（青色光晕）。
  */
 export function StoryCard(props: {
@@ -44,24 +46,22 @@ export function StoryCard(props: {
   className?: string
   onClick?: () => void
 }) {
+  // 点击闪光（游戏 setout：imgline/imglight 亮起后淡出）
+  const [flash, setFlash] = useState(false)
   return (
     <button
       type="button"
       title={props.title}
-      onClick={props.onClick}
+      onClick={() => {
+        setFlash(true)
+        window.setTimeout(() => setFlash(false), 600)
+        props.onClick?.()
+      }}
       className={cn(
         'group relative block w-44 text-left shadow-game transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-ss-cyan',
         props.className,
       )}
     >
-      {/* 辉光底（游戏 imglight_1）：外扩一圈，四周露出淡青光边 */}
-      <img
-        src={enneadAssetUrl('StoryChapter_Light_01')}
-        alt=""
-        loading="lazy"
-        aria-hidden
-        className="absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] object-cover opacity-50"
-      />
       {/* 卡面插画：原生比例 416:616；渐变仅作无图 fallback */}
       <div className="relative aspect-[416/616] w-full overflow-hidden">
         {props.imageUrl !== undefined && props.imageUrl !== null ? (
@@ -77,14 +77,23 @@ export function StoryCard(props: {
           className="absolute right-2 top-2 w-2.5 animate-star-twinkle [filter:brightness(0)_invert(1)_drop-shadow(0_0_3px_rgb(255_255_255/0.9))]"
         />
       </div>
-      {/* 霓虹线框（游戏 imgline）：叠加卡面 */}
-      <img
-        src={enneadAssetUrl('StoryChapter_Line_01')}
-        alt=""
-        loading="lazy"
-        aria-hidden
-        className="pointer-events-none absolute inset-0 size-full object-cover"
-      />
+      {/* 点击闪光（游戏 setout）：辉光底（imglight_1，外扩一圈）+ 霓虹线框（imgline）亮起后淡出 */}
+      {flash && (
+        <>
+          <img
+            src={enneadAssetUrl('StoryChapter_Light_01')}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute -inset-1 h-[calc(100%+8px)] w-[calc(100%+8px)] animate-flash-out object-cover"
+          />
+          <img
+            src={enneadAssetUrl('StoryChapter_Line_01')}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute inset-0 size-full animate-flash-out object-cover"
+          />
+        </>
+      )}
       {/* 锁定态（游戏 goLock：暗层 0.5 + imgLock 开口锁 + 光晕） */}
       {props.locked === true && (
         <span className="absolute inset-0 grid place-items-center bg-ss-deep/50">

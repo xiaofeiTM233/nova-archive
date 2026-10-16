@@ -78,27 +78,26 @@ export function StoryCard(props: {
           </span>
         </span>
       </div>
-      {/* 文字叠层：悬浮于图片下部（不贴底，副题下方仍露图片，对齐游戏选章）。
-          配色与形状对齐游戏 prefab（ui_mainlineex/StoryChapterPanel）：章号 = 白底深字条
-          db_chapter_title_1（文字 #263C78）、章名 = 深蓝底白字条 db_chapter_title_2 + 青色 ✦、
-          副题 = 白底深字条 db_chapter_title_4。四条素材在 prefab 中 localEulerAngles.z 均为 0、
-          db_chapter_title_1 网格为正交矩形，故此处用水平矩形（不再 skewX）。
-          尺寸按 prefab 实测比例（卡 414×600）：章号条左内缩 19/414≈5%、章名条宽 424/414≈102%
-          两侧微出界、副题条左起 8.5/414≈2% 宽 397/414≈96%。*/}
-      <span className="absolute inset-x-0 bottom-[6.5%] block">
-        <span className="mb-1 ml-[5%] block w-fit rounded-sm bg-white px-2.5 py-0.5 text-xs font-bold text-ss-primary-ink">
-          {props.chapter}
-        </span>
-        <span className="-ml-[3.4%] block w-[102.4%] rounded-sm bg-ss-primary-deep px-2 py-1 text-sm font-bold text-white">
-          <span className="text-ss-cyan">✦ </span>
-          {props.title}
-        </span>
-        {props.subtitle !== undefined && props.subtitle !== '' && (
-          <span className="mt-0.5 ml-[2%] block w-[96%] truncate rounded-sm bg-white px-2 py-0.5 text-xs text-ss-ink-soft">
-            {props.subtitle}
-          </span>
-        )}
+      {/* 文字叠层：三条按游戏 prefab（ui_mainlineex/StoryChapterPanel，卡 414×600）实测比例复刻。
+          章号 = db_chapter_title_1 白条：左内缩 19/414≈4.6%、高 41/600≈6.9%、白底、字 #263C78；
+          章名 = db_chapter_title_2 深蓝条：左缘出界 14/414≈3.4%、总宽 424/414≈102%，但素材右端
+                alpha 由 255 线性渐隐到 0（实测 x=0~31% 实心）→ 用水平渐变复刻右侧淡出；
+          副题 = db_chapter_title_3 白条：左 73/414≈17.6%、宽 329/414≈79.4%、高 36/600≈6%。
+          字号按卡高换算（素材原字号 28/40/24 @ 600 卡高 → 12/17/10px）。*/}
+      <span className="absolute bottom-[25.5%] left-[4.6%] flex h-[6.9%] w-fit items-center rounded-sm bg-white px-3 text-[12px] font-bold text-ss-primary-ink">
+        {props.chapter}
       </span>
+      <span className="absolute -left-[3.4%] bottom-[13.5%] flex h-[11.3%] w-[102.4%] items-center rounded-sm bg-[linear-gradient(90deg,var(--color-ss-primary-deep)_28%,transparent_99%)] pl-2 text-[17px] font-bold text-white">
+        <span className="text-[12px] text-ss-cyan" aria-hidden>
+          ✦
+        </span>
+        <span className="ml-1 truncate">{props.title}</span>
+      </span>
+      {props.subtitle !== undefined && props.subtitle !== '' && (
+        <span className="absolute bottom-[9.1%] left-[17.6%] flex h-[6%] w-[79.4%] items-center rounded-sm bg-white pl-2 text-[10px] text-ss-ink-soft">
+          <span className="truncate">{props.subtitle}</span>
+        </span>
+      )}
       {props.locked === true && (
         <span className="absolute inset-0 grid place-items-center bg-ss-deep/60 text-white">
           <svg viewBox="0 0 24 24" className="size-7" aria-hidden>

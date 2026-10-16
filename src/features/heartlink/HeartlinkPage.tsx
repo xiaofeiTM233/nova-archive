@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
-import { PhoneTabBar } from '@/core/ui/primitives/phone-tabbar'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
 import { PhoneChoicePanel } from '@/core/ui/primitives/phone-choice'
@@ -108,7 +107,7 @@ export function HeartlinkPage() {
       </div>
       <div className="flex flex-wrap items-start gap-6">
         {/* 会话列表 */}
-        <PhoneFrame footer={<PhoneTabBar />}>
+        <PhoneFrame>
           <div className="flex shrink-0 items-center justify-between bg-ss-tint-deep px-4 py-2.5">
             <span className="text-base font-bold text-ss-ink-strong">通讯</span>
             <span className="text-xs font-bold tracking-[0.2em] text-ss-ink-faint/70">

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 文本规则 —— 对齐 reference/upstream-archive/text_rules.py 的职责子集。
  *
  * - decodeBytes：词法层把 \ddd 还原成了单字节字符，这里做 latin-1 → UTF-8 重解码。
@@ -35,8 +35,11 @@ export const MARKER_LINE_BREAK = '==RT=='
 export const MARKER_PAUSE = '==W=='
 export const MARKER_PLAYER_NAME = '==PLAYER_NAME=='
 
-/** 非入日志帧前缀（动画帧折叠用）。⚠️ 推测值，Phase 1 对拍确认。 */
-export const NONLOG_PREFIX = '==NOT_IN_LOG=='
+/**
+ * 非入日志帧前缀（动画帧折叠用）。实测值：stm08_18_b 里 57 帧淡入序列全部以
+ * `_NOT_IN_LOG_` 开头（下划线包夹，没有 `==`），此前猜测的 `==NOT_IN_LOG==` 认不出。
+ */
+export const NONLOG_PREFIX = '_NOT_IN_LOG_'
 
 /** 去掉引擎标记，得到纯文本（==RT==→换行，==W==→删除，占位符保留语义）。 */
 export function plainText(s: string): string {

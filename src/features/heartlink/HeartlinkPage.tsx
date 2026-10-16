@@ -6,7 +6,7 @@ import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
-import { PhoneChoicePanel } from '@/core/ui/primitives/phone-choice'
+import { PhoneChoicePanel, TypingBubble } from '@/core/ui/primitives/phone-choice'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useSexWordsSync, useStory, useSpeakers } from '@/features/library/useLibrary'
@@ -20,7 +20,7 @@ import {
   sessionStep,
   type PlaybackSession,
 } from '@/core/player/session'
-import type { PlayerContext, PlayerEvent } from '@/core/player/interpreter'
+import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 
@@ -335,8 +335,19 @@ function splitTopics(
   playerName: string,
 ): HeartlinkTopic[] {
   const starts: number[] = []
+  // 选项块内部的 SetGroupId 不作切点：否则会把一个选项块拦腰切断，
+  // 解释器找不到 ChoiceEnd 会丢分支内容（pm11701 / pm14101 实测存在这种写法）
+  const openGroups: string[] = []
   commands.forEach((c, i) => {
-    if (c.cmd === 'SetGroupId') starts.push(i)
+    if (c.cmd === 'SetPhoneMsgChoiceBegin') {
+      openGroups.push(String(c.param[0] ?? ''))
+    } else if (c.cmd === 'SetPhoneMsgChoiceEnd') {
+      const g = String(c.param[0] ?? '')
+      const k = openGroups.indexOf(g)
+      if (k >= 0) openGroups.splice(k, 1)
+    } else if (c.cmd === 'SetGroupId' && openGroups.length === 0) {
+      starts.push(i)
+    }
   })
   const bounds = starts.length > 0 ? starts : [0]
   return bounds.map((start, k) => {
@@ -447,6 +458,29 @@ function ChatFlow(props: {
 
   // 命令流已按话题切片传入，播到段末即结束；不会跨到下一个话题
   const canAdvance = !session.finished && session.pendingChoice === null
+
+  // 下一个停点事件（advance 为纯函数，可安全预览）
+  const nextEvent = useMemo(
+    () =>
+      session.pendingChoice !== null || session.finished
+        ? null
+        : advance(commands, skip, ctx, session.snap).events[0],
+    [commands, skip, ctx, session],
+  )
+
+  // 「正在输入…」中间态：等玩家操作时，按下一条消息的发送方决定气泡落在哪一侧
+  const typingSide: 'recv' | 'send' | null = session.finished
+    ? null
+    : session.pendingChoice !== null || nextEvent?.kind === 'choice'
+      ? 'send'
+      : nextEvent?.kind === 'talk'
+        ? nextEvent.speakerId !== undefined && props.playerSpeakers.has(nextEvent.speakerId)
+          ? 'send'
+          : 'recv'
+        : null
+  // 自动播放途中不显示（避免闪烁）；空话题的初始态也不显示
+  const showTyping =
+    typingSide !== null && !playing && history.length > 0 && session.pendingChoice === null
 
   const step = useCallback((): void => {
     setSession((s) => sessionStep(commands, skip, ctx, s))
@@ -623,11 +657,13 @@ function ChatFlow(props: {
                 // 阻止冒泡：点选项不能同时触发聊天区的「翻下一条」
                 <div
                   key={i}
-                  className="flex justify-end"
+                  className="flex flex-col items-end gap-2"
                   onClick={(e) => {
                     e.stopPropagation()
                   }}
                 >
+                  {/* 轮到玩家时先显示「正在输入…」中间态（游戏实机样式） */}
+                  <TypingBubble />
                   <PhoneChoicePanel
                     options={(b.choice?.options ?? []).map((o) => o.title)}
                     onPick={pick}
@@ -665,6 +701,12 @@ function ChatFlow(props: {
           }
           return null
         })}
+        {/* 等待操作时的「正在输入…」中间态：按下一句的发送方决定左右 */}
+        {showTyping && typingSide !== null && (
+          <div className={typingSide === 'send' ? 'flex justify-end' : 'flex justify-start'}>
+            <TypingBubble />
+          </div>
+        )}
       </div>
     </div>
   )

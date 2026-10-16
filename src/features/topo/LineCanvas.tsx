@@ -215,7 +215,11 @@ function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
       style={style}
     >
       {imageUrl !== null && (
-        <img src={imageUrl} alt="" className="mb-1.5 aspect-video w-full rounded-[5px] object-cover" />
+        /* 横幅素材（388×164）四边自带约 4px 白描边；直接 aspect-video + object-cover 只裁左右、
+           上下不裁，白边就只剩上下露出。外层加裁切容器并放大 6%，把上下白边一起裁掉 */
+        <div className="mb-1.5 aspect-video w-full overflow-hidden rounded-[5px]">
+          <img src={imageUrl} alt="" className="size-full scale-[1.06] object-cover" />
+        </div>
       )}
       <div className="flex items-baseline gap-1">
         <span className="text-sm font-black text-ss-cyan">{n.code}</span>

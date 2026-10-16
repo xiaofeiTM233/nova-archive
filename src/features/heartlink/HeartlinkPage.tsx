@@ -13,14 +13,14 @@ import { useSexWordsSync, useStory, useSpeakers } from '@/features/library/useLi
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
 import { computeSkipSet } from '@/core/passes/fold-animations'
-import type { Story } from '@/core/data/types'
+import type { Story, StoryCommand } from '@/core/data/types'
 import {
   createSession,
   sessionPick,
   sessionStep,
   type PlaybackSession,
 } from '@/core/player/session'
-import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
+import type { PlayerContext, PlayerEvent } from '@/core/player/interpreter'
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 
@@ -32,10 +32,11 @@ export function HeartlinkPage() {
   const { conversations } = useHeartlinkCatalog()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  // 话菜单（聊天头部「列表」按钮展开）
+  // 话题菜单（聊天头部按钮展开）
   const [menuOpen, setMenuOpen] = useState(false)
   const contactId = params.get('contact')
   const seq = params.get('seq')
+  const topicParam = params.get('topic')
 
   const conv = useMemo(
     () => conversations.find((c) => c.contact.id === contactId) ?? null,
@@ -69,6 +70,27 @@ export function HeartlinkPage() {
   }, [speakersQ.data, playerSpeakers, playerName])
   const story = useStory(chapter !== null ? chapter.storyId : null).data
 
+  // 当前话按 SetGroupId 切成的话题段，以及选中的那一个（一次只放一个话题）
+  const topics = useMemo(
+    () =>
+      story !== undefined && chapter !== null
+        ? splitTopics(story.commands, chapter.storyId, chapter.order, playerName)
+        : [],
+    [story, chapter, playerName],
+  )
+  const topic = useMemo(
+    () => topics.find((t) => t.no === (topicParam ?? '')) ?? topics[0] ?? null,
+    [topics, topicParam],
+  )
+  /** 只含当前话题命令的剧本（解释器不会跨话题播下去） */
+  const topicStory = useMemo(
+    () =>
+      story !== undefined && topic !== null
+        ? { ...story, commands: story.commands.slice(topic.start, topic.end) }
+        : null,
+    [story, topic],
+  )
+
   if (status !== 'ready') return <NeedSource error={error} status={status} />
 
 // __HL3__
@@ -83,7 +105,7 @@ export function HeartlinkPage() {
     )
   }
 
-  const beats = story !== undefined && conv !== null && chapter !== null
+  const beats = topicStory !== null && conv !== null && topic !== null
 
   return (
     <div className="space-y-4">
@@ -147,25 +169,25 @@ export function HeartlinkPage() {
                 name={conv.contact.name}
                 signature={conv.contact.signature ?? ''}
                 avatarUrl={assets.avgHead(conv.speakerId)}
-                order={chapter.order}
+                topicNo={topic?.no ?? ''}
                 menuOpen={menuOpen}
                 onToggleMenu={() => setMenuOpen((o) => !o)}
               />
-              {menuOpen && (
-                <ChapterMenu
+              {menuOpen && topic !== null && (
+                <TopicMenu
                   chapters={conv.chapters}
-                  current={chapter.storyId}
+                  current={chapter.order + ':' + topic.no}
                   playerName={playerName}
-                  onPick={(ch) => {
+                  onPick={(t) => {
                     setMenuOpen(false)
-                    setParams({ contact: conv.contact.id, seq: ch.order })
+                    setParams({ contact: conv.contact.id, seq: t.seq, topic: t.no })
                   }}
                 />
               )}
               {beats ? (
                 <ChatFlow
-                  key={chapter.storyId}
-                  story={story!}
+                  key={chapter.storyId + ':' + topic.no}
+                  story={topicStory!}
                   speakers={speakers}
                   playerName={playerName}
                   playerSpeakers={playerSpeakers}
@@ -189,8 +211,8 @@ function ChatHeader(props: {
   name: string
   signature: string
   avatarUrl?: string | null
-  /** 当前话序号（按钮上显示「第N话」） */
-  order: string
+  /** 当前话题号（按钮上显示「话题 N」） */
+  topicNo: string
   menuOpen: boolean
   onToggleMenu: () => void
 }) {
@@ -225,12 +247,12 @@ function ChatHeader(props: {
           <p className="truncate text-xs text-ss-ink-faint">{props.signature}</p>
         )}
       </div>
-      {/* 「列表」描边胶囊：展开该联系人的话列表（实机样式，游戏内也是用它切话题） */}
+      {/* 「列表」描边胶囊：展开该联系人的话题菜单（游戏内即用它切话题） */}
       <button
         type="button"
         onClick={props.onToggleMenu}
         aria-expanded={props.menuOpen}
-        title="切换第几话"
+        title="切换话题"
         className={
           'flex shrink-0 items-center gap-1 rounded-pill border px-2.5 py-1 text-xs font-semibold transition-colors ' +
           (props.menuOpen
@@ -246,32 +268,44 @@ function ChatHeader(props: {
             strokeLinecap="round"
           />
         </svg>
-        第{props.order}话
+        话题 {props.topicNo}
       </button>
     </div>
   )
 }
 
+/** 一个可切换的话题：所属话 + 话题号 + 命令区间 + 首句。 */
+interface HeartlinkTopic {
+  seq: string
+  /** 篇目 id（如 pm10301），用于在菜单里标注来源 */
+  pmId: string
+  no: string
+  start: number
+  end: number
+  firstLine: string
+}
+
 /**
- * 话菜单：列出该联系人的全部「第N话」，每项显示该话的第一句（游戏内列表即如此）。
- * 选中即切换到该话；头部按钮随之显示当前「第N话」。
+ * 话题菜单：列出该联系人全部话里的话题，每项 =「话题 N + pm 来源 + 该话题第一句」。
+ * 一个选项就是一个话题；选中后聊天区只放这一个话题的内容。
  */
-function ChapterMenu(props: {
+function TopicMenu(props: {
   chapters: HeartlinkChapter[]
   current: string
   playerName: string
-  onPick: (ch: HeartlinkChapter) => void
+  onPick: (t: HeartlinkTopic) => void
 }) {
-  const previews = useChapterPreviews(props.chapters, props.playerName)
+  const topics = useContactTopics(props.chapters, props.playerName)
   return (
     <div className="max-h-52 shrink-0 divide-y divide-ss-row-line overflow-auto border-b border-ss-row-line bg-white/95">
-      {props.chapters.map((ch) => {
-        const active = ch.storyId === props.current
+      {topics.map((t) => {
+        const key = t.seq + ':' + t.no
+        const active = key === props.current
         return (
           <button
-            key={ch.storyId}
+            key={key}
             type="button"
-            onClick={() => props.onPick(ch)}
+            onClick={() => props.onPick(t)}
             className={
               'flex w-full items-baseline gap-2 px-3 py-2 text-left transition-colors hover:bg-ss-tint ' +
               (active ? 'bg-ss-tint' : '')
@@ -282,11 +316,10 @@ function ChapterMenu(props: {
                 'shrink-0 text-xs font-bold ' + (active ? 'text-ss-primary' : 'text-ss-ink-strong')
               }
             >
-              第{ch.order}话
+              话题 {t.no}
             </span>
-            <span className="min-w-0 flex-1 truncate text-xs text-ss-ink-faint">
-              {previews[ch.storyId] ?? ch.title}
-            </span>
+            <span className="shrink-0 text-10px text-ss-ink-faint">{t.pmId}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-ss-ink-faint">{t.firstLine}</span>
           </button>
         )
       })}
@@ -294,8 +327,34 @@ function ChapterMenu(props: {
   )
 }
 
-/** 逐话取「第一句」供菜单显示（复用解释器过滤贴纸/旁白，与真实播放一致）。 */
-function useChapterPreviews(chapters: HeartlinkChapter[], playerName: string): Record<string, string> {
+/** 按 SetGroupId 把一篇目的命令流切成话题段；无分组时整篇算一个话题。 */
+function splitTopics(
+  commands: StoryCommand[],
+  pmId: string,
+  seq: string,
+  playerName: string,
+): HeartlinkTopic[] {
+  const starts: number[] = []
+  commands.forEach((c, i) => {
+    if (c.cmd === 'SetGroupId') starts.push(i)
+  })
+  const bounds = starts.length > 0 ? starts : [0]
+  return bounds.map((start, k) => {
+    const end = k + 1 < bounds.length ? bounds[k + 1] : commands.length
+    const no = starts.length > 0 ? String(commands[start].param[0] ?? '') : '01'
+    return {
+      seq,
+      pmId,
+      no,
+      start,
+      end,
+      firstLine: firstLineOfCommands(commands.slice(start, end), playerName),
+    }
+  })
+}
+
+/** 该联系人全部话里的话题（含首句），供话题菜单显示。 */
+function useContactTopics(chapters: HeartlinkChapter[], playerName: string): HeartlinkTopic[] {
   const source = useDataSourceStore((s) => s.activeSource)
   const results = useQueries({
     queries: chapters.map((ch) => ({
@@ -304,24 +363,21 @@ function useChapterPreviews(chapters: HeartlinkChapter[], playerName: string): R
       enabled: source !== null,
     })),
   })
-  const out: Record<string, string> = {}
+  const out: HeartlinkTopic[] = []
   chapters.forEach((ch, i) => {
     const s = results[i]?.data
-    if (s !== undefined) {
-      const line = firstLineOf(s, playerName)
-      if (line !== '') out[ch.storyId] = line
-    }
+    if (s !== undefined) out.push(...splitTopics(s.commands, ch.storyId, ch.order, playerName))
   })
   return out
 }
 
-/** 一话的第一条短信文本：跳过话题分隔/旁白/贴纸（空串表示取不到）。 */
-function firstLineOf(story: Story, playerName: string): string {
+/** 一段命令里的第一条短信文本：跳过话题分隔/旁白/贴纸（空串表示取不到）。 */
+function firstLineOfCommands(commands: StoryCommand[], playerName: string): string {
   const ctx: PlayerContext = { speakers: {}, playerName }
-  const skip = computeSkipSet(story.commands)
+  const skip = computeSkipSet(commands)
   let s = createSession()
   for (let guard = 0; guard < 40 && !s.finished && s.pendingChoice === null; guard++) {
-    s = sessionStep(story.commands, skip, ctx, s)
+    s = sessionStep(commands, skip, ctx, s)
     const ev = s.history[s.history.length - 1]
     if (ev === undefined) break
     if (ev.kind === 'talk' && ev.channel === 'msg' && (ev.text ?? '') !== '') return ev.text ?? ''
@@ -389,56 +445,20 @@ function ChatFlow(props: {
   const done = session.finished
   const history = session.history
 
-  // 当前话题号 = 最近一条 wave 事件；其后出现过非 wave 事件表示本话题已有内容
-  const topicState = useMemo(() => {
-    let topic: string | null = null
-    let hasContent = false
-    for (const e of history) {
-      if (e.kind === 'wave') {
-        topic = e.waveNo ?? ''
-        hasContent = false
-      } else {
-        hasContent = true
-      }
-    }
-    return { topic, hasContent }
-  }, [history])
-
-  // 下一个停点事件（advance 为纯函数，可安全预览）
-  const nextEvent = useMemo(
-    () =>
-      session.pendingChoice !== null || session.finished
-        ? null
-        : advance(commands, skip, ctx, session.snap).events[0],
-    [commands, skip, ctx, session],
-  )
-
-  // 话题边界：下一事件属于另一个话题且当前话题已读完 → 停下等手动切换（话题相互独立）
-  const topicBoundary =
-    nextEvent !== null &&
-    nextEvent.kind === 'wave' &&
-    topicState.topic !== null &&
-    topicState.hasContent &&
-    (nextEvent.waveNo ?? '') !== topicState.topic
-
-  const canAdvance = !session.finished && session.pendingChoice === null && !topicBoundary
+  // 命令流已按话题切片传入，播到段末即结束；不会跨到下一个话题
+  const canAdvance = !session.finished && session.pendingChoice === null
 
   const step = useCallback((): void => {
     setSession((s) => sessionStep(commands, skip, ctx, s))
   }, [commands, skip, ctx])
 
-  // 换话由父组件以 key 重挂载实现重置；此处负责逐条推进（停在选项/话题边界）
+  // 换话题由父组件以 key 重挂载实现重置；此处负责逐条推进（停在选项）
   useEffect(() => {
     if (!playing || !canAdvance) return
     const last = history[history.length - 1]
     const t = setTimeout(step, eventDelay(last) / speed)
     return () => clearTimeout(t)
   }, [playing, canAdvance, history, speed, step])
-
-  // 自动播放撞到话题边界 → 转回暂停，等待手动继续下一个话题
-  useEffect(() => {
-    if (playing && topicBoundary) setPlaying(false)
-  }, [playing, topicBoundary])
 
   // 播放中跟随滚动到底部
   useEffect(() => {
@@ -528,13 +548,11 @@ function ChatFlow(props: {
         <span className="ml-auto text-10px text-ss-ink-faint">
           {session.pendingChoice !== null
             ? '请选择回复…'
-            : topicBoundary
+            : done
               ? '本话题已读完'
-              : done
-                ? '已读完'
-                : playing
-                  ? '播放中…'
-                  : '已暂停'}
+              : playing
+                ? '播放中…'
+                : '已暂停'}
         </span>
       </div>
       {/* 点击聊天区翻下一条（游戏内点屏幕翻台词） */}
@@ -647,19 +665,6 @@ function ChatFlow(props: {
           }
           return null
         })}
-        {/* 话题边界：不自动连播，等玩家显式进入下一个话题 */}
-        {topicBoundary && (
-          <div className="flex flex-col items-center gap-1.5 pt-1">
-            <p className="text-10px text-ss-ink-faint">话题 {topicState.topic} 已读完</p>
-            <button
-              type="button"
-              onClick={step}
-              className="rounded-pill bg-ss-primary px-3 py-1 text-xs font-bold text-white shadow-game transition-transform hover:scale-105"
-            >
-              继续下一个话题 ▶
-            </button>
-          </div>
-        )}
       </div>
     </div>
   )

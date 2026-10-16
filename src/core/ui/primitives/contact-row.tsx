@@ -31,7 +31,7 @@ export function ContactRow(props: {
       className={cn(
         'flex items-center gap-2.5 rounded-card px-2.5 py-2 transition-colors',
         props.active
-          ? 'bg-gradient-to-br from-ss-primary to-ss-primary-deep'
+          ? 'bg-gradient-to-br from-[#7aa8ee] to-[#4d7fd4]'
           : 'hover:bg-white/70',
         props.onClick !== undefined && 'cursor-pointer',
       )}

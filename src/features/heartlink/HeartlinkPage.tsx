@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
@@ -31,6 +31,7 @@ export function HeartlinkPage() {
   useSexWordsSync()
   const { conversations } = useHeartlinkCatalog()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const contactId = params.get('contact')
   const seq = params.get('seq')
 
@@ -84,7 +85,27 @@ export function HeartlinkPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-semibold text-white drop-shadow">Heartlink 心链</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-lg font-semibold text-white drop-shadow">Heartlink 心链</h1>
+        {/* 手机界面旁的电源键（实机样式）：点击关闭手机、返回首页 */}
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          title="返回首页"
+          aria-label="返回首页"
+          className="grid size-9 place-items-center rounded-pill border-2 border-white/70 text-white/90 transition-colors hover:border-white hover:text-white"
+        >
+          <svg viewBox="0 0 24 24" fill="none" className="size-4.5">
+            <path d="M12 3.5v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path
+              d="M7.2 6.6a7 7 0 1 0 9.6 0"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      </div>
       <div className="flex flex-wrap items-start gap-6">
         {/* 会话列表 */}
         <PhoneFrame footer={<PhoneTabBar />}>
@@ -169,22 +190,50 @@ export function HeartlinkPage() {
 function ChatHeader(props: { name: string; signature: string; avatarUrl?: string | null }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-ss-row-line bg-white px-3 py-2">
-      <ChatAvatar
-        url={props.avatarUrl}
-        hue="linear-gradient(135deg,#f7b7c8,#d85f84)"
-        className="size-9 shrink-0"
-      />
-      <div className="min-w-0">
-        <p className="flex items-center gap-1 text-sm font-bold text-ss-ink-strong">
-          {props.name}
-          <svg viewBox="0 0 24 24" className="size-3.5 text-ss-p-ana" aria-hidden>
-            <path d="M12 1.5 14.6 9.4 22.5 12l-7.9 2.6L12 22.5 9.4 14.6 1.5 12l7.9-2.6Z" fill="currentColor" />
+      <span className="relative shrink-0">
+        <ChatAvatar
+          url={props.avatarUrl}
+          hue="linear-gradient(135deg,#f7b7c8,#d85f84)"
+          className="size-9"
+        />
+        {/* 头像左下角的认证对勾（实机样式） */}
+        <span
+          className="absolute -bottom-0.5 -left-0.5 grid size-4.5 place-items-center rounded-pill bg-ss-online text-white ring-2 ring-white"
+          aria-hidden
+        >
+          <svg viewBox="0 0 24 24" className="size-2.5">
+            <path
+              d="M4.5 12.5 9.5 17.5 19.5 6.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
-        </p>
+        </span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold text-ss-ink-strong">{props.name}</p>
         {props.signature !== '' && (
           <p className="truncate text-xs text-ss-ink-faint">{props.signature}</p>
         )}
       </div>
+      {/* 「列表」描边胶囊（实机样式，纯视觉还原） */}
+      <span
+        className="flex shrink-0 items-center gap-1 rounded-pill border border-ss-ink-faint/50 px-2.5 py-1 text-xs font-semibold text-ss-ink-soft"
+        aria-hidden
+      >
+        <svg viewBox="0 0 24 24" fill="none" className="size-3.5">
+          <path
+            d="M4 6.5h16M4 12h16M4 17.5h10"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
+        列表
+      </span>
     </div>
   )
 }
@@ -406,11 +455,13 @@ function ChatFlow(props: {
             if (picked === undefined) {
               // 待选择：玩家侧候选气泡（与普通气泡同尺寸），可点选
               return (
-                <PhoneChoicePanel
-                  key={i}
-                  options={(b.choice?.options ?? []).map((o) => o.title)}
-                  onPick={pick}
-                />
+                <div key={i} className="flex justify-end">
+                  <PhoneChoicePanel
+                    options={(b.choice?.options ?? []).map((o) => o.title)}
+                    onPick={pick}
+                    className="w-full max-w-[85%]"
+                  />
+                </div>
               )
             }
             // 已选择：只显示所选回复气泡（复用气泡样式，避免圆角/尾巴改动漏改这里）

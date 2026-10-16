@@ -1,4 +1,4 @@
-﻿import { cn } from '@/lib/cn'
+import { cn } from '@/lib/cn'
 
 /** 「正在输入」气泡：蓝色圆角方块 + 三点。 */
 export function TypingBubble(props: { className?: string }) {
@@ -21,7 +21,7 @@ export function TypingBubble(props: { className?: string }) {
   )
 }
 
-/** 短信选项面板（SetPhoneMsgChoice）：深蓝容器 + 纵向堆叠选项按钮。 */
+/** 短信选项面板（SetPhoneMsgChoice）：深蓝容器 + 纵向堆叠白色选项条目（实机为白底深字）。 */
 export function PhoneChoicePanel(props: {
   options: string[]
   onPick?: (index: number) => void
@@ -40,7 +40,7 @@ export function PhoneChoicePanel(props: {
             key={i}
             type="button"
             onClick={() => props.onPick?.(i)}
-            className="block w-full rounded-card bg-ss-deep-2 px-4 py-2.5 text-sm font-medium text-white ring-1 ring-white/15 transition-colors hover:bg-ss-primary"
+            className="block w-full rounded-card bg-white px-4 py-2.5 text-center text-sm font-bold text-ss-ink-strong shadow-game transition-colors hover:bg-ss-tint"
           >
             {opt}
           </button>

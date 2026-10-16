@@ -13,13 +13,20 @@ const CARD_H = 58
 const PAD = 28
 const TOP_H = 52 // 画布顶部时间胶囊区（竖排可容 2 个）
 
-/** BE/终局小卡：叠在所属剧情卡正下方（深蓝令牌底 + 贴左「终局」徽标占满高） */
+/** BE/终局小卡：叠在所属剧情卡正下方（游戏 BE 卡素材底 + 贴左编号徽标占满高） */
 function BeCard(props: { b: MainlineNode; onOpen: (id: string) => void }) {
   const b = props.b
   const inner = (
-    // 配色对齐 StoryCard 海报卡语言（深蓝令牌底 + 白字），不再用硬编码 hex
-    <div className="flex h-8 w-full items-stretch overflow-hidden rounded-[7px] bg-ss-deep shadow-game ring-1 ring-white/15">
-      <span className="flex shrink-0 items-center bg-ss-deep-2 px-1.5 text-xs font-black text-white/90">
+    // 底图改用游戏 BE 卡素材 db_stage_story_3（366×85，自带深蓝底/描边/人字纹），按卡面拉伸铺满
+    <div
+      className="flex h-8 w-full items-stretch overflow-hidden"
+      style={{
+        backgroundImage: `url(${enneadAssetUrl('db_stage_story_3')})`,
+        backgroundSize: '100% 100%',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
+      <span className="flex shrink-0 items-center bg-ss-deep/45 px-1.5 text-xs font-black text-white/90">
         {b.code}
       </span>
       <span className="flex min-w-0 flex-1 items-center px-2 text-xs font-bold text-white/95">

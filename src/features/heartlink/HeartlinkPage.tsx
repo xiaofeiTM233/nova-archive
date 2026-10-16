@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQueries } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
@@ -19,8 +20,8 @@ import {
   sessionStep,
   type PlaybackSession,
 } from '@/core/player/session'
-import type { PlayerContext, PlayerEvent } from '@/core/player/interpreter'
-import { useHeartlinkCatalog } from '@/features/heartlink/useHeartlink'
+import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
+import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 
 // __HL2__
@@ -31,6 +32,8 @@ export function HeartlinkPage() {
   const { conversations } = useHeartlinkCatalog()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  // 话菜单（聊天头部「列表」按钮展开）
+  const [menuOpen, setMenuOpen] = useState(false)
   const contactId = params.get('contact')
   const seq = params.get('seq')
 
@@ -136,32 +139,29 @@ export function HeartlinkPage() {
         {/* 聊天区 */}
         {conv !== null && chapter !== null && (
           <div className="min-w-0 flex-1">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              {conv.chapters.map((ch) => (
-                <button
-                  key={ch.storyId}
-                  type="button"
-                  onClick={() => setParams({ contact: conv.contact.id, seq: ch.order })}
-                  className={
-                    'rounded-pill px-3 py-1 text-xs font-semibold transition-colors ' +
-                    (ch.storyId === chapter.storyId
-                      ? 'bg-white text-ss-primary shadow-game'
-                      : 'bg-white/80 text-ss-ink-soft hover:bg-white')
-                  }
-                >
-                  第{ch.order}话
-                </button>
-              ))}
-              <span className="text-xs text-white/70">
-                {conv.contact.landmark !== '' && '📍 ' + conv.contact.landmark}
-              </span>
-            </div>
+            {conv.contact.landmark !== '' && (
+              <p className="mb-2 text-xs text-white/70">📍 {conv.contact.landmark}</p>
+            )}
             <PhoneFrame>
               <ChatHeader
                 name={conv.contact.name}
                 signature={conv.contact.signature ?? ''}
                 avatarUrl={assets.avgHead(conv.speakerId)}
+                order={chapter.order}
+                menuOpen={menuOpen}
+                onToggleMenu={() => setMenuOpen((o) => !o)}
               />
+              {menuOpen && (
+                <ChapterMenu
+                  chapters={conv.chapters}
+                  current={chapter.storyId}
+                  playerName={playerName}
+                  onPick={(ch) => {
+                    setMenuOpen(false)
+                    setParams({ contact: conv.contact.id, seq: ch.order })
+                  }}
+                />
+              )}
               {beats ? (
                 <ChatFlow
                   key={chapter.storyId}
@@ -185,7 +185,15 @@ export function HeartlinkPage() {
   )
 }
 // __HL5__
-function ChatHeader(props: { name: string; signature: string; avatarUrl?: string | null }) {
+function ChatHeader(props: {
+  name: string
+  signature: string
+  avatarUrl?: string | null
+  /** 当前话序号（按钮上显示「第N话」） */
+  order: string
+  menuOpen: boolean
+  onToggleMenu: () => void
+}) {
   return (
     <div className="flex items-center gap-2.5 border-b border-ss-row-line bg-white px-3 py-2">
       <span className="relative shrink-0">
@@ -217,10 +225,18 @@ function ChatHeader(props: { name: string; signature: string; avatarUrl?: string
           <p className="truncate text-xs text-ss-ink-faint">{props.signature}</p>
         )}
       </div>
-      {/* 「列表」描边胶囊（实机样式，纯视觉还原） */}
-      <span
-        className="flex shrink-0 items-center gap-1 rounded-pill border border-ss-ink-faint/50 px-2.5 py-1 text-xs font-semibold text-ss-ink-soft"
-        aria-hidden
+      {/* 「列表」描边胶囊：展开该联系人的话列表（实机样式，游戏内也是用它切话题） */}
+      <button
+        type="button"
+        onClick={props.onToggleMenu}
+        aria-expanded={props.menuOpen}
+        title="切换第几话"
+        className={
+          'flex shrink-0 items-center gap-1 rounded-pill border px-2.5 py-1 text-xs font-semibold transition-colors ' +
+          (props.menuOpen
+            ? 'border-ss-primary bg-ss-primary text-white'
+            : 'border-ss-ink-faint/50 text-ss-ink-soft hover:border-ss-primary hover:text-ss-primary')
+        }
       >
         <svg viewBox="0 0 24 24" fill="none" className="size-3.5">
           <path
@@ -230,10 +246,87 @@ function ChatHeader(props: { name: string; signature: string; avatarUrl?: string
             strokeLinecap="round"
           />
         </svg>
-        列表
-      </span>
+        第{props.order}话
+      </button>
     </div>
   )
+}
+
+/**
+ * 话菜单：列出该联系人的全部「第N话」，每项显示该话的第一句（游戏内列表即如此）。
+ * 选中即切换到该话；头部按钮随之显示当前「第N话」。
+ */
+function ChapterMenu(props: {
+  chapters: HeartlinkChapter[]
+  current: string
+  playerName: string
+  onPick: (ch: HeartlinkChapter) => void
+}) {
+  const previews = useChapterPreviews(props.chapters, props.playerName)
+  return (
+    <div className="max-h-52 shrink-0 divide-y divide-ss-row-line overflow-auto border-b border-ss-row-line bg-white/95">
+      {props.chapters.map((ch) => {
+        const active = ch.storyId === props.current
+        return (
+          <button
+            key={ch.storyId}
+            type="button"
+            onClick={() => props.onPick(ch)}
+            className={
+              'flex w-full items-baseline gap-2 px-3 py-2 text-left transition-colors hover:bg-ss-tint ' +
+              (active ? 'bg-ss-tint' : '')
+            }
+          >
+            <span
+              className={
+                'shrink-0 text-xs font-bold ' + (active ? 'text-ss-primary' : 'text-ss-ink-strong')
+              }
+            >
+              第{ch.order}话
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs text-ss-ink-faint">
+              {previews[ch.storyId] ?? ch.title}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** 逐话取「第一句」供菜单显示（复用解释器过滤贴纸/旁白，与真实播放一致）。 */
+function useChapterPreviews(chapters: HeartlinkChapter[], playerName: string): Record<string, string> {
+  const source = useDataSourceStore((s) => s.activeSource)
+  const results = useQueries({
+    queries: chapters.map((ch) => ({
+      queryKey: ['story', source?.id ?? 'none', ch.storyId],
+      queryFn: () => source!.getStory(ch.storyId),
+      enabled: source !== null,
+    })),
+  })
+  const out: Record<string, string> = {}
+  chapters.forEach((ch, i) => {
+    const s = results[i]?.data
+    if (s !== undefined) {
+      const line = firstLineOf(s, playerName)
+      if (line !== '') out[ch.storyId] = line
+    }
+  })
+  return out
+}
+
+/** 一话的第一条短信文本：跳过话题分隔/旁白/贴纸（空串表示取不到）。 */
+function firstLineOf(story: Story, playerName: string): string {
+  const ctx: PlayerContext = { speakers: {}, playerName }
+  const skip = computeSkipSet(story.commands)
+  let s = createSession()
+  for (let guard = 0; guard < 40 && !s.finished && s.pendingChoice === null; guard++) {
+    s = sessionStep(story.commands, skip, ctx, s)
+    const ev = s.history[s.history.length - 1]
+    if (ev === undefined) break
+    if (ev.kind === 'talk' && ev.channel === 'msg' && (ev.text ?? '') !== '') return ev.text ?? ''
+  }
+  return ''
 }
 
 // __HL6__
@@ -289,20 +382,63 @@ function ChatFlow(props: {
   )
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [session, setSession] = useState<PlaybackSession>(() => createSession())
-  const [playing, setPlaying] = useState(true)
+  // 默认暂停：点击聊天区逐条翻；也可用 ▶ 自动播放（游戏内点屏幕翻台词同此）
+  const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
+
+  const done = session.finished
+  const history = session.history
+
+  // 当前话题号 = 最近一条 wave 事件；其后出现过非 wave 事件表示本话题已有内容
+  const topicState = useMemo(() => {
+    let topic: string | null = null
+    let hasContent = false
+    for (const e of history) {
+      if (e.kind === 'wave') {
+        topic = e.waveNo ?? ''
+        hasContent = false
+      } else {
+        hasContent = true
+      }
+    }
+    return { topic, hasContent }
+  }, [history])
+
+  // 下一个停点事件（advance 为纯函数，可安全预览）
+  const nextEvent = useMemo(
+    () =>
+      session.pendingChoice !== null || session.finished
+        ? null
+        : advance(commands, skip, ctx, session.snap).events[0],
+    [commands, skip, ctx, session],
+  )
+
+  // 话题边界：下一事件属于另一个话题且当前话题已读完 → 停下等手动切换（话题相互独立）
+  const topicBoundary =
+    nextEvent !== null &&
+    nextEvent.kind === 'wave' &&
+    topicState.topic !== null &&
+    topicState.hasContent &&
+    (nextEvent.waveNo ?? '') !== topicState.topic
+
+  const canAdvance = !session.finished && session.pendingChoice === null && !topicBoundary
 
   const step = useCallback((): void => {
     setSession((s) => sessionStep(commands, skip, ctx, s))
   }, [commands, skip, ctx])
 
-  // 换话由父组件以 key 重挂载实现重置；此处负责逐条推进（停在选项等待选择）
+  // 换话由父组件以 key 重挂载实现重置；此处负责逐条推进（停在选项/话题边界）
   useEffect(() => {
-    if (!playing || session.pendingChoice !== null || session.finished) return
-    const last = session.history[session.history.length - 1]
+    if (!playing || !canAdvance) return
+    const last = history[history.length - 1]
     const t = setTimeout(step, eventDelay(last) / speed)
     return () => clearTimeout(t)
-  }, [session, playing, speed, step])
+  }, [playing, canAdvance, history, speed, step])
+
+  // 自动播放撞到话题边界 → 转回暂停，等待手动继续下一个话题
+  useEffect(() => {
+    if (playing && topicBoundary) setPlaying(false)
+  }, [playing, topicBoundary])
 
   // 播放中跟随滚动到底部
   useEffect(() => {
@@ -316,17 +452,20 @@ function ChatFlow(props: {
     if (el !== null && !playing) el.scrollTop = el.scrollHeight
   }, [props.story, playing])
 
-  const done = session.finished
-  const history = session.history
-
   const pick = (oi: number): void => {
     setSession((s) => sessionPick(commands, skip, ctx, s, oi))
   }
 
+  /** 点击聊天区翻下一条（话题边界处不越界，需显式点「继续下一个话题」） */
+  const advanceByClick = (): void => {
+    if (!canAdvance) return
+    step()
+  }
+
   const replay = (): void => {
-    // 从头重播：清空 picks，可重新选择不同回复
+    // 从头重播：清空 picks，可重新选择不同回复；回到默认暂停态
     setSession(createSession())
-    setPlaying(true)
+    setPlaying(false)
   }
 
   const skipAll = (): void => {
@@ -389,16 +528,26 @@ function ChatFlow(props: {
         <span className="ml-auto text-10px text-ss-ink-faint">
           {session.pendingChoice !== null
             ? '请选择回复…'
-            : done
-              ? '已读完'
-              : playing
-                ? '播放中…'
-                : '已暂停'}
+            : topicBoundary
+              ? '本话题已读完'
+              : done
+                ? '已读完'
+                : playing
+                  ? '播放中…'
+                  : '已暂停'}
         </span>
       </div>
-      <div ref={scrollRef} className="h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3">
+      {/* 点击聊天区翻下一条（游戏内点屏幕翻台词） */}
+      <div
+        ref={scrollRef}
+        onClick={advanceByClick}
+        className={
+          'h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3 ' +
+          (canAdvance ? 'cursor-pointer' : '')
+        }
+      >
         {history.length === 0 && (
-          <p className="p-4 text-sm text-ss-ink-soft">点击 ▶ 开始播放。</p>
+          <p className="p-4 text-sm text-ss-ink-soft">点击这里翻台词（也可用 ▶ 自动播放）。</p>
         )}
         {history.map((b, i) => {
           if (b.kind === 'talk') {
@@ -453,7 +602,14 @@ function ChatFlow(props: {
             if (picked === undefined) {
               // 待选择：玩家侧候选气泡（与普通气泡同尺寸），可点选
               return (
-                <div key={i} className="flex justify-end">
+                // 阻止冒泡：点选项不能同时触发聊天区的「翻下一条」
+                <div
+                  key={i}
+                  className="flex justify-end"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                  }}
+                >
                   <PhoneChoicePanel
                     options={(b.choice?.options ?? []).map((o) => o.title)}
                     onPick={pick}
@@ -491,6 +647,19 @@ function ChatFlow(props: {
           }
           return null
         })}
+        {/* 话题边界：不自动连播，等玩家显式进入下一个话题 */}
+        {topicBoundary && (
+          <div className="flex flex-col items-center gap-1.5 pt-1">
+            <p className="text-10px text-ss-ink-faint">话题 {topicState.topic} 已读完</p>
+            <button
+              type="button"
+              onClick={step}
+              className="rounded-pill bg-ss-primary px-3 py-1 text-xs font-bold text-white shadow-game transition-transform hover:scale-105"
+            >
+              继续下一个话题 ▶
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

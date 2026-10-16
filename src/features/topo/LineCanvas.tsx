@@ -215,10 +215,16 @@ function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
       style={style}
     >
       {imageUrl !== null && (
-        /* 横幅素材（388×164）四边自带约 4px 白描边；直接 aspect-video + object-cover 只裁左右、
-           上下不裁，白边就只剩上下露出。外层加裁切容器并放大 6%，把上下白边一起裁掉 */
-        <div className="mb-1.5 aspect-video w-full overflow-hidden rounded-[5px]">
-          <img src={imageUrl} alt="" className="size-full scale-[1.06] object-cover" />
+        /* 横幅素材 388×164：四边自带 2px 深蓝描边 + 2px 白线，且底部另有 8 行投影留白
+           （白线距下缘 12px、距上缘仅 3px，裁剪量不对称）。这里按插图区（源 y≈6~150）
+           铺满 16:9 框：h=113.5% 使插图高度对应整框高度，top=-4.1% 把上缘描边白线切掉，
+           水平居中后两侧描边自然落在框外 —— 四边描边一起消失。 */
+        <div className="relative mb-1.5 aspect-video w-full overflow-hidden rounded-[5px]">
+          <img
+            src={imageUrl}
+            alt=""
+            className="absolute left-1/2 top-[-4.1%] h-[113.5%] max-w-none -translate-x-1/2"
+          />
         </div>
       )}
       <div className="flex items-baseline gap-1">

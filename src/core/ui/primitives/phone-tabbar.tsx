@@ -8,7 +8,7 @@ export function PhoneTabBar(props: { className?: string }) {
   return (
     <div
       className={cn(
-        'flex items-center gap-2 border-t border-white/60 bg-ss-tint px-3 py-2',
+        'flex items-center gap-2 border-t border-white/60 bg-ss-tint-deep px-3 py-2',
         props.className,
       )}
       aria-hidden
@@ -16,7 +16,7 @@ export function PhoneTabBar(props: { className?: string }) {
       <span className="relative flex flex-1 items-center justify-center gap-1.5 rounded-pill bg-ss-deep px-2 py-2 text-xs font-bold text-white shadow-game">
         <BubbleIcon className="size-4 shrink-0" />
         通讯
-        <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-pill bg-ss-danger ring-2 ring-ss-tint" />
+        <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-pill bg-ss-danger ring-2 ring-ss-tint-deep" />
       </span>
       <span className="flex flex-1 items-center justify-center gap-1.5 rounded-pill bg-white px-2 py-2 text-xs font-bold text-ss-ink-strong shadow-game">
         <CalendarIcon className="size-4 shrink-0" />

@@ -12,7 +12,7 @@ export function PhoneFrame(props: { children: ReactNode; footer?: ReactNode; cla
         props.className,
       )}
     >
-      <div className="flex shrink-0 items-center justify-between bg-ss-tint px-5 pb-1 pt-2 text-xs font-medium text-ss-ink-strong">
+      <div className="flex shrink-0 items-center justify-between bg-ss-tint-deep px-5 pb-1 pt-2 text-xs font-medium text-ss-ink-strong">
         <span>21:41</span>
         <span className="h-4 w-20 rounded-pill bg-ss-deep/90" aria-hidden />
         <span className="flex items-center gap-1" aria-hidden>

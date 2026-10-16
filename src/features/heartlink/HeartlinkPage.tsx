@@ -218,29 +218,11 @@ function ChatHeader(props: {
 }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-ss-row-line bg-white px-3 py-2">
-      <span className="relative shrink-0">
-        <ChatAvatar
-          url={props.avatarUrl}
-          hue="linear-gradient(135deg,#f7b7c8,#d85f84)"
-          className="size-9"
-        />
-        {/* 头像左下角的认证对勾（实机样式） */}
-        <span
-          className="absolute -bottom-0.5 -left-0.5 grid size-4.5 place-items-center rounded-pill bg-ss-online text-white ring-2 ring-white"
-          aria-hidden
-        >
-          <svg viewBox="0 0 24 24" className="size-2.5">
-            <path
-              d="M4.5 12.5 9.5 17.5 19.5 6.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-      </span>
+      <ChatAvatar
+        url={props.avatarUrl}
+        hue="linear-gradient(135deg,#f7b7c8,#d85f84)"
+        className="size-9 shrink-0"
+      />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold text-ss-ink-strong">{props.name}</p>
         {props.signature !== '' && (

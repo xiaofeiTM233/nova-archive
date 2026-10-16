@@ -1,4 +1,5 @@
-﻿import { cn } from '@/lib/cn'
+import { cn } from '@/lib/cn'
+import { enneadAssetUrl } from '@/core/assets/cdn'
 
 /** 拓扑图时间胶囊（灰色半透明）。 */
 export function TimePill(props: { text: string }) {
@@ -48,33 +49,30 @@ function SwordsIcon(props: { className?: string }) {
 }
 
 // __TOPO3__
-/** 拓扑节点卡：白卡=剧情（蓝图标），青渐变卡=战斗（白剑）；右侧双箭头纹（游戏标牌样式）。 */
+/** 节点卡底素材（ennead）：普通关 db_stage_story_1（浅色），战斗关 db_stage_story_2（青色）。 */
+const STAGE_SPRITE: Record<TopoVariant, string> = {
+  story: 'db_stage_story_1',
+  battle: 'db_stage_story_2',
+}
+
+/**
+ * 拓扑节点卡：改用游戏素材做底图（素材自带深蓝描边、圆角、右侧人字纹与投影），
+ * 不再自绘渐变底与箭头纹。尺寸仍为布局常量 CARD_W×CARD_H，按 100% 100% 拉伸铺满。
+ */
 export function TopoNode(props: { code: string; title: string; variant?: TopoVariant }) {
   const battle = props.variant === 'battle'
   return (
     <div
       className={cn(
-        'relative flex w-40 shrink-0 flex-col justify-center overflow-hidden rounded-lg py-2.5 pl-3.5 pr-3.5 shadow-game',
-        battle
-          ? 'bg-gradient-to-r from-ss-cyan to-ss-cyan-deep text-white'
-          : 'bg-white text-ss-primary-ink',
+        'relative flex w-40 shrink-0 flex-col justify-center overflow-hidden py-2.5 pl-3.5 pr-3.5',
+        battle ? 'text-white' : 'text-ss-primary-ink',
       )}
+      style={{
+        backgroundImage: `url(${enneadAssetUrl(STAGE_SPRITE[battle ? 'battle' : 'story'])})`,
+        backgroundSize: '100% 100%',
+        backgroundRepeat: 'no-repeat',
+      }}
     >
-      {/* 右侧双箭头纹装饰（游戏标牌的 » 纹） */}
-      <svg
-        viewBox="0 0 24 40"
-        className="pointer-events-none absolute -right-0.5 top-1/2 h-[calc(100%-8px)] w-6 -translate-y-1/2"
-        aria-hidden
-      >
-        <path
-          d="M4 4l10 16L4 36M14 4l10 16-10 16"
-          fill="none"
-          stroke={battle ? 'rgba(255,255,255,0.35)' : 'rgba(93,134,214,0.28)'}
-          strokeWidth={4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
       <div className="relative flex items-center gap-1.5">
         <span className="text-xl font-black leading-none tracking-wide">{props.code}</span>
         {battle ? (

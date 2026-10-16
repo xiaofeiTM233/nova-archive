@@ -126,7 +126,6 @@ export function HeartlinkPage() {
                   preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
                   badge={c.chapters.length}
                   active={isActive}
-                  showChatMark={isActive}
                   onClick={() => setParams({ contact: c.contact.id })}
                 />
               )

@@ -3,7 +3,8 @@ import { cn } from '@/lib/cn'
 
 /**
  * 心链联系人行：头像 + 名字 + 预览。
- * 选中态为蓝色渐变圆角卡（文字仍为深藏青，与游戏一致）+ 右端会话标记。
+ * 选中态为蓝色渐变圆角卡（名字仍为深藏青、预览转浅色，与游戏一致）。
+ * 头像左上角：当前会话行显示游戏的「正在聊天」橙色圆形三点标记，其余行显示章数徽章。
  */
 export function ContactRow(props: {
   name: string
@@ -13,8 +14,6 @@ export function ContactRow(props: {
   badge?: number
   pinned?: boolean
   active?: boolean
-  /** 选中行右端的「会话进行中」圆形气泡标记 */
-  showChatMark?: boolean
   onClick?: () => void
 }) {
   return (
@@ -43,10 +42,24 @@ export function ContactRow(props: {
           hue={props.hue}
           className="size-10"
         />
-        {props.badge !== undefined && (
-          <span className="absolute -left-1 -top-1 grid min-w-4.5 place-items-center rounded-[5px] bg-ss-primary px-1 text-10px font-bold leading-4.5 text-white ring-1 ring-white/60">
-            {props.badge}
+        {props.active ? (
+          /* 正在进行中的会话：游戏原生的橙色圆形三点标记 */
+          <span
+            className="absolute -left-1 -top-1 grid size-4.5 place-items-center rounded-pill bg-ss-p-aur ring-1 ring-white/70"
+            aria-hidden
+          >
+            <span className="flex gap-0.5">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="size-0.5 rounded-pill bg-white" />
+              ))}
+            </span>
           </span>
+        ) : (
+          props.badge !== undefined && (
+            <span className="absolute -left-1 -top-1 grid min-w-4.5 place-items-center rounded-[5px] bg-ss-primary px-1 text-10px font-bold leading-4.5 text-white ring-1 ring-white/60">
+              {props.badge}
+            </span>
+          )
         )}
       </span>
       <span className="min-w-0 flex-1">
@@ -55,10 +68,7 @@ export function ContactRow(props: {
         </span>
         {props.preview !== undefined && props.preview !== '' && (
           <span
-            className={cn(
-              'block truncate text-xs',
-              props.active ? 'text-ss-ink' : 'text-ss-ink-faint',
-            )}
+            className={cn('block truncate text-xs', props.active ? 'text-white/80' : 'text-ss-ink-faint')}
           >
             {props.preview}
           </span>
@@ -74,21 +84,6 @@ export function ContactRow(props: {
         >
           <svg viewBox="0 0 24 24" className="size-3.5">
             <path d="M14 3l7 7-4 1-4 6-2-2-6 4 4-6-2-2 6-4Z" fill="currentColor" />
-          </svg>
-        </span>
-      )}
-      {props.showChatMark === true && (
-        <span
-          className="grid size-7 shrink-0 place-items-center rounded-pill bg-white text-ss-primary shadow-game"
-          aria-hidden
-        >
-          <svg viewBox="0 0 24 24" fill="none" className="size-4">
-            <path
-              d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H9l-5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-7Z"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
           </svg>
         </span>
       )}

@@ -32,7 +32,12 @@ export function ChatAvatar(props: {
   )
 }
 
-/** 聊天气泡：收到=白底蓝字，发出=蓝底白字（对应游戏心链对话）。群聊时显示发送者名。 */
+/**
+ * 聊天气泡：收到=白底蓝字，发出=蓝底白字（对应游戏心链对话）。群聊时显示发送者名。
+ * `showAvatar=false` 时占位等宽元素（不卸载）—— 连续同发送者的消息按 run 分组时，
+ * 后到的消息会让前一条的头像消失，插图位置必须是稳定占位，否则气泡会横向跳动。
+ * `tail=false` 用于游戏实机样式（实机气泡为大圆角矩形、无小尾巴）。
+ */
 export function ChatBubble(props: {
   side: 'recv' | 'send'
   text: string
@@ -41,12 +46,20 @@ export function ChatBubble(props: {
   showAvatar?: boolean
   /** 群聊发送者名（显示在气泡上方小字） */
   senderName?: string
+  /** 是否渲染气泡小尾巴（默认 true；心链按游戏实机传 false） */
+  tail?: boolean
 }) {
   const recv = props.side === 'recv'
+  const withAvatar = props.showAvatar !== false
+  const tail = props.tail !== false
   return (
     <div className={cn('flex items-end gap-2', recv ? 'justify-start' : 'justify-end')}>
-      {recv && props.showAvatar !== false && (
-        <ChatAvatar url={props.avatarUrl} hue={props.avatarHue} className="size-9 shrink-0" />
+      {recv && (
+        withAvatar ? (
+          <ChatAvatar url={props.avatarUrl} hue={props.avatarHue} className="size-9 shrink-0" />
+        ) : (
+          <span className="size-9 shrink-0" aria-hidden />
+        )
       )}
       <div className={cn('max-w-[70%]', props.senderName !== undefined && 'space-y-0.5')}>
         {props.senderName !== undefined && (
@@ -57,27 +70,32 @@ export function ChatBubble(props: {
         <div
           className={cn(
             'relative px-3.5 py-2 text-sm leading-relaxed shadow-game animate-rise-in',
-            recv
-              ? 'rounded-game rounded-bl-sm bg-white text-ss-ink'
-              : 'rounded-game rounded-br-sm bg-ss-primary text-white',
+            recv ? 'rounded-bubble bg-white text-ss-ink' : 'rounded-bubble bg-ss-primary text-white',
+            tail && (recv ? 'rounded-bl-sm' : 'rounded-br-sm'),
           )}
         >
-          <span
-            className={cn(
-              'absolute bottom-0 size-3 rotate-45 rounded-[2px]',
-              recv ? '-left-1 bg-white' : '-right-1 bg-ss-primary',
-            )}
-            aria-hidden
-          />
+          {tail && (
+            <span
+              className={cn(
+                'absolute bottom-0 size-3 rotate-45 rounded-[2px]',
+                recv ? '-left-1 bg-white' : '-right-1 bg-ss-primary',
+              )}
+              aria-hidden
+            />
+          )}
           {props.text}
         </div>
       </div>
-      {!recv && props.showAvatar !== false && (
-        <ChatAvatar
-          url={props.avatarUrl}
-          className="size-9 shrink-0"
-          hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
-        />
+      {!recv && (
+        withAvatar ? (
+          <ChatAvatar
+            url={props.avatarUrl}
+            className="size-9 shrink-0"
+            hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
+          />
+        ) : (
+          <span className="size-9 shrink-0" aria-hidden />
+        )
       )}
     </div>
   )

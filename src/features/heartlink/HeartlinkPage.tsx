@@ -200,6 +200,25 @@ function eventDelay(ev: PlayerEvent | undefined): number {
 }
 
 /**
+ * 连续同一发送者的普通消息按 run 分组：只有 run 的最后一条显示头像（游戏实机如此）。
+ * 判定：向后看下一条可见行，若仍是同 side + 同发送者的普通文本消息 → 非末条。
+ */
+function isRunEnd(history: PlayerEvent[], i: number, playerSpeakers: Set<string>): boolean {
+  const cur = history[i]
+  if (cur.kind !== 'talk' || cur.channel !== 'msg' || cur.sticker) return false
+  const next = history[i + 1]
+  if (next === undefined) return true
+  if (next.kind !== 'talk' || next.channel !== 'msg' || next.sticker) return true
+  const mineOf = (e: PlayerEvent): boolean =>
+    e.kind === 'talk' && e.speakerId !== undefined && playerSpeakers.has(e.speakerId)
+  const a = mineOf(cur)
+  if (a !== mineOf(next)) return true
+  // 同为玩家发送：头像固定用主角头像，视为同一 run
+  if (a) return false
+  return cur.speakerId !== next.speakerId
+}
+
+/**
  * 聊天流（解释器驱动）：逐条播放、选项可点选并影响后续分支、重播可重选。
  * 群聊会话（contact.kind=group）在气泡上方显示发送者名。
  */
@@ -377,6 +396,8 @@ function ChatFlow(props: {
                       : props.contactAvatar
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
+                showAvatar={isRunEnd(history, i, props.playerSpeakers)}
+                tail={false}
               />
             )
           }
@@ -392,18 +413,10 @@ function ChatFlow(props: {
                 />
               )
             }
-            // 已选择：只显示所选回复气泡
+            // 已选择：只显示所选回复气泡（复用气泡样式，避免圆角/尾巴改动漏改这里）
             const title = b.choice?.options[picked]?.title ?? ''
             return (
-              <div key={i} className="flex justify-end">
-                <div className="relative max-w-[70%] rounded-game rounded-br-sm bg-ss-primary px-3.5 py-2 text-sm leading-relaxed text-white shadow-game">
-                  <span
-                    className="absolute bottom-0 -right-1 size-3 rotate-45 rounded-[2px] bg-ss-primary"
-                    aria-hidden
-                  />
-                  {title}
-                </div>
-              </div>
+              <ChatBubble key={i} side="send" text={title} showAvatar={false} tail={false} />
             )
           }
           if (b.kind === 'scene') {

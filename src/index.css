@@ -22,6 +22,9 @@
   --color-ss-gold-soft: #fff3d1;
   --color-ss-pink: #f26d9d;
 
+  /* ---- 认证绿（心链头像挂载的在线对勾徽章） ---- */
+  --color-ss-online: #4ec07d;
+
   /* ---- 性格三轴（直觉/分析/混沌） ---- */
   --color-ss-p-aur: #f5a54a;
   --color-ss-p-ana: #4a8fe0;
@@ -57,6 +60,7 @@
   /* ---- 形状 / 阴影 / 动效 ---- */
   --radius-game: 10px;   /* 白卡片 */
   --radius-card: 10px;   /* 卡片容器（海报卡/白框/节点组合） */
+  --radius-bubble: 18px; /* 心链聊天气泡（游戏实机为大圆角矩形） */
   --radius-pill: 999px;  /* 胶囊按钮/选项卡 */
   --radius-phone: 36px;  /* 手机外框 */
   --shadow-game: 0 4px 14px rgb(23 52 111 / 0.16);

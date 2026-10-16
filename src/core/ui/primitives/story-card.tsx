@@ -94,7 +94,7 @@ export function StoryCard(props: {
         <span className="ml-1 truncate">{props.title}</span>
       </span>
       {props.subtitle !== undefined && props.subtitle !== '' && (
-        <span className="absolute bottom-[9.1%] left-[17.6%] flex h-[6%] w-[79.4%] items-center rounded-sm bg-white pl-2 text-[10px] text-ss-ink-soft">
+        <span className="absolute bottom-[9.1%] left-[17.6%] flex h-[6%] w-fit max-w-[79.4%] items-center rounded-sm bg-white pl-2 pr-2 text-[10px] font-bold text-ss-ink-soft">
           <span className="truncate">{props.subtitle}</span>
         </span>
       )}

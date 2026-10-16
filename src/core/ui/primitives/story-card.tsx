@@ -59,13 +59,15 @@ export function StoryCard(props: {
         props.className,
       )}
     >
-      {/* 图片原生比例 416:616，无背景纯图片（contain 留空透明）；渐变仅作无图 fallback */}
+      {/* 图片原生比例 416:616，无背景纯图片（contain 留空透明）；渐变仅作无图 fallback。
+          draggable={false}：图片默认可拖拽，会触发浏览器原生拖拽、打断列表容器的按住拖动平移 */}
       <div className="aspect-[416/616] w-full">
         {props.imageUrl !== undefined && props.imageUrl !== null ? (
           <img
             src={props.imageUrl}
             alt=""
             loading="lazy"
+            draggable={false}
             className={cn('size-full object-contain', selectedGlow)}
           />
         ) : (

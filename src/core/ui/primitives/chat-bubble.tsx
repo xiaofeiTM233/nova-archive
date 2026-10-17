@@ -79,8 +79,8 @@ export function ChatBubble(props: {
         )}
         <div
           className={cn(
-            // 负边距把文字拉回贴近气泡边缘（九宫格的 border-width 已是大号内边距）
-            '-mx-2 -my-2 text-sm leading-relaxed animate-rise-in',
+            // 精灵竖向等比缩放后，文字在气泡内垂直居中
+            'flex items-center text-sm leading-relaxed animate-rise-in',
             recv ? 'text-ss-ink' : 'text-white',
           )}
           style={uiSpriteStyle(sprite)}

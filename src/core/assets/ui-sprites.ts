@@ -28,7 +28,7 @@ export interface UiSprite {
  * 按实机截图反推：单行气泡高 ≈ 字号(14px) 的 2.4 倍 ≈ 34px，其中上下内边距各 ≈ 6px
  * → 6 / 40 ≈ 0.15。观感要更大/更小，只改这一个数即可。
  */
-export const UI_SPRITE_SCALE = 0.4
+export const UI_SPRITE_SCALE = 0.32
 
 export const UI_SPRITES: Record<string, UiSprite> = {
   /* ---- 聊天气泡 ---- */

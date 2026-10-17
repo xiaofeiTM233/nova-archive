@@ -17,7 +17,7 @@ export function uiSpriteStyle(name: string): CSSProperties {
   const sprite = UI_SPRITES[name]
   const url = `url("${enneadAssetUrl(name)}")`
   const border = sprite?.border
-  if (border === undefined || border.every((v) => v === 0)) {
+  if (sprite === undefined || border === undefined || border.every((v) => v === 0)) {
     return {
       backgroundImage: url,
       backgroundSize: 'contain',
@@ -25,13 +25,16 @@ export function uiSpriteStyle(name: string): CSSProperties {
       backgroundRepeat: 'no-repeat',
     }
   }
-  const [left, bottom, right, top] = border
+  const [left, , right] = border
   const k = UI_SPRITE_SCALE
+  // 竖向不切片：整张图等比缩放到 min-height（圆角与烘焙阴影随高度等比放大，不变形）；
+  // 横向切左右两刀，中间留空隙随文字宽度拉伸。
   return {
+    minHeight: `${sprite.height * k}px`,
     borderStyle: 'solid',
-    borderWidth: `${top * k}px ${right * k}px ${bottom * k}px ${left * k}px`,
+    borderWidth: `0 ${right * k}px 0 ${left * k}px`,
     borderImageSource: url,
-    borderImageSlice: `${top} ${right} ${bottom} ${left} fill`,
+    borderImageSlice: `0 ${right} 0 ${left} fill`,
     borderImageRepeat: 'stretch',
   }
 }

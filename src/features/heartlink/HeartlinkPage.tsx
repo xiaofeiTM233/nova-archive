@@ -647,7 +647,7 @@ function ChatFlow(props: {
                   }}
                 >
                   {/* 轮到玩家时先显示「正在输入…」中间态（游戏实机样式） */}
-                  <TypingBubble />
+                  <TypingBubble side="send" />
                   <PhoneChoicePanel
                     options={(b.choice?.options ?? []).map((o) => o.title)}
                     onPick={pick}
@@ -688,7 +688,7 @@ function ChatFlow(props: {
         {/* 等待操作时的「正在输入…」中间态：按下一句的发送方决定左右 */}
         {showTyping && typingSide !== null && (
           <div className={typingSide === 'send' ? 'flex justify-end' : 'flex justify-start'}>
-            <TypingBubble />
+            <TypingBubble side={typingSide} />
           </div>
         )}
       </div>

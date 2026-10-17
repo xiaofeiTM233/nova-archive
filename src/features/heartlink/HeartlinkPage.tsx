@@ -612,6 +612,8 @@ function ChatFlow(props: {
                 </p>
               )
             }
+            // run 末条：带头像 + 带尾巴精灵（游戏里两者同一条消息上）
+            const runEnd = isRunEnd(history, i, props.playerSpeakers)
             return (
               <ChatBubble
                 key={i}
@@ -626,8 +628,8 @@ function ChatFlow(props: {
                       : props.contactAvatar
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
-                showAvatar={isRunEnd(history, i, props.playerSpeakers)}
-                tail={false}
+                showAvatar={runEnd}
+                tail={runEnd}
               />
             )
           }

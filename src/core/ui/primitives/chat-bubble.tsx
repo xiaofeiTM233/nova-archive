@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
 import { cn } from '@/lib/cn'
 
 /**
@@ -33,10 +34,11 @@ export function ChatAvatar(props: {
 }
 
 /**
- * 聊天气泡：收到=白底蓝字，发出=蓝底白字（对应游戏心链对话）。群聊时显示发送者名。
+ * 聊天气泡：底图用游戏原生精灵（九宫格拉伸），收到=白 / 发出=蓝。
+ * `tail` 为 true 时用**带尾巴**的精灵（游戏里同一发送者连续消息只有最后一条带尾巴），
+ * 否则用无尾巴精灵。群聊时显示发送者名。
  * `showAvatar=false` 时占位等宽元素（不卸载）—— 连续同发送者的消息按 run 分组时，
  * 后到的消息会让前一条的头像消失，插图位置必须是稳定占位，否则气泡会横向跳动。
- * `tail=false` 用于游戏实机样式（实机气泡为大圆角矩形、无小尾巴）。
  */
 export function ChatBubble(props: {
   side: 'recv' | 'send'
@@ -46,12 +48,19 @@ export function ChatBubble(props: {
   showAvatar?: boolean
   /** 群聊发送者名（显示在气泡上方小字） */
   senderName?: string
-  /** 是否渲染气泡小尾巴（默认 true；心链按游戏实机传 false） */
+  /** 是否为该 run 的最后一条（决定用带尾精灵还是无尾精灵），默认 true */
   tail?: boolean
 }) {
   const recv = props.side === 'recv'
   const withAvatar = props.showAvatar !== false
   const tail = props.tail !== false
+  const sprite = recv
+    ? tail
+      ? 'db_avg_phone_chat_1'
+      : 'db_avg_phone_chat_2'
+    : tail
+      ? 'db_phone_chat_1'
+      : 'db_phone_chat_2'
   return (
     <div className={cn('flex items-end gap-2', recv ? 'justify-start' : 'justify-end')}>
       {recv && (
@@ -69,20 +78,11 @@ export function ChatBubble(props: {
         )}
         <div
           className={cn(
-            'relative px-3.5 py-2 text-sm leading-relaxed shadow-game animate-rise-in',
-            recv ? 'rounded-bubble bg-white text-ss-ink' : 'rounded-bubble bg-ss-primary text-white',
-            tail && (recv ? 'rounded-bl-sm' : 'rounded-br-sm'),
+            'text-sm leading-relaxed animate-rise-in',
+            recv ? 'text-ss-ink' : 'text-white',
           )}
+          style={uiSpriteStyle(sprite, recv ? '#ffffff' : '#3f6fd6')}
         >
-          {tail && (
-            <span
-              className={cn(
-                'absolute bottom-0 size-3 rotate-45 rounded-[2px]',
-                recv ? '-left-1 bg-white' : '-right-1 bg-ss-primary',
-              )}
-              aria-hidden
-            />
-          )}
           {props.text}
         </div>
       </div>

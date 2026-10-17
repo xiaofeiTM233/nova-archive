@@ -629,7 +629,6 @@ function ChatFlow(props: {
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
                 showAvatar={runEnd}
-                tail={runEnd}
               />
             )
           }
@@ -647,7 +646,7 @@ function ChatFlow(props: {
                   }}
                 >
                   {/* 轮到玩家时先显示「正在输入…」中间态（游戏实机样式） */}
-                  <TypingBubble side="send" />
+                  <TypingBubble />
                   <PhoneChoicePanel
                     options={(b.choice?.options ?? []).map((o) => o.title)}
                     onPick={pick}
@@ -659,7 +658,7 @@ function ChatFlow(props: {
             // 已选择：只显示所选回复气泡（复用气泡样式，避免圆角/尾巴改动漏改这里）
             const title = b.choice?.options[picked]?.title ?? ''
             return (
-              <ChatBubble key={i} side="send" text={title} showAvatar={false} tail={false} />
+              <ChatBubble key={i} side="send" text={title} showAvatar={false} />
             )
           }
           if (b.kind === 'scene') {
@@ -688,7 +687,7 @@ function ChatFlow(props: {
         {/* 等待操作时的「正在输入…」中间态：按下一句的发送方决定左右 */}
         {showTyping && typingSide !== null && (
           <div className={typingSide === 'send' ? 'flex justify-end' : 'flex justify-start'}>
-            <TypingBubble side={typingSide} />
+            <TypingBubble />
           </div>
         )}
       </div>

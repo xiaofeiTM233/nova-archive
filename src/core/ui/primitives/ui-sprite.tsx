@@ -36,6 +36,21 @@ export function uiSpriteStyle(name: string): CSSProperties {
   }
 }
 
+/**
+ * 精灵**铺满容器**样式（`background-size: 100% 100%`），不做九宫格。
+ *
+ * 用于气泡/选项条这类尺寸随文字变化的元素：元素尺寸完全由 CSS 内边距 + 文字决定，
+ * 精灵按自身比例整体缩放（而不是切九宫格），圆角与尾巴的大小自然跟着元素尺寸走，
+ * 不会出现「border-width 既是圆角又是内边距」导致的留白过大 / 圆角被压扁。
+ */
+export function uiSpriteFillStyle(name: string): CSSProperties {
+  return {
+    backgroundImage: `url("${enneadAssetUrl(name)}")`,
+    backgroundSize: '100% 100%',
+    backgroundRepeat: 'no-repeat',
+  }
+}
+
 /** 直接用精灵作底的盒子（九宫格可拉伸，children 落在 border-width 内边距里）。 */
 export function UiSpriteBox(props: {
   name: string

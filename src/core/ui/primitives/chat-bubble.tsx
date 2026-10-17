@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
+import { uiSpriteFillStyle } from '@/core/ui/primitives/ui-sprite'
 import { cn } from '@/lib/cn'
 
 /**
@@ -78,10 +78,10 @@ export function ChatBubble(props: {
         )}
         <div
           className={cn(
-            'text-sm leading-relaxed animate-rise-in',
+            'px-3 py-1.5 text-sm leading-relaxed animate-rise-in',
             recv ? 'text-ss-ink' : 'text-white',
           )}
-          style={uiSpriteStyle(sprite)}
+          style={uiSpriteFillStyle(sprite)}
         >
           {props.text}
         </div>

@@ -1,4 +1,4 @@
-import { uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
+import { uiSpriteFillStyle, uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
 import { cn } from '@/lib/cn'
 
 /**
@@ -11,7 +11,7 @@ export function TypingBubble(props: { side?: 'recv' | 'send'; className?: string
   return (
     <div
       className={cn('flex items-center justify-center gap-1.5 px-1 py-1.5', props.className)}
-      style={uiSpriteStyle(recv ? 'db_avg_phone_chat_2' : 'db_phone_chat_2')}
+      style={uiSpriteFillStyle(recv ? 'db_avg_phone_chat_2' : 'db_phone_chat_2')}
       aria-label="正在输入"
     >
       {[0, 1, 2].map((i) => (
@@ -45,7 +45,7 @@ export function PhoneChoicePanel(props: {
             type="button"
             onClick={() => props.onPick?.(i)}
             className="block w-full px-3 py-2 text-center text-sm font-bold text-ss-ink-strong transition-[filter] hover:brightness-95"
-            style={uiSpriteStyle('db_phone_chat_3')}
+            style={uiSpriteFillStyle('db_phone_chat_3')}
           >
             {opt}
           </button>

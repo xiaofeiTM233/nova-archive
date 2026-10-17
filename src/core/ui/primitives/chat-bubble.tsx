@@ -78,7 +78,11 @@ export function ChatBubble(props: {
           </p>
         )}
         <div
-          className={cn('text-sm leading-relaxed animate-rise-in', recv ? 'text-ss-ink' : 'text-white')}
+          className={cn(
+            // 负边距把文字拉回贴近气泡边缘（九宫格的 border-width 已是大号内边距）
+            '-mx-2 -my-2 text-sm leading-relaxed animate-rise-in',
+            recv ? 'text-ss-ink' : 'text-white',
+          )}
           style={uiSpriteStyle(sprite)}
         >
           {props.text}

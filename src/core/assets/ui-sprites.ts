@@ -21,10 +21,14 @@ export interface UiSprite {
 
 /**
  * 精灵显示缩放：目标边框宽度 = 原始边框 × 本系数。
- * 手机框宽 375px、游戏内约 792px，理论比约 0.47；但按 0.5 实测气泡内边距偏大、气泡被撑得过胖，
- * 现取 0.3（内边距≈原值 30%），如仍不合观感可直接改这一个数。
+ *
+ * 这个系数同时决定了**九宫格圆角大小**和**内容内边距**（border-image 的 border-width 二者合一）。
+ * 精灵的 m_Border 把柔和阴影也算进去了（如 db_avg_phone_chat_1 上下各 40、精灵总高仅 106），
+ * 所以直接按 1.0 或 0.5 用会得到远超视觉留白的内边距、气泡被撑胖。
+ * 按实机截图反推：单行气泡高 ≈ 字号(14px) 的 2.4 倍 ≈ 34px，其中上下内边距各 ≈ 6px
+ * → 6 / 40 ≈ 0.15。观感要更大/更小，只改这一个数即可。
  */
-export const UI_SPRITE_SCALE = 0.3
+export const UI_SPRITE_SCALE = 0.15
 
 export const UI_SPRITES: Record<string, UiSprite> = {
   /* ---- 聊天气泡 ---- */

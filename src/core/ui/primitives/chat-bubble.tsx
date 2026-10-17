@@ -81,7 +81,7 @@ export function ChatBubble(props: {
             'text-sm leading-relaxed animate-rise-in',
             recv ? 'text-ss-ink' : 'text-white',
           )}
-          style={uiSpriteStyle(sprite, recv ? '#ffffff' : '#3f6fd6')}
+          style={uiSpriteStyle(sprite)}
         >
           {props.text}
         </div>

@@ -9,9 +9,11 @@ import { cn } from '@/lib/cn'
  * - 九宫格精灵 → `border-image` 拉伸（圆角与尾巴不变形），切片用精灵原始像素，
  *   目标边框宽度按 `UI_SPRITE_SCALE` 缩放，元素尺寸仍可随内容自由变化；
  * - 非九宫格（border 全 0）→ 普通背景图，`contain` 居中不变形。
- * `fallbackColor` 作为兜底色，精灵加载失败时不会露出透明窟窿。
+ *
+ * 注意：**不要在这里加 backgroundColor**。精灵的阴影/边缘是半透明像素，
+ * 底色会从这些地方透出来，看起来像气泡多了一层色块。
  */
-export function uiSpriteStyle(name: string, fallbackColor?: string): CSSProperties {
+export function uiSpriteStyle(name: string): CSSProperties {
   const sprite = UI_SPRITES[name]
   const url = `url("${enneadAssetUrl(name)}")`
   const border = sprite?.border
@@ -21,7 +23,6 @@ export function uiSpriteStyle(name: string, fallbackColor?: string): CSSProperti
       backgroundSize: 'contain',
       backgroundPosition: 'center',
       backgroundRepeat: 'no-repeat',
-      backgroundColor: fallbackColor,
     }
   }
   const [left, bottom, right, top] = border
@@ -32,7 +33,6 @@ export function uiSpriteStyle(name: string, fallbackColor?: string): CSSProperti
     borderImageSource: url,
     borderImageSlice: `${top} ${right} ${bottom} ${left} fill`,
     borderImageRepeat: 'stretch',
-    backgroundColor: fallbackColor,
   }
 }
 
@@ -41,13 +41,12 @@ export function UiSpriteBox(props: {
   name: string
   className?: string
   style?: CSSProperties
-  fallbackColor?: string
   children?: ReactNode
 }) {
   return (
     <div
       className={cn('box-border', props.className)}
-      style={{ ...uiSpriteStyle(props.name, props.fallbackColor), ...props.style }}
+      style={{ ...uiSpriteStyle(props.name), ...props.style }}
     >
       {props.children}
     </div>

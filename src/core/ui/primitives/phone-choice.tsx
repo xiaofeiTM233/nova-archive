@@ -11,10 +11,7 @@ export function TypingBubble(props: { side?: 'recv' | 'send'; className?: string
   return (
     <div
       className={cn('flex items-center justify-center gap-1.5', props.className)}
-      style={uiSpriteStyle(
-        recv ? 'db_avg_phone_chat_2' : 'db_phone_chat_2',
-        recv ? '#ffffff' : '#3f6fd6',
-      )}
+      style={uiSpriteStyle(recv ? 'db_avg_phone_chat_2' : 'db_phone_chat_2')}
       aria-label="正在输入"
     >
       {[0, 1, 2].map((i) => (
@@ -48,7 +45,7 @@ export function PhoneChoicePanel(props: {
             type="button"
             onClick={() => props.onPick?.(i)}
             className="block w-full text-center text-sm font-bold text-ss-ink-strong transition-[filter] hover:brightness-95"
-            style={uiSpriteStyle('db_phone_chat_3', '#ffffff')}
+            style={uiSpriteStyle('db_phone_chat_3')}
           >
             {opt}
           </button>

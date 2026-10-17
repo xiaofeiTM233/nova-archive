@@ -7,7 +7,6 @@ import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
 import { PhoneChoicePanel, TypingBubble } from '@/core/ui/primitives/phone-choice'
-import { uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useSexWordsSync, useStory, useSpeakers } from '@/features/library/useLibrary'
@@ -118,9 +117,18 @@ export function HeartlinkPage() {
           onClick={() => navigate('/')}
           title="返回首页"
           aria-label="返回首页"
-          className="size-9 transition-[filter] hover:brightness-110"
-          style={uiSpriteStyle('btn_phone_close')}
-        />
+          className="grid size-9 place-items-center rounded-pill border-2 border-white/70 text-white/90 transition-colors hover:border-white hover:text-white"
+        >
+          <svg viewBox="0 0 24 24" fill="none" className="size-4.5">
+            <path d="M12 3.5v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path
+              d="M7.2 6.6a7 7 0 1 0 9.6 0"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
       </div>
       <div className="flex flex-wrap items-start gap-6">
         {/* 会话列表 */}
@@ -227,8 +235,12 @@ function ChatHeader(props: {
         onClick={props.onToggleMenu}
         aria-expanded={props.menuOpen}
         title="切换话题"
-        className="flex shrink-0 items-center gap-1 text-xs font-bold text-ss-ink-strong transition-[filter] hover:brightness-95"
-        style={uiSpriteStyle(props.menuOpen ? 'btn_phone_list_press' : 'btn_phone_list', '#ffffff')}
+        className={
+          'flex shrink-0 items-center gap-1 rounded-pill border px-2.5 py-1 text-xs font-semibold transition-colors ' +
+          (props.menuOpen
+            ? 'border-ss-primary bg-ss-primary text-white'
+            : 'border-ss-ink-faint/50 text-ss-ink-soft hover:border-ss-primary hover:text-ss-primary')
+        }
       >
         <svg viewBox="0 0 24 24" fill="none" className="size-3.5">
           <path

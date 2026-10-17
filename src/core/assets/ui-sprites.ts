@@ -19,8 +19,12 @@ export interface UiSprite {
   border: [number, number, number, number]
 }
 
-/** 精灵显示缩放：目标边框宽度 = 原始边框 × 本系数（手机框宽 375px，游戏内约 792px） */
-export const UI_SPRITE_SCALE = 0.5
+/**
+ * 精灵显示缩放：目标边框宽度 = 原始边框 × 本系数。
+ * 手机框宽 375px、游戏内约 792px，理论比约 0.47；但按 0.5 实测气泡内边距偏大、气泡被撑得过胖，
+ * 现取 0.3（内边距≈原值 30%），如仍不合观感可直接改这一个数。
+ */
+export const UI_SPRITE_SCALE = 0.3
 
 export const UI_SPRITES: Record<string, UiSprite> = {
   /* ---- 聊天气泡 ---- */

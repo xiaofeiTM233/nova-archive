@@ -1,8 +1,12 @@
 # 《星塔旅人》粉丝工具 · 开发计划（Plan v3）
 
+> **归档留档**（原 `docs/plan.md`）。本文是 2026-10-09 立项时的计划书，早于当前代码状态；
+> §10 需求清单已按主题搬入 [`progress.md`](../progress.md)。原文留存备查，勿当现状读。
+> 活跃文档索引见 [`README.md`](../README.md)。
+
 > 项目代号：`nova-archive`
 > 状态：待确认 —— 确认后进入 Phase 0
-> 关联文档：[`docs/data-model.md`](./data-model.md)（数据模型与数据包规范 v3，**本计划的核心产出**）
+> 关联文档：[`docs/data-model.md`](../data-model.md)（数据模型与数据包规范 v3，**本计划的核心产出**）
 > v3 变更：按你的确认收敛——**schema 随包（非数据）**、**Heartlink 即 pm 剧本的手机视图**、**只做剧情相关（去掉图鉴/数值）**、**不涉及多版本数据（CBT2 归数据侧）**。
 
 ---
@@ -37,7 +41,7 @@
 - **未提取**（按「只做剧情相关」取舍后影响有限）：369 个 protobuf 数值表、剧情桥接表 `story.bytes`、以及全部资源二进制（在游戏安装目录，不在工作区）。
 
 ### 1.2 参考项目
-- **stellasora-archive**：9 大类 **623 篇**（主线194/角色120/活动105/秘闻24/故事集53/NPC羁绊8/序章2/战斗气泡6/委托111）；**解析管线**（源码在上级目录 `reference/upstream-archive/`：`lua_lexer`/`lua_parser`/`command_ir`/`passes`）——真正的 Lua 数据表解析器 + 命令 IR + 语义 passes（分支帧栈、动画帧折叠、四套选项方言）；DAG 拓扑布局纯函数；`_diagnostics.json` 异常登记；离线检索索引内嵌。→ 我们**移植该解析管线**（见 [`docs/parser.md`](./parser.md)），并覆盖同样 9 大类（由数据包声明，不写死），额外做交互式阅读器/分支回放/短信视图。
+- **stellasora-archive**：9 大类 **623 篇**（主线194/角色120/活动105/秘闻24/故事集53/NPC羁绊8/序章2/战斗气泡6/委托111）；**解析管线**（源码在上级目录 `reference/upstream-archive/`：`lua_lexer`/`lua_parser`/`command_ir`/`passes`）——真正的 Lua 数据表解析器 + 命令 IR + 语义 passes（分支帧栈、动画帧折叠、四套选项方言）；DAG 拓扑布局纯函数；`_diagnostics.json` 异常登记；离线检索索引内嵌。→ 我们**移植该解析管线**（见 [`docs/parser.md`](../parser.md)），并覆盖同样 9 大类（由数据包声明，不写死），额外做交互式阅读器/分支回放/短信视图。
 - **heartlibrary**：其 `data/{charId}_{name}/chat_XX.json` 与本地 `pm*.lua.json` 内容一致，证明**它就是 pm 的手机视图**；`signature`/`landmark` 取自 `AvgContacts`；`SetPhoneMsg.type` = 0对方文本/1本人文本/2系统/3对方表情/4本人表情；占位符 `==PLAYER_NAME==`；玩家 id `avg3_100`。
 
 ---
@@ -64,7 +68,7 @@
 
 **关键原则**
 - 数据层/UI 层严格分离；`features/*` 只消费强类型模型。
-- **解析层是核心**：`Lua 词法→语法→命令 IR→语义 passes` 产出 **`Beat[]`**（阅读器 / 手机视图 / 分支图 / 检索共用），对应 archive 的 IR 思想；详见 [`docs/parser.md`](./parser.md)。
+- **解析层是核心**：`Lua 词法→语法→命令 IR→语义 passes` 产出 **`Beat[]`**（阅读器 / 手机视图 / 分支图 / 检索共用），对应 archive 的 IR 思想；详见 [`docs/parser.md`](../parser.md)。
 - **直接吃原始解包 Lua**：用真正的 Lua 数据表解析器（含 `\ddd` 转义解码），不依赖旧 AI 的正则 JSON。
 - 引擎与渲染解耦：解释器产出渲染事件，阅读器与短信视图各自订阅、各换皮。
 - **一切内容由数据包驱动**：目录、分类、指令字典、角色名、文案均来自数据包。
@@ -125,7 +129,7 @@ nova-archive/
 - **内容目录** `catalog/collections.json`：`Collection[9 大类] → ContentGroup[]（章节/好感/活动期/结算类型）→ StoryRef[]`（轻量引用）。
 - **剧本** `stories/{id}.json`：`{id,title,summary,category,entry,commands:[{cmd,param}]}` **无损**；`meta` 附出场角色/场景卡/跨篇跳转等索引。
 - **指令字典** `schema/commands.json` + `schema/option-sets.json`：由 `AvgCmdDefine` 转出，让参数按「位置→类型/标签/选项集」被精确解读。
-- **解析与派生**（运行时，见 [`docs/parser.md`](./parser.md)）：`Lua 词法 → LuaTable → Command IR(idx 稳定身份) → Beat[]`；其中分支归属用**帧栈**（Begin/JumpTo/Rollover/End）、动画帧折叠去重、四套选项方言分别取位、文本槽位合并；拓扑用纯函数 DAG 布局。
+- **解析与派生**（运行时，见 [`docs/parser.md`](../parser.md)）：`Lua 词法 → LuaTable → Command IR(idx 稳定身份) → Beat[]`；其中分支归属用**帧栈**（Begin/JumpTo/Rollover/End）、动画帧折叠去重、四套选项方言分别取位、文本槽位合并；拓扑用纯函数 DAG 布局。
 - **说话人与联系人（纯文本，最小化）**：`speakers.json`（扁平「说话人 id → 名字」+ 主角名占位配置）、`contacts.json`（`AvgContacts` 归一化，含群聊，只有姓名/签名/地标文本）。**无注册表、无角色实体、无立绘/头像/表情/皮肤。**
 - **Heartlink**：**无独立数据集** = `entry:"phone"` 的 pm 篇目的播放视图；会话入口由「篇目 + contacts」运行时派生。
 - **文本与资源**：`text/{locale}/*.json` 扁平键值；`assets/asset-map.json` 资源 id→URL（可插拔、可缺失）。

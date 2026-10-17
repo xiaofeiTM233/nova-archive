@@ -1,5 +1,8 @@
 # 视觉规格表（ui-spec）
 
+> **视觉规格的唯一权威**。文档索引见 [`README.md`](./README.md)；项目定位见 [`overview.md`](./overview.md)；
+> 数据包与解析语义见 [`data-model.md`](./data-model.md)、[`parser.md`](./parser.md)；项目状态见 [`progress.md`](./progress.md)。
+
 > 取样来源：2026-10-09 游戏截图 ×6。实现落点：`src/index.css`（令牌）+ `src/core/ui/primitives/*`。
 > 本表保证「还原有据可查」：每个令牌都能对应到截图；后续新截图继续追加条目。
 
@@ -137,25 +140,38 @@
 - 面包屑、锚点跳转、:target 高亮闪一下动画。【采纳】
 - 锁定占位统一模式：虚线边框 + 灰字 + 说明行。【采纳】
 
-## 9. 魔术字 / 占位符解析（2026-10-10 实测清单）
-
-对 596 篇剧本全量扫描得到的标记全集与处理方式（实现：`core/parse/markup.ts`，渲染：`MarkupText`）：
-
-| 标记 | 出现次数 | 处理 |
-|---|---|---|
-| `==W==` | 15200 | 打字停顿标记，全文模式忽略 |
-| `==RT==` | 3683 | 换行 |
-| `<r=注音>本体</r>` | 3043 对 | **Ruby 注音**渲染（rt 青色小字上标） |
-| `==PLAYER_NAME==` | 682 | 主角名占位符：设置页「阅读偏好」可配置，默认取数据包 speakers.player.defaultName |
-| `==Off==` | 338 | 演出标记，忽略 |
-| `<size=30..70>` | 千余 | 字号（Unity px 折半收敛到 12-30px） |
-| `<align=left/right>` | 492 | 块级对齐 |
-| `==SEX1..21==` | ~330 | **文本变体分段**（同句多版本文案），行内「变体 1/2/…」切换 |
-| `<color=…>` | ~600 | 颜色 |
-| `==B== ==P== ==A1== ==A2== ==A4==` | 少量 | 演出/锚点标记，忽略 |
-| `<alpha=#x>` | ~180 | 渐隐动画状态，剥离标签保留内容 |
-| `<br>` `<margin>` `<b>` `<i>` | 少量 | 换行 / 透明包裹 |
-
 - 解析产物为节点树（text/br/ruby/size/color/align/ph），渲染与纯文本（plainOfRaw）共用。
 - beats 层保留**原始标记文本**，资源名/空句判定用 bareText（剥离后判空）。
 - ADV 播放器按需求暂缓（解释器代码保留于 core/player，未来可复用）；阅读页当前为纯全文模式。
+
+## 9. 魔术字 / 占位符解析
+
+> **已迁至 [`parser.md`](./parser.md) §7**（解析层权威，含 `==SEXn==` 代词语义与注音定位规则）。本处不再重复维护。
+
+## 10. 素材政策（ennead 源）
+
+**原则：游戏素材一律不入仓库**，运行时从素材 API 拉取。
+
+- 统一源：`https://api.ennead.cc/stella/assets/{friendlyName}.png`（`src/core/assets/cdn.ts` 的 `enneadAssetUrl`）。
+- API 无列表端点 → **存在性校验靠静态清单** `src/core/assets/catalog.ts`；素材源更新时需手动重新生成该文件。
+- 解析入口：`src/core/assets/useAssets.ts`（头像 / 表情 / 预览图 / 章节图）；组件经 `useAssetResolver()` 消费。
+- **取不到素材一律降级**：头像回退渐变、无图不渲染，不留透明窟窿。
+
+| 用途 | friendlyName 推导 | 落点 |
+|---|---|---|
+| 角色头像 / 聊天头像 | `speakers.json` key（`avg1_103`）→ 立绘命名规则 | `ContactRow`、`ChatBubble`、`ChatHeader` |
+| 表情 / 贴纸消息 | `SetPhoneMsg` 资源名字段 → `avgphoneemojimsg` / `avgphoneimagemsg` | `HeartlinkPage` 气泡 |
+| 关卡预览图（tooltip） | `storychapter` 表字段 → `banner_avg_chapter*.png`（09-01-d 特用 `chapter9_ed`） | `LineCanvas` `NodeTooltip` |
+| 选章海报卡章节图 | 同上（特别篇自动 `6x5`） | `MainlinePage` `StoryCard` |
+
+**两次架构变迁的结论**（详见 `archive/proposal-*.md`）：
+1. ss-assets + jsDelivr 多镜像方案 → 已由 `2a8da3d8` 迁移至 ennead，索引/镜像机制移除。
+2. 心链手机界面精灵化（九宫格 `m_Border` 拉伸）→ 已由 `ad212cc` 整体回退为纯 CSS 画法；气泡/正在输入/选项条的 CSS 规格见本文 §6-§7。
+
+## 11. 工程约束（踩过的坑）
+
+1. **自定义圆角/字号令牌必须在 `src/lib/cn.ts` 用 `extendTailwindMerge` 登记**（`rounded`、`text` 等 classGroup）。
+   否则 `rounded-card` 等自定义令牌不被 tailwind-merge 判为同组，`rounded-[3px]` 之类覆盖会**静默失效**。
+2. Tailwind v4 无 `text-10px` 这类默认 utility，小字号必须在 `@theme` 里定义令牌（`--text-10px`）。
+3. 注音空体 `<r=x></r>` 用 `.ss-ruby-empty`（`height: 1lh; vertical-align: bottom`）上浮，勿用 0 高 inline-block。
+4. 每加/改一个令牌，同步更新本文 §1/§2 表格，保证「还原有据可查」。

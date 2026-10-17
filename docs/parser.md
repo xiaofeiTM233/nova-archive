@@ -1,5 +1,8 @@
 # 解析管线设计（对齐 `stellasora-archive` 的参考实现）
 
+> **解析管线的唯一权威**。文档索引见 [`README.md`](./README.md)；数据包类型见 [`data-model.md`](./data-model.md)；
+> 视觉与渲染见 [`ui-spec.md`](./ui-spec.md)；项目状态见 [`progress.md`](./progress.md)。
+
 > 参考源码：`../reference/upstream-archive/`（`lua_lexer.py`、`lua_parser.py`、`command_ir.py`、`passes.py`）
 > 结论：**用真正的 Lua 数据表解析器 + 命令 IR + 语义 passes**，替换旧 AI 的正则方案。
 > 旧方案的问题（上游原话）：用正则读 Lua 命令表，导致 `SetChoiceBegin`、`SetPhoneMsg`、`SetBubble`、`SetSceneHeading` **被静默丢弃**——即分支、短信、气泡、时间地点全部丢失。
@@ -222,14 +225,59 @@ function decodeBytes(s: string): string {
 
 ---
 
-## 7. ⑤ 分支拓扑布局 `graph_layout`
+## 7. 魔术字 / 占位符解析（标记全集）
+
+> 596 篇剧本全量扫描得到的标记全集（实现：`src/core/parse/markup.ts`，渲染：`src/core/ui/primitives/markup-text.tsx`）。
+> 字号/颜色的视觉取值见 [`ui-spec.md`](./ui-spec.md)。
+
+| 标记 | 出现次数 | 处理 |
+|---|---|---|
+| `==W==` | 15200 | 打字停顿标记，全文模式忽略 |
+| `==RT==` | 3683 | 换行 |
+| `<r=注音>本体</r>` | 3043 对 | **Ruby 注音**渲染（见 §7.2） |
+| `==PLAYER_NAME==` | 682 | 主角名占位符：设置页可配置，默认取数据包 `speakers.player.defaultName` |
+| `==Off==` | 338 | 演出标记，忽略 |
+| `<size=30..70>` | 千余 | 字号（Unity px 折半收敛到 12-30px） |
+| `<align=left/right>` | 492 | 块级对齐 |
+| `==SEX1..21==` | ~330 | **行内性别代词占位符**（见 §7.1） |
+| `<color=…>` | ~600 | 颜色 |
+| `==B== ==P== ==A1== ==A2== ==A4==` | 少量 | 演出/锚点标记，忽略 |
+| `<alpha=#x>` | ~180 | 渐隐动画状态，剥离标签保留内容 |
+| `<br>` `<margin>` `<b>` `<i>` | 少量 | 换行 / 透明包裹 |
+| `_NOT_IN_LOG_` 帧前缀 | 少量 | 非入日志帧（动画帧折叠用，见 §5.4） |
+
+- 解析产物为节点树（text/br/ruby/size/color/align/ph），渲染与纯文本（`plainOfRaw`）共用。
+- beats 层保留**原始标记文本**，资源名/空句判定用 `bareText`（剥离后判空）。
+
+### 7.1 `==SEXn==` 是代词，不是分段变体
+
+曾按「前后分段变体 + 段选」实现，**语义是错的**，已废弃。正确语义：
+
+- 行内性别代词占位符，词表来自 preset 的 `AvgUIText.lua` SEX 表，每条为 `{女主词[], 男主词[]}`——
+  `==SEX1==`→她/他、`==SEX2==`→姐姐/哥哥、`==SEX3==`→大姐姐/大哥哥……
+- 构建期由 `scripts/build-data-package.ts` 解析该表产出 `sex-words.json`（manifest `capabilities.sexWords` / `paths.sexWords`）。
+- markup 层解析为代词节点；设置页以「主角性别（女/男）」取词。
+- 数据包缺词表或编号未知时回退「TA」。
+
+### 7.2 `<r=注音>…</r>` 是位置型魔术字
+
+`<r=...>` 不是 HTML 标签，是**位置型魔术字**：
+
+- 注音从标记自身位置居中上浮，**不包裹、不抓取周围字**，不影响下方排版（不撑行高/字距）。
+- 空体 `<r=x></r>` 是纯锚点：以 `.ss-ruby-empty`（`height: 1lh; vertical-align: bottom`）悬浮于行顶——
+  早期的「0 高 inline-block 从基线上浮」会盖住字身，是「注音歪了」的根因。
+- 渲染端补空体注音 token 前，播放模式会整条丢失该句。
+
+---
+
+## 8. ⑤ 分支拓扑布局 `graph_layout`
 
 参考实现把 DAG 布局做成**纯函数**（`layout(nodes) → {nodes[{col,lane,x,y}], edges, columns, width, height, roots}`），坐标随数据一起落盘，便于校验与免运行期计算。
 软件侧 `core/graph/layout.ts` 同法实现（纯函数 + 常量 `CARD_W/CARD_H/GUT_X/ROW_H`），React Flow 只负责渲染这些坐标；移动端降级为线性列表。
 
 ---
 
-## 8. 诊断（Diagnostic）
+## 9. 诊断（Diagnostic）
 
 对齐参考实现的机器可读登记，导入时向用户呈现：
 - `choice_frame_anomalies`：关闭指令的 group 无活跃帧（Begin/End 错配）；
@@ -240,7 +288,7 @@ function decodeBytes(s: string): string {
 
 ---
 
-## 9. 与旧 AI 方案的差异（对照表）
+## 10. 与旧 AI 方案的差异（对照表）
 
 | 项 | 旧方案（正则 + 预导出 JSON） | 本方案（对齐参考实现） |
 |---|---|---|
@@ -256,10 +304,27 @@ function decodeBytes(s: string): string {
 
 ---
 
-## 10. 落地顺序（Phase 1 内）
+## 11. 落地顺序（Phase 1 内）
 
 1. `lua-lexer` → `lua-parser` → 用工作区里的 `config/*.lua` 对拍（含转义中文用例）。
 2. `command-ir` → `text-rules`（清洗 + 解码 + 资源名判定）。
 3. `forks` → `fold-animations` → `beats`（对拍 `pm10301` 的分支与 `stm01_01` 的 talk 序列）。
 4. `graph/layout` 纯函数 + 单测。
 5. 接入阅读器 / 手机视图 / 检索（消费 `Beat[]`）。
+
+---
+
+## 12. 实现落点对照
+
+| 本文小节 | 代码 |
+|---|---|
+| §2 词法 / §3 语法 | `src/core/parse/lua-lexer.ts` / `lua-parser.ts` |
+| §4 命令 IR | `src/core/parse/command-ir.ts` |
+| §5 passes（帧栈 / 方言 / 折叠） | `src/core/passes/beats.ts` / `forks.ts` / `fold-animations.ts` |
+| §6 文本清洗 | `src/core/parse/text-rules.ts` |
+| §7 魔术字 | `src/core/parse/markup.ts` + `src/core/ui/primitives/markup-text.tsx` |
+| §8 拓扑布局 | `src/features/topo/LineCanvas.tsx`（DAG 布局随线路图数据走，非运行时通用布局器） |
+| 解释器（Beats 消费端） | `src/core/player/interpreter.ts` / `session.ts` |
+| 数据包侧解析 | `scripts/build-data-package.ts` |
+
+> 注：`parser.md §4.4` 的 `Beat[]` 类型定义以 [`data-model.md`](./data-model.md) §4.4 为准；`conditions.ts`（条件标记）为可选项，当前未实现。

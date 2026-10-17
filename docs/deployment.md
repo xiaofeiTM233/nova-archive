@@ -1,5 +1,8 @@
 # 部署说明（Phase 4）
 
+> 文档索引见 [`README.md`](./README.md)；常用命令见 [`overview.md`](./overview.md) §5；
+> 当前进度状态见 [`progress.md`](./progress.md) §5（部署执行仍是未决项 P1）。
+
 应用为**纯静态 SPA + PWA**，可部署到任意静态托管；游戏数据不进仓库，由用户自备数据包（远程 URL 或本地导入）。
 
 ## 构建产物
@@ -39,12 +42,14 @@ npm run build        # tsc --strict + vite build → dist/
 Access-Control-Allow-Origin: *
 ```
 
-本地联调用内置服务器（CORS 已开）：
+本地联调用内置服务器（CORS 已开，端口 4174）：
 
 ```bash
-npm run serve:data -- <数据包目录> 4173
-# 设置 → 远程数据源 → http://localhost:4173
+npm run serve:data
+# 设置 → 远程数据源 → http://localhost:4174
 ```
+
+> 注意：端口已从早期文档写的 4173 改为 **4174**（`scripts/serve-data.mjs` 实值，内置演示源同此）。
 
 ## PWA 离线行为
 

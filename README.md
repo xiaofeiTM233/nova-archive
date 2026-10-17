@@ -5,13 +5,26 @@
 > **软件不内置任何游戏数据**。剧情文本、角色名、联系人等全部来自用户自备的外置数据包
 > （本地导入或远程 URL）。版权归游戏原权利方所有，仅供学习研究。
 
+## 文档
+
+**[`docs/README.md`](docs/README.md) 是文档入口**（索引 + 阅读路径 + 维护规则）。
+
+| 想知道 | 读 |
+|---|---|
+| 项目是什么 / 怎么跑 / 代码怎么摆 | [docs/overview.md](docs/overview.md) |
+| 数据包格式、TS 类型、protobuf 解码 | [docs/data-model.md](docs/data-model.md) |
+| 解析管线（Lua → Beat[]） | [docs/parser.md](docs/parser.md) |
+| 视觉规格、设计令牌、素材政策 | [docs/ui-spec.md](docs/ui-spec.md) |
+| 做到哪一步 / 还差什么 / 需求清单 | [docs/progress.md](docs/progress.md) |
+| 部署与离线 | [docs/deployment.md](docs/deployment.md) |
+
 ## 技术栈
 
 React 19 / Vite / TypeScript(strict) / Tailwind CSS v4 / Zustand / TanStack Query / zod / IndexedDB / PWA
 
 ## 数据包（外置）
 
-格式规范见 docs/data-model.md；解析管线见 docs/parser.md。
+格式规范见 [docs/data-model.md](docs/data-model.md)；解析管线见 [docs/parser.md](docs/parser.md)。
 
 - manifest.json —— 入口：schemaVersion + 能力 + 路径
 - catalog/collections.json —— 9 大类目录树
@@ -31,14 +44,10 @@ React 19 / Vite / TypeScript(strict) / Tailwind CSS v4 / Zustand / TanStack Quer
 从解包 Lua 生成数据包（开发脚本）：
 
     npm run build:data -- --lua <剧本目录> --preset <含 AvgCharacter/AvgContacts 的目录> --lang <zh_cn 文本表目录> --out <输出目录>
-    npm run serve:data -- <数据包目录> 4173   # 本地静态 + CORS，供应用远程连接
+    npm run serve:data          # 本地静态 + CORS（4174），供应用远程连接
 
-开发模式下在「设置 - 远程数据源」填 http://localhost:4173 连接；或用「本地数据包」选择文件夹。
+开发模式下在「设置 - 远程数据源」填 http://localhost:4174 连接；或用「本地数据包」选择文件夹。
 
 ## 路线图
 
-- Phase 0 基础设施（当前）：应用壳、数据层、解析器移植、构建脚本、PWA 基座
-- Phase 1 剧情阅读器（打字机 / 选项分支 / 回放）
-- Phase 2 Heartlink 短信模拟器（pm 剧本的手机视图）
-- Phase 3 分支拓扑 + 全文检索
-- Phase 4 打磨与部署
+进度与状态见 [docs/progress.md](docs/progress.md)。简述：Phase 0-3 已完成，Phase 4（部署执行 / 降级终检）进行中。

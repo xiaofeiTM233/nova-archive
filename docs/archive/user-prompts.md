@@ -1,5 +1,8 @@
 # 用户提问全量归档（128 条，按轮次）
 
+> **归档留档**（原 `docs/user-prompts.md`）。
+> 需求归纳与状态见 [`progress.md`](../progress.md) 需求清单；数据模型见 [`data-model.md`](../data-model.md) §4.11。
+
 > 来源：CodeBuddy 会话导出 `星塔旅人粉丝工具前端开发_20261011135038.json`（128 条 request 全量提取，2026-10-11 核对）。
 > 图片附件在原导出中为 `@image:...` 引用，此处保留原样。需求归纳与状态见 `plan.md §10`；数据模型见 `data-model.md §4.11`。
 

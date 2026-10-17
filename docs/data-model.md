@@ -1,5 +1,9 @@
 # 星塔旅人 粉丝工具 · 数据模型与数据包规范（v3 定稿）
 
+> **数据包规范的唯一权威**。文档索引见 [`README.md`](./README.md)；解析管线见 [`parser.md`](./parser.md)；
+> 视觉与素材见 [`ui-spec.md`](./ui-spec.md)；项目状态见 [`progress.md`](./progress.md)；
+> 立项计划书与提案原文在 [`archive/`](./archive/)（仅留档，不代表现状）。
+
 > 状态：按你确认的四点收敛完毕（schema 非数据 / Heartlink=pm / 只做剧情 / 不涉及 CBT2）。
 > 设计依据：原始 Lua（`AvgCmdDefine` 指令 schema、`AvgContacts` 手机联系人、`avgcharacter` 说话人名字、`data/language/zh_cn` 文本表）
 > 参考项目：`419bw/stellasora-archive`（9 大类、分支拓扑、编译管线 IR 思想）、`stella-sora/heartlibrary`（pm 的手机视图）
@@ -513,7 +517,7 @@ UI 自带一份**简中界面文案**（软件资产，非游戏内容）；章�
 ### 4.8 资源映射
 
 ```ts
-/** assets/asset-map.json */
+/** assets/asset-map.json —— 数据包侧资源映射（早期设计；当前项目不使用） */
 export interface AssetMap { [assetRef: string]: AssetEntry }
 export interface AssetEntry {
   url: string;
@@ -521,7 +525,15 @@ export interface AssetEntry {
   meta?: Record<string, unknown>;
 }
 ```
-剧本中出现的资源 id（背景/立绘/特效/BGM/语音/表情等）在**纯文本模式下不解析、不展示**，仅原样保留在命令流里以便将来可选启用。`asset-map.json` 因此是**可选能力**：无映射时软件直接忽略这些引用，不影响文本阅读。
+
+剧本中出现的资源 id（背景/立绘/特效/BGM/语音/表情等）在**纯文本模式下不解析、不展示**，仅原样保留在命令流里以便将来可选启用。
+
+> **现状（2026-10-16，与本节早期设计不同，以此为准）**：图片素材**不走数据包**，统一由前端从 ennead 素材 API
+> （`https://api.ennead.cc/stella/assets/{friendlyName}.png`）拉取——头像 / 表情贴纸 / 线路图预览图 / 选章海报卡章节图均如此。
+> 要点：① 素材 friendlyName 清单固化为 `src/core/assets/catalog.ts`（API 无列表端点，需手动更新）；
+ ② 头像由 `speakers.json` key（`avg1_103` 等）经立绘命名规则推导 URL；③ 表情贴纸由 `SetPhoneMsg` 的资源名字段推导；
+ ④ 预览图/章节图由 `storychapter` 表字段推导；⑤ 语义见 [`ui-spec.md`](./ui-spec.md) §10。
+ `asset-map.json` 仅作为数据包的可选扩展保留在规范里，当前既不由构建脚本产出，也不被前端消费。
 
 ### 4.9 数据源统一接口
 

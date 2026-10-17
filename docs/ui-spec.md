@@ -41,6 +41,28 @@
 
 另实现跨页通用的 `PageBanner`（返回钮 + 📍旗标标题 + 主页钮）。
 
+## 3.5 心链手机界面的精灵化（2026-10-17）
+
+> 手机界面元素不再用 CSS 画，改为**游戏原生精灵**；精灵不打包进仓库，运行时按名字走素材 API。
+
+- **素材来源**：Unity `SpriteAtlas` 切图（本地已切好 2162 张，文件名＝精灵名）；运行时 `https://api.ennead.cc/stella/assets/{精灵名}.png`（30 个用到的名字实测全 200）。
+- **九宫格**：边界取自 AssetRipper 导出工程里每个精灵的 `.asset`（`m_Border{x=左,y=下,z=右,w=上}`、`m_Rect{width,height}`），固化成 `src/core/assets/ui-sprites.ts` 静态表；渲染用 `src/core/ui/primitives/ui-sprite.tsx` 的 `uiSpriteStyle()` → CSS `border-image`（`slice` 用原始像素、`border-width = 原值 × UI_SPRITE_SCALE(0.5)`），元素尺寸仍随内容变化且**圆角/尾巴不变形**。
+- **元素 → 精灵映射**（权威来源：游戏运行时 prefab `Avg_5_Phone.prefab`、`PhonePanel.prefab` 的节点→`m_Sprite`）：
+  | 元素 | 精灵 | prefab 依据 |
+  |---|---|---|
+  | 收到气泡（带尾 / 无尾） | `db_avg_phone_chat_1` / `db_avg_phone_chat_2` | goLeft>rtMsg>imgBg |
+  | 发出气泡（带尾 / 无尾） | `db_phone_chat_1` / `db_phone_chat_2` | goRight / imgChatBg |
+  | 「正在输入」气泡 | 无尾气泡底 + 3×`zs_phone_point` | imgChatBg + imgPoint1/2/3 |
+  | 选项条目 | `db_phone_chat_3` | btnSelection>AnimRoot>imgBg |
+  | 选项选中标记 | `choose_common_1` | imgSelect |
+  | 「话题 N」胶囊 | `btn_phone_list` / `btn_phone_list_press` | btnNormal / btnSelect |
+  | 电源键 | `btn_phone_close` | imgBtn |
+  | 联系人行「正在聊天」角标 | `icon_phone_ing` | imgRedDot |
+  | 头像框 | `kuang_vestige_head` | imgHeadBg / imgRightBg |
+- **未替换（保留 CSS 画法）**：手机外框机身与「通讯」标题栏。prefab 里的 `Phone_Chat_01/02` 是近白柔光面板，而实机截图里机身边框是深藏青，两者不符；机身应为场景渲染件而非 UI 精灵。
+- **气泡尾巴**：按用户拍板「同一发送者连续消息**末条带尾、中间条无尾**」实现。
+  注：`Avg_5_Phone.prefab` 里消息气泡恒用带尾精灵（无尾精灵只用于「…」气泡），此项为按用户选择的取舍。
+
 ## 4. 待补
 
 - 游戏字体文件（当前系统黑体替代）

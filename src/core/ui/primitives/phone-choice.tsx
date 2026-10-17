@@ -47,7 +47,8 @@ export function PhoneChoicePanel(props: {
             key={i}
             type="button"
             onClick={() => props.onPick?.(i)}
-            className="block w-full rounded-card bg-white px-4 py-2.5 text-center text-sm font-bold text-ss-ink-strong shadow-game transition-colors hover:bg-ss-tint"
+            className="block w-full text-center text-sm font-bold text-ss-ink-strong transition-[filter] hover:brightness-95"
+            style={uiSpriteStyle('db_phone_chat_3', '#ffffff')}
           >
             {opt}
           </button>

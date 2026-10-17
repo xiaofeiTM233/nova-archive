@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
 import { cn } from '@/lib/cn'
 
 /**
@@ -37,8 +38,8 @@ export function ChatAvatar(props: {
  * `showAvatar=false` 时占位等宽元素（不卸载）—— 连续同发送者的消息按 run 分组时，
  * 后到的消息会让前一条的头像消失，插图位置必须是稳定占位，否则气泡会横向跳动。
  *
- * 注：曾尝试用游戏精灵（db_*_phone_chat_*）做气泡底图，无论九宫格拉伸还是铺满容器，
- * 都因精灵自带阴影留白/宽高比差异导致气泡尺寸与形状不对，已回退为 CSS 画法。
+ * 底图用游戏原生精灵（九宫格拉伸）：收到=白、发出=蓝；run 末条用带尾精灵、中间条用无尾精灵。
+ * 尺寸由 `UI_SPRITE_SCALE` 统一控制（该系数同时决定圆角与内容内边距）。
  */
 export function ChatBubble(props: {
   side: 'recv' | 'send'
@@ -48,9 +49,19 @@ export function ChatBubble(props: {
   showAvatar?: boolean
   /** 群聊发送者名（显示在气泡上方小字） */
   senderName?: string
+  /** 是否为该 run 的最后一条（决定用带尾精灵还是无尾精灵），默认 true */
+  tail?: boolean
 }) {
   const recv = props.side === 'recv'
   const withAvatar = props.showAvatar !== false
+  const tail = props.tail !== false
+  const sprite = recv
+    ? tail
+      ? 'db_avg_phone_chat_1'
+      : 'db_avg_phone_chat_2'
+    : tail
+      ? 'db_phone_chat_1'
+      : 'db_phone_chat_2'
   return (
     <div className={cn('flex items-end gap-2', recv ? 'justify-start' : 'justify-end')}>
       {recv && (
@@ -67,10 +78,8 @@ export function ChatBubble(props: {
           </p>
         )}
         <div
-          className={cn(
-            'px-3.5 py-2 text-sm leading-relaxed shadow-game animate-rise-in',
-            recv ? 'rounded-bubble bg-white text-ss-ink' : 'rounded-bubble bg-ss-primary text-white',
-          )}
+          className={cn('text-sm leading-relaxed animate-rise-in', recv ? 'text-ss-ink' : 'text-white')}
+          style={uiSpriteStyle(sprite)}
         >
           {props.text}
         </div>

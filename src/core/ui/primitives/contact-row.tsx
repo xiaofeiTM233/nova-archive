@@ -1,5 +1,4 @@
 import { ChatAvatar } from '@/core/ui/primitives/chat-bubble'
-import { uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
 import { cn } from '@/lib/cn'
 
 /**
@@ -44,12 +43,17 @@ export function ContactRow(props: {
           className="size-10"
         />
         {props.active ? (
-          /* 正在进行中的会话：游戏原生精灵 icon_phone_ing（橙圆 + 三点） */
+          /* 正在进行中的会话：游戏原生的橙色圆形三点标记 */
           <span
-            className="absolute -left-1 -top-1 size-5"
-            style={uiSpriteStyle('icon_phone_ing')}
+            className="absolute -left-1 -top-1 grid size-4.5 place-items-center rounded-pill bg-ss-p-aur ring-1 ring-white/70"
             aria-hidden
-          />
+          >
+            <span className="flex gap-0.5">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="size-0.5 rounded-pill bg-white" />
+              ))}
+            </span>
+          </span>
         ) : (
           props.badge !== undefined && (
             <span className="absolute -left-1 -top-1 grid min-w-4.5 place-items-center rounded-[5px] bg-ss-primary px-1 text-10px font-bold leading-4.5 text-white ring-1 ring-white/60">

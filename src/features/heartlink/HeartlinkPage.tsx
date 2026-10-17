@@ -612,8 +612,6 @@ function ChatFlow(props: {
                 </p>
               )
             }
-            // run 末条：带头像 + 带尾巴精灵（游戏里两者同一条消息上）
-            const runEnd = isRunEnd(history, i, props.playerSpeakers)
             return (
               <ChatBubble
                 key={i}
@@ -628,8 +626,8 @@ function ChatFlow(props: {
                       : props.contactAvatar
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
-                showAvatar={runEnd}
-                tail={runEnd}
+                showAvatar={isRunEnd(history, i, props.playerSpeakers)}
+                tail={false}
               />
             )
           }
@@ -647,7 +645,7 @@ function ChatFlow(props: {
                   }}
                 >
                   {/* 轮到玩家时先显示「正在输入…」中间态（游戏实机样式） */}
-                  <TypingBubble side="send" />
+                  <TypingBubble />
                   <PhoneChoicePanel
                     options={(b.choice?.options ?? []).map((o) => o.title)}
                     onPick={pick}
@@ -688,7 +686,7 @@ function ChatFlow(props: {
         {/* 等待操作时的「正在输入…」中间态：按下一句的发送方决定左右 */}
         {showTyping && typingSide !== null && (
           <div className={typingSide === 'send' ? 'flex justify-end' : 'flex justify-start'}>
-            <TypingBubble side={typingSide} />
+            <TypingBubble />
           </div>
         )}
       </div>

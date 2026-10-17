@@ -28,15 +28,20 @@ src/core/parse/
 ├─ lua-lexer.ts        # ① 词法
 ├─ lua-parser.ts       # ② 语法（LuaTable = T）
 ├─ command-ir.ts       # ③ 命令 IR
-└─ text-rules.ts       # 文本清洗 / 资源名判定 / 签名比较
+├─ text-rules.ts       # 文本清洗 / 资源名判定 / 签名比较
+└─ markup.ts           # 魔术字解析（见 §7）
 src/core/passes/
 ├─ beats.ts            # ④ extractBeats（分支帧栈）
-├─ fold-animations.ts  # ④ 动画帧折叠
 ├─ forks.ts            # ④ 四套选项方言解析
-└─ conditions.ts       # ④ 条件标记（可选，进阶）
-src/core/graph/
-└─ layout.ts           # ⑤ DAG 分层拓扑布局（纯函数）
+└─ fold-animations.ts  # ④ 动画帧折叠
+src/core/player/       # 解释器 + 共享播放会话（消费 Beat[]）
 ```
+
+**拓扑布局不在 `core/` 里**：第 ⑤ 段（分支/线路图布局）**不落在运行时的独立布局器模块**，而是
+- 布局算法在**构建期内联**于 `scripts/build-data-package.ts`——按 protobuf `story` 表算 `depth`（列）与 `lane`（车道），连同坐标常量一起烘进出 `catalog/mainline-topo.json`（算法规则见 [`data-model.md`](./data-model.md) §4.11）；
+- 前端只把落盘的 `depth`/`lane` **换算成像素**并画线，不做分层计算（`src/features/topo/LineCanvas.tsx`，见 §8）。
+
+> `conditions.ts`（条件标记 `marker` beat，`extractBeats` 的 `conditions` 可选项）为设计预留，**当前未实现**。
 
 ---
 
@@ -273,7 +278,13 @@ function decodeBytes(s: string): string {
 ## 8. ⑤ 分支拓扑布局 `graph_layout`
 
 参考实现把 DAG 布局做成**纯函数**（`layout(nodes) → {nodes[{col,lane,x,y}], edges, columns, width, height, roots}`），坐标随数据一起落盘，便于校验与免运行期计算。
-软件侧 `core/graph/layout.ts` 同法实现（纯函数 + 常量 `CARD_W/CARD_H/GUT_X/ROW_H`），React Flow 只负责渲染这些坐标；移动端降级为线性列表。
+
+**本项目同法，但布局算在构建期，不在运行时**：
+- `scripts/build-data-package.ts` 从 protobuf `story` 表推出 `depth`（列）与 `lane`（车道）并烘进出 `catalog/mainline-topo.json`——列规则与 7 步车道算法见 [`data-model.md`](./data-model.md) §4.11；
+- 前端 `src/features/topo/LineCanvas.tsx` 只做**像素换算**：常量 `COL_W=236 / COL_H 行距 ROW_H=75 / CARD_W=160 / CARD_H=58 / PAD / TOP_H`（L9-14），节点坐标即 `x = PAD + depth*COL_W`、`y = TOP_H + PAD + lane*ROW_H`，再由 SVG 画连线（相邻列斜线、跨列水平出走+45°折入、端点圆珠）。
+
+> 没有运行时通用布局器，也不引入 React Flow——移植时改用自绘 SVG 画布（`features/topo/`），
+> 纯函数布局的「坐标随数据落盘」优点由 `mainline-topo.json` 直接保留；单篇分支页 `/branch` 已按需求移除。
 
 ---
 
@@ -309,7 +320,7 @@ function decodeBytes(s: string): string {
 1. `lua-lexer` → `lua-parser` → 用工作区里的 `config/*.lua` 对拍（含转义中文用例）。
 2. `command-ir` → `text-rules`（清洗 + 解码 + 资源名判定）。
 3. `forks` → `fold-animations` → `beats`（对拍 `pm10301` 的分支与 `stm01_01` 的 talk 序列）。
-4. `graph/layout` 纯函数 + 单测。
+4. 拓扑布局：~~`graph/layout` 纯函数 + 单测~~ → **实际以构建期内联算法完成**（`build-data-package.ts` 的 depth/lane 计算，见 §8）。
 5. 接入阅读器 / 手机视图 / 检索（消费 `Beat[]`）。
 
 ---
@@ -323,8 +334,8 @@ function decodeBytes(s: string): string {
 | §5 passes（帧栈 / 方言 / 折叠） | `src/core/passes/beats.ts` / `forks.ts` / `fold-animations.ts` |
 | §6 文本清洗 | `src/core/parse/text-rules.ts` |
 | §7 魔术字 | `src/core/parse/markup.ts` + `src/core/ui/primitives/markup-text.tsx` |
-| §8 拓扑布局 | `src/features/topo/LineCanvas.tsx`（DAG 布局随线路图数据走，非运行时通用布局器） |
+| §8 拓扑布局 | `scripts/build-data-package.ts`（构建期 depth/lane）+ `src/features/topo/LineCanvas.tsx`（像素换算 + SVG 连线） |
 | 解释器（Beats 消费端） | `src/core/player/interpreter.ts` / `session.ts` |
 | 数据包侧解析 | `scripts/build-data-package.ts` |
 
-> 注：`parser.md §4.4` 的 `Beat[]` 类型定义以 [`data-model.md`](./data-model.md) §4.4 为准；`conditions.ts`（条件标记）为可选项，当前未实现。
+> 注：`parser.md §4.4` 的 `Beat[]` 类型定义以 [`data-model.md`](./data-model.md) §4.4 为准；`conditions.ts`（条件标记）为可选项，**未实现**。

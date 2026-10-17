@@ -2,26 +2,26 @@ import { uiSpriteStyle } from '@/core/ui/primitives/ui-sprite'
 import { cn } from '@/lib/cn'
 
 /**
- * 「正在输入」气泡：底图用游戏精灵 + 三个跳动点。
- * 玩家侧（等待选回复）= `db_phone_chat_2`（蓝色无尾气泡，与实机截图一致）；
- * 对方侧 = `db_avg_phonethink`（白色思考气泡，左上带圆形小尾）。
+ * 「正在输入」气泡：游戏做法是「无尾气泡底 + 叠三枚 zs_phone_point 点」
+ * （见 Avg_5_Phone.prefab：imgChatBg + imgPoint1/2/3）。
+ * 玩家侧用蓝气泡 `db_phone_chat_2`，对方侧用白气泡 `db_avg_phone_chat_2`。
  */
 export function TypingBubble(props: { side?: 'recv' | 'send'; className?: string }) {
   const recv = props.side === 'recv'
   return (
     <div
       className={cn('flex items-center justify-center gap-1.5', props.className)}
-      style={uiSpriteStyle(recv ? 'db_avg_phonethink' : 'db_phone_chat_2', recv ? '#ffffff' : '#3f6fd6')}
+      style={uiSpriteStyle(
+        recv ? 'db_avg_phone_chat_2' : 'db_phone_chat_2',
+        recv ? '#ffffff' : '#3f6fd6',
+      )}
       aria-label="正在输入"
     >
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className={cn(
-            'size-1.5 animate-bounce rounded-pill',
-            recv ? 'bg-ss-ink-faint' : 'bg-white/90',
-          )}
-          style={{ animationDelay: `${i * 0.15}s` }}
+          className="size-[9px] animate-bounce"
+          style={{ ...uiSpriteStyle('zs_phone_point'), animationDelay: `${i * 0.15}s` }}
         />
       ))}
     </div>

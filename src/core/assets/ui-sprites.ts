@@ -40,6 +40,17 @@ export const UI_SPRITES: Record<string, UiSprite> = {
   tab_favor_phone_02: { name: 'tab_favor_phone_02', width: 152, height: 46, border: [26, 0, 23, 0] },
   db_avg_phone_3: { name: 'db_avg_phone_3', width: 116, height: 74, border: [47, 0, 47, 0] },
 
+  /* ---- 选项面板（对照 Avg_5_Phone.prefab：btnSelection>imgBg=选项底、imgSelect=选中标记） ---- */
+  db_phone_chat_3: { name: 'db_phone_chat_3', width: 71, height: 80, border: [16, 16, 16, 16] },
+  choose_common_1: { name: 'choose_common_1', width: 100, height: 102, border: [49, 50, 49, 50] },
+
+  /* ---- 「正在输入」三点（游戏用 zs_phone_point 叠三枚） ---- */
+  zs_phone_point: { name: 'zs_phone_point', width: 18, height: 18, border: [0, 0, 0, 0] },
+
+  /* ---- 头像框 / 分隔线 ---- */
+  kuang_vestige_head: { name: 'kuang_vestige_head', width: 166, height: 166, border: [79, 0, 79, 0] },
+  zs_common_line_6px: { name: 'zs_common_line_6px', width: 20, height: 10, border: [4, 0, 4, 0] },
+
   /* ---- 图标（非九宫格） ---- */
   icon_phone_pin: { name: 'icon_phone_pin', width: 49, height: 49, border: [0, 0, 0, 0] },
   icon_phone_pinned: { name: 'icon_phone_pinned', width: 51, height: 52, border: [0, 0, 0, 0] },

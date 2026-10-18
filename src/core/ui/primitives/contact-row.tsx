@@ -29,7 +29,8 @@ export function ContactRow(props: {
           : undefined
       }
       className={cn(
-        'flex items-center gap-2.5 rounded-card px-2.5 py-2 transition-colors',
+        // 行高：py-2 → py-2.5，配合头像放大到 50px，整行更饱满
+        'flex items-center gap-2.5 rounded-card px-2.5 py-2.5 transition-colors',
         props.active
           ? 'bg-gradient-to-br from-[#7aa8ee] to-[#4d7fd4]'
           : 'hover:bg-white/70',
@@ -40,7 +41,7 @@ export function ContactRow(props: {
         <ChatAvatar
           url={props.avatarUrl}
           hue={props.hue}
-          className="size-10"
+          className="size-bubble-avatar"
         />
         {props.active ? (
           /* 正在进行中的会话：游戏原生的橙色圆形三点标记 */

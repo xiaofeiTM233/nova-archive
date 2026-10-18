@@ -190,7 +190,7 @@ export function HeartlinkPage() {
                 {conv.contact.landmark}
               </p>
             )}
-            <PhoneFrame>
+            <PhoneFrame width="chat">
               <ChatHeader
                 name={conv.contact.name}
                 signature={conv.contact.signature ?? ''}

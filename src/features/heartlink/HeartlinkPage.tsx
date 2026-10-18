@@ -494,20 +494,23 @@ function ChatFlow(props: {
   )
 
   // 「正在输入…」= **对方正在打字**。实机形态（SnowShot_21-40-35）：
-  // 独立灰白气泡 + 三点，恒在**左侧（对方）**、带头像，代表下一条是对方发言。
-  // 因此：
-  // - 下一条是对方消息（或对方要发选项外的内容）→ 显示；
-  // - 下一条是玩家自己发的 / 轮到玩家选选项 → 不显示（自己不需要“正在输入”）；
-  // - 已结束 / 空话题 → 不显示。
+  // 独立气泡 + 三点，恒在**左侧（对方）**、带头像，代表下一条是对方发言。
+  //
+  // 何时显示：
+  // - **话题刚打开（history 为空）→ 总是显示**（用户要求：用它代替早期的
+  //   「点击这里翻台词」占位提示，当作对方正在发第一条）；
+  // - 已有内容时：仅当下一条是对方文本消息才显示。
+  //   注意首个停点常是 `wave`（SetGroupId 话题标记），
+  //   所以不能只看下一条事件类型，否则首屏会什么都不显示。
+  // - 轮到玩家选选项 / 已结束 → 不显示。
   const nextIsPeerTalk =
     nextEvent?.kind === 'talk' &&
     !(nextEvent.speakerId !== undefined && props.playerSpeakers.has(nextEvent.speakerId))
   const showTyping =
     !playing &&
-    history.length > 0 &&
     session.pendingChoice === null &&
     !session.finished &&
-    nextIsPeerTalk
+    (history.length === 0 || nextIsPeerTalk)
 
   // 「正在输入」也遵循 run 头像规则：若上一条已经是对方消息，则延续当前 run，
   // 不再重复头像（实机里紧跟对方消息的「...」就不带头像）。
@@ -632,10 +635,9 @@ function ChatFlow(props: {
           (canAdvance ? 'cursor-pointer' : '')
         }
       >
-        {history.length === 0 && (
-          <p className="p-4 text-sm text-ss-ink-soft">点击这里翻台词（也可用 ▶ 自动播放）。</p>
-        )}
-        {history.map((b, i) => {
+        {history.length === 0 && !showTyping && (
+          <p className="p-4 text-sm text-ss-ink-soft">点击这里开始。</p>
+        )}        {history.map((b, i) => {
           if (b.kind === 'talk') {
             const mine = b.speakerId !== undefined && props.playerSpeakers.has(b.speakerId)
             if (b.sticker) {

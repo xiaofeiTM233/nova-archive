@@ -92,6 +92,19 @@ export function HeartlinkPage() {
     [story, topic],
   )
 
+  /**
+   * 下一个话题（跨话）：当前话末个话题之后，接下一话的首个话题。
+   * 用 `useContactTopics` 拿到该联系人的**全部**话题（已按话序排列），
+   * 定位当前话题在其中的位置后取下一个；已是最后一个则返回 null（不显示按钮）。
+   */
+  const allTopics = useContactTopics(conv?.chapters ?? [], playerName)
+  const nextTopic = useMemo(() => {
+    if (topic === null || chapter === null) return null
+    const cur = allTopics.findIndex((t) => t.seq === chapter.order && t.no === topic.no)
+    if (cur < 0) return null
+    return allTopics[cur + 1] ?? null
+  }, [allTopics, topic, chapter])
+
   if (status !== 'ready') return <NeedSource error={error} status={status} />
 
 // __HL3__
@@ -196,6 +209,17 @@ export function HeartlinkPage() {
                   assets={assets}
                   contactAvatar={assets.avgHead(conv.speakerId)}
                   playerAvatar={assets.avgHead(playerSpeakerIds[0] ?? '')}
+                  nextTopicLabel={nextTopic !== null ? topicButtonLabel(nextTopic) : null}
+                  onNextTopic={
+                    nextTopic !== null
+                      ? () =>
+                          setParams({
+                            contact: conv.contact.id,
+                            seq: nextTopic.seq,
+                            topic: nextTopic.no,
+                          })
+                      : undefined
+                  }
                 />
               ) : (
                 <div className="h-[26rem] p-4 text-sm text-ss-ink-soft">加载中…</div>
@@ -390,6 +414,14 @@ function eventDelay(ev: PlayerEvent | undefined): number {
 }
 
 /**
+ * 「下一个话题」按钮的文案。
+ * 跨话时标出话号，让玩家知道跳到了哪一话（例：「下一话 · 话题 02」）。
+ */
+function topicButtonLabel(t: HeartlinkTopic): string {
+  return '下一个话题 ' + t.no
+}
+
+/**
  * 是否为一个 run 的**第一条**（决定是否渲染头像）。
  *
  * 实机行为（SnowShot_2026-10-09_21-40-35）：同一发送者连续多条消息时，
@@ -429,6 +461,10 @@ function ChatFlow(props: {
   contactAvatar: string | null
   /** 玩家头像（send 侧） */
   playerAvatar: string | null
+  /** 下一个话题的按钮文案；null 表示已是最后一个话题（不渲染按钮） */
+  nextTopicLabel?: string | null
+  /** 点击跳到下一个话题 */
+  onNextTopic?: () => void
 }) {
   const commands = props.story.commands
   const skip = useMemo(() => computeSkipSet(commands), [commands])
@@ -494,17 +530,15 @@ function ChatFlow(props: {
     return () => clearTimeout(t)
   }, [playing, canAdvance, history, speed, step])
 
-  // 播放中跟随滚动到底部
+  // 跟随滚动到底部。
+  // 按 `session` 触发而不是只按 `playing`：跳过后内容一次性变长、
+  // 若只依赖 `playing`，`setPlaying(false)` 与内容更新分属两个渲染，
+  // effect 会跑在内容变长之前 → scrollTop 停在 0（实测 bug）。
   useEffect(() => {
     const el = scrollRef.current
-    if (el !== null && playing) el.scrollTop = el.scrollHeight
-  }, [session, playing])
-
-  // 数据切换或播放完毕 → 常规滚动兜底
-  useEffect(() => {
-    const el = scrollRef.current
-    if (el !== null && !playing) el.scrollTop = el.scrollHeight
-  }, [props.story, playing])
+    if (el === null) return
+    el.scrollTop = el.scrollHeight
+  }, [session])
 
   const pick = (oi: number): void => {
     setSession((s) => sessionPick(commands, skip, ctx, s, oi))
@@ -724,9 +758,25 @@ function ChatFlow(props: {
           }
           if (b.kind === 'end') {
             return (
-              <p key={i} className="text-center text-10px font-semibold text-ss-ink-soft">
-                — 完 —
-              </p>
+              <div key={i} className="space-y-2.5">
+                <p className="text-center text-10px font-semibold text-ss-ink-soft">— 完 —</p>
+                {/* 本话题读完：给一个直达下一个话题的入口（跨话也能接上） */}
+                {props.onNextTopic !== undefined && props.nextTopicLabel != null && (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        // 不要触发聊天区的「翻下一条」
+                        e.stopPropagation()
+                        props.onNextTopic?.()
+                      }}
+                      className="rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-bold text-white shadow-game transition-[filter] hover:brightness-110"
+                    >
+                      {props.nextTopicLabel} ›
+                    </button>
+                  </div>
+                )}
+              </div>
             )
           }
           return null

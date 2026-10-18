@@ -450,19 +450,21 @@ function ChatFlow(props: {
     [commands, skip, ctx, session],
   )
 
-  // 「正在输入…」中间态：等玩家操作时，按下一条消息的发送方决定气泡落在哪一侧
-  const typingSide: 'recv' | 'send' | null = session.finished
-    ? null
-    : session.pendingChoice !== null || nextEvent?.kind === 'choice'
-      ? 'send'
-      : nextEvent?.kind === 'talk'
-        ? nextEvent.speakerId !== undefined && props.playerSpeakers.has(nextEvent.speakerId)
-          ? 'send'
-          : 'recv'
-        : null
-  // 自动播放途中不显示（避免闪烁）；空话题的初始态也不显示
+  // 「正在输入…」= **对方正在打字**。实机形态（SnowShot_21-40-35）：
+  // 独立灰白气泡 + 三点，恒在**左侧（对方）**、带头像，代表下一条是对方发言。
+  // 因此：
+  // - 下一条是对方消息（或对方要发选项外的内容）→ 显示；
+  // - 下一条是玩家自己发的 / 轮到玩家选选项 → 不显示（自己不需要“正在输入”）；
+  // - 已结束 / 空话题 → 不显示。
+  const nextIsPeerTalk =
+    nextEvent?.kind === 'talk' &&
+    !(nextEvent.speakerId !== undefined && props.playerSpeakers.has(nextEvent.speakerId))
   const showTyping =
-    typingSide !== null && !playing && history.length > 0 && session.pendingChoice === null
+    !playing &&
+    history.length > 0 &&
+    session.pendingChoice === null &&
+    !session.finished &&
+    nextIsPeerTalk
 
   const step = useCallback((): void => {
     setSession((s) => sessionStep(commands, skip, ctx, s))
@@ -644,8 +646,7 @@ function ChatFlow(props: {
                     e.stopPropagation()
                   }}
                 >
-                  {/* 轮到玩家时先显示「正在输入…」中间态（游戏实机样式） */}
-                  <TypingBubble />
+                  {/* 轮到玩家选回复：不显示「正在输入」（那是对方的状态，不是玩家的） */}
                   <PhoneChoicePanel
                     options={(b.choice?.options ?? []).map((o) => o.title)}
                     onPick={pick}
@@ -683,9 +684,14 @@ function ChatFlow(props: {
           }
           return null
         })}
-        {/* 等待操作时的「正在输入…」中间态：按下一句的发送方决定左右 */}
-        {showTyping && typingSide !== null && (
-          <div className={typingSide === 'send' ? 'flex justify-end' : 'flex justify-start'}>
+        {/* 「正在输入」：对方正在打字。实机为独立灰白气泡 + 三点，恒在左侧并带头像 */}
+        {showTyping && (
+          <div className="flex items-end gap-2 justify-start">
+            <ChatAvatar
+              url={props.contactAvatar}
+              hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
+              className="size-9 shrink-0"
+            />
             <TypingBubble />
           </div>
         )}

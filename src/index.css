@@ -52,6 +52,9 @@
   --color-ss-bubble-recv: #f9f9f7;
   --color-ss-bubble-send: #4c74d3;
   --color-ss-bubble-ink: #264277;
+  /* 「正在输入」气泡：比普通白气泡略暗的灰白 + 深藏青实心三点 */
+  --color-ss-bubble-typing: #e5e5e3;
+  --color-ss-bubble-typing-dot: #152944;
 
   /* ---- 字体（游戏为圆润黑体；字体文件到位后在此替换） ---- */
   --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;

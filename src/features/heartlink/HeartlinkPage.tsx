@@ -25,8 +25,14 @@ import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/int
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 import { cn } from '@/lib/cn'
-import { PLAY_ICONS } from '@/core/assets/play-icons'
-import { PlayIcon } from '@/core/ui/primitives/play-icon'
+import {
+  IconPause,
+  IconPlay,
+  IconReplay,
+  IconSkip,
+  IconSpeed,
+  IconStep,
+} from '@/core/assets/play-icons'
 
 // __HL2__
 export function HeartlinkPage() {
@@ -588,32 +594,36 @@ function ChatFlow(props: {
 
   return (
     <div>
-      {/* 播放控制条：左 暂停·步进·倍速，右 重播·跳过
-          按钮统一深底 + 统一 28px，图标直接用游戏原图（白色系，无需染色） */}
+      {/* 播放控制条：左 播放/暂停·步进·倍速，右 重播·跳过
+          图标用 lucide 矢量图标（不走素材 API），按钮统一 28px */}
       <div className="flex items-center gap-1.5 border-b border-ss-row-line bg-white px-3 py-1.5">
         {/* —— 左对齐 —— */}
         <button
           type="button"
           onClick={() => (done ? replay() : setPlaying(!playing))}
-          className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105"
+          className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105"
           title={done ? '重新播放' : playing ? '暂停' : '播放'}
           aria-label={done ? '重新播放' : playing ? '暂停' : '播放'}
         >
-          <PlayIcon name={playing && !done ? PLAY_ICONS.pause : PLAY_ICONS.play} />
+          {playing && !done ? (
+            <IconPause className="size-4" strokeWidth={2.4} fill="currentColor" />
+          ) : (
+            <IconPlay className="size-4" strokeWidth={2.4} fill="currentColor" />
+          )}
         </button>
 
         <button
           type="button"
           onClick={stepOnce}
           disabled={!canAdvance}
-          className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"
+          className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"
           title="下一句"
           aria-label="下一句"
         >
-          <PlayIcon name={PLAY_ICONS.step} />
+          <IconStep className="size-4" strokeWidth={2.4} fill="currentColor" />
         </button>
 
-        {/* 倍速：游戏只提供 x2 / x4 图标（无 x1），x1 用文字徽章，尺寸与图标一致 */}
+        {/* 倍速：三档统一「双箭头 + 数字」，选中态为主色圆底 */}
         <ToggleGroup
           type="single"
           value={String(speed)}
@@ -627,20 +637,14 @@ function ChatFlow(props: {
               key={s}
               value={String(s)}
               size="sm"
-              // 覆盖 toggleVariants 的 px/py，保证三档视觉尺寸一致（28×24）
-              className="grid !size-7 !shrink-0 !place-items-center !rounded-pill !p-0"
+              className="grid !size-7 !shrink-0 !place-items-center !rounded-pill !p-0 data-[state=on]:text-white"
               title={`${s} 倍速`}
               aria-label={`${s} 倍速`}
             >
-              {s === 1 ? (
-                <span className="text-[11px] font-bold leading-none">×1</span>
-              ) : (
-                // 游戏图标本身就画着 "x2" / "x4"（青色），按 contain 铺在同样大小的位里
-                <PlayIcon
-                  name={s === 2 ? PLAY_ICONS.speed2 : PLAY_ICONS.speed4}
-                  className="h-4 w-7"
-                />
-              )}
+              <span className="flex items-center gap-px leading-none">
+                <IconSpeed className="size-3" strokeWidth={2.6} />
+                <span className="text-[10px] font-bold">{s}</span>
+              </span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -651,22 +655,22 @@ function ChatFlow(props: {
             <button
               type="button"
               onClick={replay}
-              className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105"
+              className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105"
               title="重播"
               aria-label="重播"
             >
-              <PlayIcon name={PLAY_ICONS.replay} />
+              <IconReplay className="size-4" strokeWidth={2.4} />
             </button>
           )}
           {!done && (
             <button
               type="button"
               onClick={skipAll}
-              className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105"
+              className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105"
               title="跳过"
               aria-label="跳过"
             >
-              <PlayIcon name={PLAY_ICONS.skip} />
+              <IconSkip className="size-4" strokeWidth={2.4} fill="currentColor" />
             </button>
           )}
         </div>

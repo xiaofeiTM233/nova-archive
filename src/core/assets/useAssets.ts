@@ -19,11 +19,22 @@ export interface AssetResolver {
 const EMOJI_SET = new Set(EMOJI_FILES)
 const PIC_SET = new Set(PIC_FILES)
 
+/**
+ * 无立绘头像的说话人（直接回退渐变色块，不发起 404 请求）。
+ *
+ * `avg3_100` / `avg3_101` 是**主角（玩家自建角色）**。素材源 `api.ennead.cc/stella/characters`
+ * 里只有 43 位可抽取角色（id 103~999），**不包含主角**——游戏里主角是自建形象，
+ * 没有固定立绘。所以这里显式返回 null，交给渐变占位。
+ */
+const NO_PORTRAIT_SPEAKERS = new Set(['avg3_100', 'avg3_101'])
+
 export function useAssetResolver(): AssetResolver {
   return useMemo(() => {
     // 角色头像：speakerId（avg1_103）或纯 id（103）→ 数字 id → ennead 立绘头像
     const avgHead = (idOrSpeakerId: string): string | null => {
       if (idOrSpeakerId === '') return null
+      // 主角无立绘（见 NO_PORTRAIT_SPEAKERS 注释）
+      if (NO_PORTRAIT_SPEAKERS.has(idOrSpeakerId)) return null
       const m = /(\d+)\s*$/.exec(idOrSpeakerId)
       if (m === null) return null
       return enneadAssetUrl(`head_${m[1]}01_XL`)

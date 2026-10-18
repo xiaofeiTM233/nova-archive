@@ -681,6 +681,7 @@ function ChatFlow(props: {
                         url={stickerAvatarUrl}
                         hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
                         className="size-9 shrink-0"
+                        initial={props.playerName.slice(0, 1)}
                       />
                     ) : (
                       <span className="size-9 shrink-0" aria-hidden />
@@ -711,6 +712,8 @@ function ChatFlow(props: {
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
                 showAvatar={isRunStart(history, i, props.playerSpeakers)}
+                // 主角无立绘（素材源不含玩家自建角色）→ 用名字首字占位
+                avatarInitial={mine ? props.playerName.slice(0, 1) : undefined}
                 // 实机气泡无尾巴（尾巴是旧版脑补的，实机是纯圆角矩形）
                 tail={false}
               />
@@ -739,9 +742,18 @@ function ChatFlow(props: {
               )
             }
             // 已选择：只显示所选回复气泡（复用气泡样式，避免圆角/尾巴改动漏改这里）
+            // 选项回复是**玩家说的话**，它本身就是一个 choice 事件（不是 talk），
+            // `isRunStart` 对 choice 直接返回 false，所以这里不能复用它——
+            // 选项回复永远带头像（实机如此）。
             const title = b.choice?.options[picked]?.title ?? ''
             return (
-              <ChatBubble key={i} side="send" text={title} showAvatar={false} tail={false} />
+              <ChatBubble
+                key={i}
+                side="send"
+                text={title}
+                avatarInitial={props.playerName.slice(0, 1)}
+                tail={false}
+              />
             )
           }
           if (b.kind === 'scene') {

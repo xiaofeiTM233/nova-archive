@@ -46,6 +46,13 @@
   --color-ss-deep-2: #2b4f9e;
   --color-ss-danger: #e05666;
 
+  /* ---- 心链聊天气泡（实机取样 SnowShot_21-40-35） ----
+   * 白气泡不是纯白而是暖白 #F9F9F7；蓝气泡 #4C74D3；
+   * 白底文字是深藏青 #264277（比通用 ss-ink 更深）。 */
+  --color-ss-bubble-recv: #f9f9f7;
+  --color-ss-bubble-send: #4c74d3;
+  --color-ss-bubble-ink: #264277;
+
   /* ---- 字体（游戏为圆润黑体；字体文件到位后在此替换） ---- */
   --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
   --font-story: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
@@ -53,15 +60,21 @@
   /* ---- 小号字号令牌（text-10px 等；v4 需显式定义才生成 utility） ---- */
   --text-10px: 10px;
   --text-10px--line-height: 1.4;
+  /* 气泡字号：实机墨迹字高 19px @ 机宽438 → font-size ≈ 21.6px → 换算本应用 18px；
+   * line-height 取 1，让单行气泡总高 = 18 + 上下 padding 24 = 42px（= 实机 49px × 0.856） */
+  --text-bubble: 16px;
+  --text-bubble--line-height: 1.2;
 
   /* ---- 形状 / 阴影 / 动效 ---- */
   --radius-game: 10px;   /* 白卡片 */
   --radius-card: 10px;   /* 卡片容器（海报卡/白框/节点组合） */
-  --radius-bubble: 18px; /* 心链聊天气泡（游戏实机为大圆角矩形） */
+  --radius-bubble: 11px; /* 心链聊天气泡：实机圆角 12.5px @ 机宽438 → 11px @ 机宽375（占高26%） */
   --radius-pill: 999px;  /* 胶囊按钮/选项卡 */
   --radius-phone: 36px;  /* 手机外框 */
   --shadow-game: 0 4px 14px rgb(23 52 111 / 0.16);
   --shadow-pop: 0 12px 36px rgb(23 52 111 / 0.28);
+  /* 气泡投影：实机取样为很轻的向下柔影（非四散投影） */
+  --shadow-bubble: 0 1px 3px rgb(24 44 84 / 0.14);
 
   --animate-fade-in: ss-fade-in 0.25s ease-out both;
   --animate-rise-in: ss-rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;

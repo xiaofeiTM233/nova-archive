@@ -68,6 +68,11 @@
   --text-bubble: 16px;
   --text-bubble--line-height: 1.2;
 
+  /* ---- 气泡旁头像直径 ----
+   * 实机头像 58×58 @ 机宽438（比气泡 49px 还大，比例 1.18）
+   * → 换算本应用 58 × 0.856 ≈ 50px。早期用 36px(size-9) 偏小 38%。 */
+  --spacing-bubble-avatar: 50px;
+
   /* ---- 形状 / 阴影 / 动效 ---- */
   --radius-game: 10px;   /* 白卡片 */
   --radius-card: 10px;   /* 卡片容器（海报卡/白框/节点组合） */

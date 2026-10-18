@@ -659,10 +659,10 @@ function ChatFlow(props: {
                       <ChatAvatar
                         url={stickerAvatarUrl}
                         hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
-                        className="size-9 shrink-0"
+                        className="size-bubble-avatar shrink-0"
                       />
                     ) : (
-                      <span className="size-9 shrink-0" aria-hidden />
+                      <span className="size-bubble-avatar shrink-0" aria-hidden />
                     ))}
                   {stickerUrl !== null ? (
                     <img
@@ -680,11 +680,11 @@ function ChatFlow(props: {
                       <ChatAvatar
                         url={stickerAvatarUrl}
                         hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
-                        className="size-9 shrink-0"
+                        className="size-bubble-avatar shrink-0"
                         initial={props.playerName.slice(0, 1)}
                       />
                     ) : (
-                      <span className="size-9 shrink-0" aria-hidden />
+                      <span className="size-bubble-avatar shrink-0" aria-hidden />
                     ))}
                 </div>
               )
@@ -803,10 +803,10 @@ function ChatFlow(props: {
               <ChatAvatar
                 url={props.contactAvatar}
                 hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
-                className="size-9 shrink-0"
+                className="size-bubble-avatar shrink-0"
               />
             ) : (
-              <span className="size-9 shrink-0" aria-hidden />
+              <span className="size-bubble-avatar shrink-0" aria-hidden />
             )}
             <TypingBubble />
           </div>

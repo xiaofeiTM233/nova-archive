@@ -87,9 +87,9 @@ export function ChatBubble(props: {
     <div className={cn('flex items-end gap-2', recv ? 'justify-start' : 'justify-end')}>
       {recv && (
         withAvatar ? (
-          <ChatAvatar url={props.avatarUrl} hue={props.avatarHue} className="size-9 shrink-0" />
+          <ChatAvatar url={props.avatarUrl} hue={props.avatarHue} className="size-bubble-avatar shrink-0" />
         ) : (
-          <span className="size-9 shrink-0" aria-hidden />
+          <span className="size-bubble-avatar shrink-0" aria-hidden />
         )
       )}
       <div
@@ -121,12 +121,12 @@ export function ChatBubble(props: {
         withAvatar ? (
           <ChatAvatar
             url={props.avatarUrl}
-            className="size-9 shrink-0"
+            className="size-bubble-avatar shrink-0"
             hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
             initial={props.avatarInitial}
           />
         ) : (
-          <span className="size-9 shrink-0" aria-hidden />
+          <span className="size-bubble-avatar shrink-0" aria-hidden />
         )
       )}
     </div>

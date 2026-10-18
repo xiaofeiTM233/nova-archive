@@ -30,7 +30,6 @@ import {
   IconPlay,
   IconReplay,
   IconSkip,
-  IconSpeed,
   IconStep,
 } from '@/core/assets/play-icons'
 
@@ -627,10 +626,10 @@ function ChatFlow(props: {
           title="下一句"
           aria-label="下一句"
         >
-          <IconStep className="size-4" strokeWidth={2.4} fill="currentColor" />
+          <IconStep className="size-4" strokeWidth={2.4} />
         </button>
 
-        {/* 倍速：三档统一「双箭头 + 数字」，选中态为主色圆底 */}
+        {/* 倍速：纯文字 ×1 / ×2 / ×4，选中态为主色圆底 */}
         <ToggleGroup
           type="single"
           value={String(speed)}
@@ -644,14 +643,11 @@ function ChatFlow(props: {
               key={s}
               value={String(s)}
               size="sm"
-              className="grid !size-7 !shrink-0 !place-items-center !rounded-pill !p-0 data-[state=on]:text-white"
+              className="grid !size-7 !shrink-0 !place-items-center !rounded-pill !p-0 text-[11px] font-bold data-[state=on]:text-white"
               title={`${s} 倍速`}
               aria-label={`${s} 倍速`}
             >
-              <span className="flex items-center gap-px leading-none">
-                <IconSpeed className="size-3" strokeWidth={2.6} />
-                <span className="text-[10px] font-bold">{s}</span>
-              </span>
+              ×{s}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

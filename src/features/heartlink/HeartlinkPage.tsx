@@ -442,24 +442,48 @@ function topicButtonLabel(t: HeartlinkTopic): string {
  *
  * 早期实现用的是 run 的**末条**带头像，与实机相反。
  */
-function isRunStart(history: PlayerEvent[], i: number, playerSpeakers: Set<string>): boolean {
-  const cur = history[i]
-  // 非文本消息（贴纸/表情）不参与头像 run 判定，自身单独渲染
-  if (cur.kind !== 'talk' || cur.channel !== 'msg' || cur.sticker) return false
-  // 往回找上一条「对方文本消息」（跳过玩家消息、贴纸、wave/choice 等）
-  let j = i - 1
-  while (j >= 0) {
+/**
+ * 一条历史事件在"头像分段"里的身份。
+ * - `peer`：对方的消息（文本 / 贴纸）
+ * - `mine`：玩家自己的消息（文本 / 贴纸 / **已选定的选项回复**）
+ * - null：不是消息（话题标记 wave、场景 scene、尚未选择的 choice 面板）
+ */
+function msgSide(
+  e: PlayerEvent,
+  playerSpeakers: Set<string>,
+): 'peer' | 'mine' | null {
+  if (e.kind === 'talk') {
+    if (e.channel !== 'msg') return null
+    return e.speakerId !== undefined && playerSpeakers.has(e.speakerId) ? 'mine' : 'peer'
+  }
+  // 已选定的选项回复 = 玩家说的一句话，算消息
+  if (e.kind === 'choice' && e.choice !== undefined) return 'mine'
+  return null
+}
+
+/**
+ * 当前这条消息是否是**该段连续消息的最后一条**（决定是否渲染头像）。
+ *
+ * 规则（用户口径）：任意一方的连续消息中，**有且只有一个头像**，
+ * 放在该段连续消息的**最后一个非「正在输入」消息**旁边。
+ *
+ * 判定方式：向后找下一条"消息"——
+ * - 找不到，或中间隔着 wave（话题边界）→ 本段结束 → 出头像
+ * - 下一条消息是**同一方** → 不是段末，不重复头像
+ * - 下一条消息是**另一方** → 本段结束 → 出头像
+ *
+ * 「正在输入」气泡不参与判定：它渲染在最后一条消息之后，
+ * 因此最后一条消息仍然带头像（两者并排出现）。
+ */
+function isRunEnd(history: PlayerEvent[], i: number, playerSpeakers: Set<string>): boolean {
+  const cur = msgSide(history[i], playerSpeakers)
+  if (cur === null) return false
+  for (let j = i + 1; j < history.length; j++) {
     const e = history[j]
-    if (e.kind === 'wave') return true // 话题边界：新一段开始，重新出头像
-    if (e.kind === 'talk' && e.channel === 'msg' && !e.sticker) {
-      const mineOf = (x: PlayerEvent): boolean =>
-        x.kind === 'talk' && x.speakerId !== undefined && playerSpeakers.has(x.speakerId)
-      // 玩家消息不打断对方的连续段（实机：玩家插话后对方继续说，仍不重复头像）
-      if (mineOf(e)) { j--; continue }
-      // 上一条对方文本：同一发送者 → 不是段首
-      return cur.speakerId !== e.speakerId
-    }
-    j--
+    if (e.kind === 'wave') return true // 话题边界：本段到此为止
+    const side = msgSide(e, playerSpeakers)
+    if (side === null) continue // 场景/未选选项等：跳过
+    return side !== cur // 下一条换人 → 本段结束
   }
   return true
 }
@@ -530,15 +554,10 @@ function ChatFlow(props: {
     !session.finished &&
     (history.length === 0 || nextIsPeerTalk)
 
-  // 「正在输入」的头像规则：头像贴在**连续消息的末条**上（见 isRunEnd），
-  // 而「...」紧跟在末条之后，所以它通常**不再重复头像**——
-  // 上一条是对方消息时不带头像，只有它独自出现（首屏 / 上一条是玩家或系统）才带头像。
-  const typingShowAvatar = ((): boolean => {
-    const last = history[history.length - 1]
-    if (last === undefined) return true
-    if (last.kind !== 'talk' || last.channel !== 'msg') return true
-    return last.speakerId !== undefined && props.playerSpeakers.has(last.speakerId)
-  })()
+  // 「正在输入」**永远不带头像**：
+  // 头像只贴在该段连续消息的最后一条上（见 isRunEnd），而「...」排在它后面，
+  // 属于同一个人"继续要说话"的状态，再给一个头像就变成一段里两个头像了。
+  const typingShowAvatar = false
 
   const step = useCallback((): void => {
     setSession((s) => sessionStep(commands, skip, ctx, s))
@@ -695,7 +714,7 @@ function ChatFlow(props: {
             if (b.sticker) {
               const stickerUrl = props.assets.phoneSticker(b.sticker)
               // 贴纸也是一条消息，遵循同一套 run 头像规则（实机贴纸也带头像）
-              const showStickerAvatar = isRunStart(history, i, props.playerSpeakers)
+              const showStickerAvatar = isRunEnd(history, i, props.playerSpeakers)
               const stickerAvatarUrl = mine
                 ? props.playerAvatar
                 : props.groupChat && b.speakerId !== undefined
@@ -763,7 +782,7 @@ function ChatFlow(props: {
                       : props.contactAvatar
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
-                showAvatar={isRunStart(history, i, props.playerSpeakers)}
+                showAvatar={isRunEnd(history, i, props.playerSpeakers)}
                 // 主角无立绘（素材源不含玩家自建角色）→ 用名字首字占位
                 avatarInitial={mine ? props.playerName.slice(0, 1) : undefined}
                 // 实机气泡无尾巴（尾巴是旧版脑补的，实机是纯圆角矩形）
@@ -794,9 +813,8 @@ function ChatFlow(props: {
               )
             }
             // 已选择：只显示所选回复气泡（复用气泡样式，避免圆角/尾巴改动漏改这里）
-            // 选项回复是**玩家说的话**，它本身就是一个 choice 事件（不是 talk），
-            // `isRunStart` 对 choice 直接返回 false，所以这里不能复用它——
-            // 选项回复永远带头像（实机如此）。
+            // 选项回复是玩家说的一句话，和普通消息一样参与头像分段
+            // （`isRunEnd` 的 msgSide 已把「已选定的 choice」算作 mine）。
             const title = b.choice?.options[picked]?.title ?? ''
             return (
               <ChatBubble
@@ -805,6 +823,7 @@ function ChatFlow(props: {
                 text={title}
                 avatarUrl={props.playerAvatar}
                 avatarInitial={props.playerName.slice(0, 1)}
+                showAvatar={isRunEnd(history, i, props.playerSpeakers)}
                 tail={false}
               />
             )

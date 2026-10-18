@@ -2,7 +2,13 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-/** 手机外框：深蓝描边 + 圆角 + 刘海（内部自行排版）。 */
+/**
+ * 手机外框：深蓝描边 + 圆角（内部自行排版）。
+ *
+ * 曾经顶部有一条仿 iOS 状态栏（21:41 / 刘海 / 信号电量），已按需求移除：
+ * 那三样都是纯装饰、不承载任何真实信息，而手机内已经有游戏自己的
+ * 「通讯」标题栏与聊天头，多一条假状态栏反而抢层级。
+ */
 export function PhoneFrame(props: { children: ReactNode; className?: string }) {
   return (
     <div
@@ -12,14 +18,6 @@ export function PhoneFrame(props: { children: ReactNode; className?: string }) {
         props.className,
       )}
     >
-      <div className="flex items-center justify-between bg-ss-tint-deep px-5 pb-1 pt-2 text-xs font-medium text-ss-ink-strong">
-        <span>21:41</span>
-        <span className="h-4 w-20 rounded-pill bg-ss-deep/90" aria-hidden />
-        <span className="flex items-center gap-1" aria-hidden>
-          <span className="h-2 w-4 rounded-sm bg-ss-ink-strong" />
-          <span className="h-2.5 w-5 rounded-sm bg-ss-ink-strong" />
-        </span>
-      </div>
       {props.children}
     </div>
   )

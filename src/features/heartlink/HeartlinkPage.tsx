@@ -23,6 +23,7 @@ import {
 import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
+import { cn } from '@/lib/cn'
 
 // __HL2__
 export function HeartlinkPage() {
@@ -389,22 +390,28 @@ function eventDelay(ev: PlayerEvent | undefined): number {
 }
 
 /**
- * 连续同一发送者的普通消息按 run 分组：只有 run 的最后一条显示头像（游戏实机如此）。
- * 判定：向后看下一条可见行，若仍是同 side + 同发送者的普通文本消息 → 非末条。
+ * 是否为一个 run 的**第一条**（决定是否渲染头像）。
+ *
+ * 实机行为（SnowShot_2026-10-09_21-40-35）：同一发送者连续多条消息时，
+ * **只有第一条带头像**，后续消息左侧留空（“我是鸢尾”有头像，
+ * 紧跟的“啊，谢谢夸奖……”“这是以前拍的一张照片”都没有）。
+ *
+ * 早期实现用的是 run 的**末条**带头像，与实机相反。
  */
-function isRunEnd(history: PlayerEvent[], i: number, playerSpeakers: Set<string>): boolean {
+function isRunStart(history: PlayerEvent[], i: number, playerSpeakers: Set<string>): boolean {
   const cur = history[i]
+  // 非文本消息（贴纸/表情）不参与头像 run 判定，自身单独渲染
   if (cur.kind !== 'talk' || cur.channel !== 'msg' || cur.sticker) return false
-  const next = history[i + 1]
-  if (next === undefined) return true
-  if (next.kind !== 'talk' || next.channel !== 'msg' || next.sticker) return true
+  const prev = history[i - 1]
+  if (prev === undefined) return true
+  if (prev.kind !== 'talk' || prev.channel !== 'msg' || prev.sticker) return true
   const mineOf = (e: PlayerEvent): boolean =>
     e.kind === 'talk' && e.speakerId !== undefined && playerSpeakers.has(e.speakerId)
   const a = mineOf(cur)
-  if (a !== mineOf(next)) return true
+  if (a !== mineOf(prev)) return true
   // 同为玩家发送：头像固定用主角头像，视为同一 run
   if (a) return false
-  return cur.speakerId !== next.speakerId
+  return cur.speakerId !== prev.speakerId
 }
 
 /**
@@ -590,8 +597,28 @@ function ChatFlow(props: {
             const mine = b.speakerId !== undefined && props.playerSpeakers.has(b.speakerId)
             if (b.sticker) {
               const stickerUrl = props.assets.phoneSticker(b.sticker)
+              // 贴纸也是一条消息，遵循同一套 run 头像规则（实机贴纸也带头像）
+              const showStickerAvatar = isRunStart(history, i, props.playerSpeakers)
+              const stickerAvatarUrl = mine
+                ? props.playerAvatar
+                : props.groupChat && b.speakerId !== undefined
+                  ? props.assets.avgHead(b.speakerId)
+                  : props.contactAvatar
               return (
-                <div key={i} className={mine ? 'flex justify-end' : 'flex'}>
+                <div
+                  key={i}
+                  className={cn('flex items-end gap-2', mine ? 'justify-end' : 'justify-start')}
+                >
+                  {!mine &&
+                    (showStickerAvatar ? (
+                      <ChatAvatar
+                        url={stickerAvatarUrl}
+                        hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
+                        className="size-9 shrink-0"
+                      />
+                    ) : (
+                      <span className="size-9 shrink-0" aria-hidden />
+                    ))}
                   {stickerUrl !== null ? (
                     <img
                       src={stickerUrl}
@@ -603,6 +630,16 @@ function ChatFlow(props: {
                       ［表情］
                     </span>
                   )}
+                  {mine &&
+                    (showStickerAvatar ? (
+                      <ChatAvatar
+                        url={stickerAvatarUrl}
+                        hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
+                        className="size-9 shrink-0"
+                      />
+                    ) : (
+                      <span className="size-9 shrink-0" aria-hidden />
+                    ))}
                 </div>
               )
             }
@@ -628,7 +665,8 @@ function ChatFlow(props: {
                       : props.contactAvatar
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
-                showAvatar={isRunEnd(history, i, props.playerSpeakers)}
+                showAvatar={isRunStart(history, i, props.playerSpeakers)}
+                // 实机气泡无尾巴（尾巴是旧版脑补的，实机是纯圆角矩形）
                 tail={false}
               />
             )

@@ -473,6 +473,15 @@ function ChatFlow(props: {
     !session.finished &&
     nextIsPeerTalk
 
+  // 「正在输入」也遵循 run 头像规则：若上一条已经是对方消息，则延续当前 run，
+  // 不再重复头像（实机里紧跟对方消息的「...」就不带头像）。
+  const typingShowAvatar = ((): boolean => {
+    const last = history[history.length - 1]
+    if (last === undefined) return true
+    if (last.kind !== 'talk' || last.channel !== 'msg') return true
+    return last.speakerId !== undefined && props.playerSpeakers.has(last.speakerId)
+  })()
+
   const step = useCallback((): void => {
     setSession((s) => sessionStep(commands, skip, ctx, s))
   }, [commands, skip, ctx])
@@ -722,14 +731,19 @@ function ChatFlow(props: {
           }
           return null
         })}
-        {/* 「正在输入」：对方正在打字。实机为独立灰白气泡 + 三点，恒在左侧并带头像 */}
+        {/* 「正在输入」：对方正在打字。实机为独立气泡 + 三点，恒在左侧；
+            头像按 run 规则（上一条已是对方消息则不再重复头像） */}
         {showTyping && (
           <div className="flex items-end gap-2 justify-start">
-            <ChatAvatar
-              url={props.contactAvatar}
-              hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
-              className="size-9 shrink-0"
-            />
+            {typingShowAvatar ? (
+              <ChatAvatar
+                url={props.contactAvatar}
+                hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
+                className="size-9 shrink-0"
+              />
+            ) : (
+              <span className="size-9 shrink-0" aria-hidden />
+            )}
             <TypingBubble />
           </div>
         )}

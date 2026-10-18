@@ -25,6 +25,7 @@ import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/int
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 import { cn } from '@/lib/cn'
+import { useDragScroll } from '@/features/topo/useDragScroll'
 import {
   IconPause,
   IconPlay,
@@ -515,6 +516,8 @@ function ChatFlow(props: {
     [props.speakers, props.playerName],
   )
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  // 聊天区支持按住拖动平移（与线路图同一套手感）：双向，纵向可翻记录、横向可拖宽气泡
+  const drag = useDragScroll(scrollRef, 'both')
   const [session, setSession] = useState<PlaybackSession>(() => createSession())
   // 默认暂停：点击聊天区逐条翻；也可用 ▶ 自动播放（游戏内点屏幕翻台词同此）
   const [playing, setPlaying] = useState(false)
@@ -548,11 +551,14 @@ function ChatFlow(props: {
   const nextIsPeerTalk =
     nextEvent?.kind === 'talk' &&
     !(nextEvent.speakerId !== undefined && props.playerSpeakers.has(nextEvent.speakerId))
+  // 只在**已经开过口**之后才显示「正在输入」。
+  // 刚打开话题（history 为空）时只显示「··· 话题 N ···」标记，不摆一个占位的输入气泡。
   const showTyping =
     !playing &&
+    history.length > 0 &&
     session.pendingChoice === null &&
     !session.finished &&
-    (history.length === 0 || nextIsPeerTalk)
+    nextIsPeerTalk
 
   // 「正在输入」**永远不带头像**：
   // 头像只贴在该段连续消息的最后一条上（见 isRunEnd），而「...」排在它后面，
@@ -697,18 +703,19 @@ function ChatFlow(props: {
           )}
         </div>
       </div>
-      {/* 点击聊天区翻下一条（游戏内点屏幕翻台词） */}
+      {/* 点击聊天区翻下一条；按住拖动可平移（纵向翻记录 / 横向拖动，与线路图同手感） */}
       <div
         ref={scrollRef}
         onClick={advanceByClick}
-        className={
-          'h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3 ' +
-          (canAdvance ? 'cursor-pointer' : '')
-        }
+        onClickCapture={drag.onClickCapture}
+        onPointerDown={drag.onPointerDown}
+        className={cn(
+          'h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3',
+          drag.dragging ? 'cursor-grabbing select-none' : canAdvance ? 'cursor-pointer' : '',
+        )}
       >
-        {history.length === 0 && !showTyping && (
-          <p className="p-4 text-sm text-ss-ink-soft">点击这里开始。</p>
-        )}        {history.map((b, i) => {
+        {/* 未开始对话：什么都不摆（话题标记会在播下一条时出现），
+            不放"点击这里开始"之类的提示文案——用户要求保持干净。 */}        {history.map((b, i) => {
           if (b.kind === 'talk') {
             const mine = b.speakerId !== undefined && props.playerSpeakers.has(b.speakerId)
             if (b.sticker) {

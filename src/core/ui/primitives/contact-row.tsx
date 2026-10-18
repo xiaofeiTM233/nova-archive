@@ -64,12 +64,16 @@ export function ContactRow(props: {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-ss-ink-strong">
+        {/* 名字字号 = 气泡文字字号（实机实测两者一样大，≈19px@机宽438 → 本应用 16px） */}
+        <span className="block truncate text-bubble font-semibold text-ss-ink-strong">
           {props.name}
         </span>
         {props.preview !== undefined && props.preview !== '' && (
           <span
-            className={cn('block truncate text-xs', props.active ? 'text-white/80' : 'text-ss-ink-faint')}
+            className={cn(
+              'block truncate text-[13px] leading-snug',
+              props.active ? 'text-white/80' : 'text-ss-ink-faint',
+            )}
           >
             {props.preview}
           </span>

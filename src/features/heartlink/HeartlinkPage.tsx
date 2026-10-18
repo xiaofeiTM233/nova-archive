@@ -221,7 +221,7 @@ export function HeartlinkPage() {
                   groupChat={conv.contact.kind === 'group'}
                   assets={assets}
                   contactAvatar={assets.avgHead(conv.speakerId)}
-                  playerAvatar={assets.avgHead(playerSpeakerIds[0] ?? '')}
+                  playerAvatar={assets.playerHead()}
                   nextTopicLabel={nextTopic !== null ? topicButtonLabel(nextTopic) : null}
                   onNextTopic={
                     nextTopic !== null
@@ -807,6 +807,7 @@ function ChatFlow(props: {
                 key={i}
                 side="send"
                 text={title}
+                avatarUrl={props.playerAvatar}
                 avatarInitial={props.playerName.slice(0, 1)}
                 tail={false}
               />

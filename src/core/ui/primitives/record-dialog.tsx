@@ -1,6 +1,7 @@
 ﻿import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
+import { PinIcon } from '@/core/ui/primitives/pin-icon'
 
 export interface RecordEntry {
   speaker: string
@@ -24,12 +25,7 @@ export function RecordDialog(props: {
     >
       <div className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-4 py-2.5">
         <span className="flex items-center gap-2 text-sm font-semibold text-white">
-          <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-            <path
-              d="M12 2a7 7 0 0 1 7 7c0 4.9-4.6 9.6-6.4 11.2a1 1 0 0 1-1.3 0C9.6 18.6 5 13.9 5 9a7 7 0 0 1 7-7Zm0 4.6A2.4 2.4 0 1 0 12 11.4 2.4 2.4 0 0 0 12 6.6Z"
-              fill="currentColor"
-            />
-          </svg>
+          <PinIcon className="size-4" />
           {props.title ?? '记录'}
         </span>
         <span className="grid size-6 place-items-center rounded-pill bg-white/25 text-white" aria-hidden>

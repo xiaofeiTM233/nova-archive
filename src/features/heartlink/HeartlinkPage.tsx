@@ -4,6 +4,7 @@ import { useQueries } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
+import { PinIcon } from '@/core/ui/primitives/pin-icon'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
 import { PhoneChoicePanel, TypingBubble } from '@/core/ui/primitives/phone-choice'
@@ -178,7 +179,11 @@ export function HeartlinkPage() {
         {conv !== null && chapter !== null && (
           <div className="min-w-0 flex-1">
             {conv.contact.landmark !== '' && (
-              <p className="mb-2 text-xs text-white/70">📍 {conv.contact.landmark}</p>
+              // 地标：图标与「记录」面板标题同源（PinIcon），尺寸取 4（16px）
+              <p className="mb-2 flex items-center gap-1.5 pl-0.5 text-xs text-white/75">
+                <PinIcon className="size-4" />
+                {conv.contact.landmark}
+              </p>
             )}
             <PhoneFrame>
               <ChatHeader

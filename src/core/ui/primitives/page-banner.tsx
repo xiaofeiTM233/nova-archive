@@ -21,18 +21,14 @@ export function BannerButton(props: {
 
 // __PB2__
 import { cn } from '@/lib/cn'
+import { PinIcon } from '@/core/ui/primitives/pin-icon'
 
 /** 定位旗标标题：左亮右深的蓝渐变 + 右侧外凸缎带尾。 */
 export function BannerTitle(props: { text: string; className?: string }) {
   return (
     <div className={cn('relative inline-flex items-center', props.className)}>
       <div className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-ss-primary to-ss-primary-deep py-2 pl-4 pr-5 text-white shadow-game">
-        <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden>
-          <path
-            d="M12 2a7 7 0 0 1 7 7c0 4.9-4.6 9.6-6.4 11.2a1 1 0 0 1-1.3 0C9.6 18.6 5 13.9 5 9a7 7 0 0 1 7-7Zm0 4.6A2.4 2.4 0 1 0 12 11.4 2.4 2.4 0 0 0 12 6.6Z"
-            fill="currentColor"
-          />
-        </svg>
+        <PinIcon className="size-5" />
         <span className="text-base font-bold tracking-wide">{props.text}</span>
       </div>
       <svg viewBox="0 0 12 44" className="h-11 w-3 -ml-px" aria-hidden>

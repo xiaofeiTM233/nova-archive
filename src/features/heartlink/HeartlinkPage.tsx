@@ -435,7 +435,7 @@ function topicButtonLabel(t: HeartlinkTopic): string {
 }
 
 /**
- * 是否为一个 run 的**第一条**（决定是否渲染头像）。
+ * 是否为一段连续消息的**第一条**（决定是否渲染头像）。
  *
  * 实机行为（SnowShot_2026-10-09_21-40-35）：同一发送者连续多条消息时，
  * **只有第一条带头像**，后续消息左侧留空（“我是鸢尾”有头像，
@@ -447,16 +447,22 @@ function isRunStart(history: PlayerEvent[], i: number, playerSpeakers: Set<strin
   const cur = history[i]
   // 非文本消息（贴纸/表情）不参与头像 run 判定，自身单独渲染
   if (cur.kind !== 'talk' || cur.channel !== 'msg' || cur.sticker) return false
-  const prev = history[i - 1]
-  if (prev === undefined) return true
-  if (prev.kind !== 'talk' || prev.channel !== 'msg' || prev.sticker) return true
-  const mineOf = (e: PlayerEvent): boolean =>
-    e.kind === 'talk' && e.speakerId !== undefined && playerSpeakers.has(e.speakerId)
-  const a = mineOf(cur)
-  if (a !== mineOf(prev)) return true
-  // 同为玩家发送：头像固定用主角头像，视为同一 run
-  if (a) return false
-  return cur.speakerId !== prev.speakerId
+  // 往回找上一条「对方文本消息」（跳过玩家消息、贴纸、wave/choice 等）
+  let j = i - 1
+  while (j >= 0) {
+    const e = history[j]
+    if (e.kind === 'wave') return true // 话题边界：新一段开始，重新出头像
+    if (e.kind === 'talk' && e.channel === 'msg' && !e.sticker) {
+      const mineOf = (x: PlayerEvent): boolean =>
+        x.kind === 'talk' && x.speakerId !== undefined && playerSpeakers.has(x.speakerId)
+      // 玩家消息不打断对方的连续段（实机：玩家插话后对方继续说，仍不重复头像）
+      if (mineOf(e)) { j--; continue }
+      // 上一条对方文本：同一发送者 → 不是段首
+      return cur.speakerId !== e.speakerId
+    }
+    j--
+  }
+  return true
 }
 
 /**
@@ -525,8 +531,9 @@ function ChatFlow(props: {
     !session.finished &&
     (history.length === 0 || nextIsPeerTalk)
 
-  // 「正在输入」也遵循 run 头像规则：若上一条已经是对方消息，则延续当前 run，
-  // 不再重复头像（实机里紧跟对方消息的「...」就不带头像）。
+  // 「正在输入」的头像规则：头像贴在**连续消息的末条**上（见 isRunEnd），
+  // 而「...」紧跟在末条之后，所以它通常**不再重复头像**——
+  // 上一条是对方消息时不带头像，只有它独自出现（首屏 / 上一条是玩家或系统）才带头像。
   const typingShowAvatar = ((): boolean => {
     const last = history[history.length - 1]
     if (last === undefined) return true

@@ -24,6 +24,8 @@ import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/int
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 import { cn } from '@/lib/cn'
+import { PLAY_ICONS } from '@/core/assets/play-icons'
+import { PlayIcon } from '@/core/ui/primitives/play-icon'
 
 // __HL2__
 export function HeartlinkPage() {
@@ -525,6 +527,13 @@ function ChatFlow(props: {
     setSession((s) => sessionStep(commands, skip, ctx, s))
   }, [commands, skip, ctx])
 
+  /** 步进：手动推进一句（与点聊天区同义，但按钮化后可精确点一次） */
+  const stepOnce = useCallback((): void => {
+    if (!canAdvance) return
+    setPlaying(false)
+    setSession((s) => sessionStep(commands, skip, ctx, s))
+  }, [canAdvance, commands, skip, ctx])
+
   // 换话题由父组件以 key 重挂载实现重置；此处负责逐条推进（停在选项）
   useEffect(() => {
     if (!playing || !canAdvance) return
@@ -574,57 +583,88 @@ function ChatFlow(props: {
 
   return (
     <div>
-      {/* 播放控制条 */}
+      {/* 播放控制条：左 暂停·步进·倍速，右 重播·跳过
+          按钮统一深底 + 统一 28px，图标直接用游戏原图（白色系，无需染色） */}
       <div className="flex items-center gap-1.5 border-b border-ss-row-line bg-white px-3 py-1.5">
+        {/* —— 左对齐 —— */}
         <button
           type="button"
           onClick={() => (done ? replay() : setPlaying(!playing))}
-          className="grid size-6 place-items-center rounded-pill bg-ss-primary text-white shadow-game transition-transform hover:scale-105"
+          className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105"
           title={done ? '重新播放' : playing ? '暂停' : '播放'}
+          aria-label={done ? '重新播放' : playing ? '暂停' : '播放'}
         >
-          {done ? '↻' : playing ? '❚❚' : '▶'}
+          <PlayIcon name={playing && !done ? PLAY_ICONS.pause : PLAY_ICONS.play} />
         </button>
+
+        <button
+          type="button"
+          onClick={stepOnce}
+          disabled={!canAdvance}
+          className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"
+          title="下一句"
+          aria-label="下一句"
+        >
+          <PlayIcon name={PLAY_ICONS.step} />
+        </button>
+
+        {/* 倍速：游戏只提供 x2 / x4 图标（无 x1），x1 用文字徽章，尺寸与图标一致 */}
         <ToggleGroup
           type="single"
           value={String(speed)}
           onValueChange={(v) => {
             if (v !== '') setSpeed(Number(v))
           }}
-          className="rounded-pill border border-ss-row-line bg-ss-tint p-0.5"
+          className="flex items-center gap-0.5 rounded-pill bg-ss-tint p-0.5"
         >
           {[1, 2, 4].map((s) => (
-            <ToggleGroupItem key={s} value={String(s)} size="sm" className="px-1.5 py-0">
-              ×{s}
+            <ToggleGroupItem
+              key={s}
+              value={String(s)}
+              size="sm"
+              // 覆盖 toggleVariants 的 px/py，保证三档视觉尺寸一致（28×24）
+              className="grid !size-7 !shrink-0 !place-items-center !rounded-pill !p-0"
+              title={`${s} 倍速`}
+              aria-label={`${s} 倍速`}
+            >
+              {s === 1 ? (
+                <span className="text-[11px] font-bold leading-none">×1</span>
+              ) : (
+                // 游戏图标本身就画着 "x2" / "x4"（青色），按 contain 铺在同样大小的位里
+                <PlayIcon
+                  name={s === 2 ? PLAY_ICONS.speed2 : PLAY_ICONS.speed4}
+                  className="h-4 w-7"
+                />
+              )}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {!done && (
-          <button
-            type="button"
-            onClick={skipAll}
-            className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-ink-soft"
-          >
-            跳过
-          </button>
-        )}
-        {session.history.length > 0 && (
-          <button
-            type="button"
-            onClick={replay}
-            className="rounded-pill bg-ss-tint px-2 py-0.5 text-10px font-bold text-ss-ink-soft"
-          >
-            重播
-          </button>
-        )}
-        <span className="ml-auto text-10px text-ss-ink-faint">
-          {session.pendingChoice !== null
-            ? '请选择回复…'
-            : done
-              ? '本话题已读完'
-              : playing
-                ? '播放中…'
-                : '已暂停'}
-        </span>
+
+        {/* —— 右对齐 —— */}
+        <div className="ml-auto flex items-center gap-1.5">
+          {(session.history.length > 0 || done) && (
+            <button
+              type="button"
+              onClick={replay}
+              className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105"
+              title="重播"
+              aria-label="重播"
+            >
+              <PlayIcon name={PLAY_ICONS.replay} />
+            </button>
+          )}
+          {!done && (
+            <button
+              type="button"
+              onClick={skipAll}
+              className="grid size-7 shrink-0 place-items-center rounded-pill bg-ss-primary shadow-game transition-transform hover:scale-105"
+              title="跳过"
+              aria-label="跳过"
+            >
+              <PlayIcon name={PLAY_ICONS.skip} />
+            </button>
+          )}
+        </div>
       </div>
       {/* 点击聊天区翻下一条（游戏内点屏幕翻台词） */}
       <div

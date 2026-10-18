@@ -673,7 +673,7 @@ function ChatFlow(props: {
               title="跳过"
               aria-label="跳过"
             >
-              <IconSkip className="size-4" strokeWidth={2.4} fill="currentColor" />
+              <IconSkip className="size-4" strokeWidth={2.6} />
             </button>
           )}
         </div>

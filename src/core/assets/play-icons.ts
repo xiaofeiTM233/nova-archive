@@ -9,19 +9,24 @@
  * - 控制条是本工具自有的交互（游戏内没有这套按钮），用矢量图标更清晰、可控，
  *   也不必为几个小图标多打一次网络请求。
  */
-import { ArrowRightToLine, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
+import { ArrowRight, ChevronsRight, Pause, Play, RotateCcw } from 'lucide-react'
 
 /** 播放 / 暂停（按 playing 二选一） */
 export const IconPlay = Play
 export const IconPause = Pause
 /**
- * 步进到下一句：带竖线的右箭头（ArrowRightToLine）。
+ * 步进到下一句：右箭头 `→`（ArrowRight）。
  *
- * 与「跳过」的 SkipForward（三角形+竖线）形状不同——一个是箭头、一个是三角，
- * 并排不会混；也比纯 ChevronRight 更能表达"前进到下一句"。
+ * 用户口径的"带线"= **箭头尾部有横线**（即完整的箭头形，不是裸尖角 ChevronRight，
+ * 也不是 ArrowRightToLine 那种"箭头前方竖线"）。
  */
-export const IconStep = ArrowRightToLine
+export const IconStep = ArrowRight
 /** 从头发送 / 重播 */
 export const IconReplay = RotateCcw
-/** 快进到底（跳过） */
-export const IconSkip = SkipForward
+/**
+ * 快进到底（跳过）：双箭头 ChevronsRight。
+ *
+ * 不用 SkipForward（▶|）——它与步进的 ArrowRightToLine（→|）都是"实心三角/箭头 + 竖线"，
+ * 并排看几乎一样（用户反馈过）。双箭头与单箭头形状区分明显。
+ */
+export const IconSkip = ChevronsRight

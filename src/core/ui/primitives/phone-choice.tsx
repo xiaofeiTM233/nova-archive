@@ -42,7 +42,24 @@ export function TypingBubble(props: { side?: 'recv' | 'send'; className?: string
   )
 }
 
-/** 短信选项面板（SetPhoneMsgChoice）：深蓝容器 + 纵向堆叠白色选项条目（实机为白底深字）。 */
+/**
+ * 短信选项面板（SetPhoneMsgChoice）—— 规格取自实机 `imgs/SnowShot_2026-10-09_21-41-27-464.png`
+ * （1282×752，机身 437px 宽）。
+ *
+ * | 项 | 实机 | 本应用 |
+ * |---|---|---|
+ * | 条目白底 | 443×47 | 满宽 × 46px（实机比机身还宽，此处满宽） |
+ * | 条目间距 | 12px | `gap-2.5`（10px） |
+ * | 容器内边距 | 10px | `p-2.5` |
+ * | 容器描边 | 深藏青 2px | `border-2` |
+ * | 条目文字 | 深藏青粗体居中 | `font-bold text-ss-ink-strong text-center` |
+ *
+ * 关键点：**条目必须是矮条**。实机单条仅 47px 高，早期实现用 `py-2.5`（上下各 10px +
+ * 18px 行高 ≈ 44px 再加边框，看着像大卡片）偏厚重；这里收到 `py-1.5`。
+ * 玩家侧头像由调用方（ChatFlow）在面板右侧渲染，本组件只画面板本身。
+ */
+/** 短信选项面板（SetPhoneMsgChoice）：深蓝容器 + 纵向堆叠白色矮条（实机为白底深字）。
+ *  这里只管容器与条目；右侧头像由调用方（ChatFlow）负责。 */
 export function PhoneChoicePanel(props: {
   options: string[]
   onPick?: (index: number) => void
@@ -51,17 +68,17 @@ export function PhoneChoicePanel(props: {
   return (
     <div
       className={cn(
-        'rounded-game border-2 border-ss-deep/80 bg-ss-deep p-2 shadow-pop animate-rise-in',
+        'rounded-game border-2 border-ss-deep bg-ss-deep p-2.5 shadow-pop animate-rise-in',
         props.className,
       )}
     >
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2.5">
         {props.options.map((opt, i) => (
           <button
             key={i}
             type="button"
             onClick={() => props.onPick?.(i)}
-            className="block w-full rounded-card bg-white px-4 py-2.5 text-center text-sm font-bold text-ss-ink-strong shadow-game transition-colors hover:bg-ss-tint"
+            className="h-choice block w-full rounded-card bg-white px-4 py-1.5 text-center text-sm font-bold leading-tight text-ss-ink-strong shadow-game transition-colors hover:bg-ss-tint"
           >
             {opt}
           </button>

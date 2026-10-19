@@ -34,7 +34,6 @@ import {
   IconStep,
 } from '@/core/assets/play-icons'
 
-// __HL2__
 export function HeartlinkPage() {
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
@@ -116,7 +115,6 @@ export function HeartlinkPage() {
 
   if (status !== 'ready') return <NeedSource error={error} status={status} />
 
-// __HL3__
   if (conversations.length === 0) {
     return (
       <div className="space-y-4">
@@ -154,30 +152,32 @@ export function HeartlinkPage() {
         </button>
       </div>
       <div className="flex flex-wrap items-start gap-6">
-        {/* 会话列表 */}
-        <PhoneFrame>
-          <div className="flex shrink-0 items-center bg-ss-tint-deep px-4 py-2.5">
-            <span className="text-base font-bold text-ss-ink-strong">通讯</span>
-          </div>
-          <div className="max-h-[30rem] divide-y divide-white/70 overflow-auto bg-ss-tint-deep px-1.5 py-1">
-            {conversations.map((c) => {
-              const first = c.chapters[0]
-              const isActive = conv?.contact.id === c.contact.id
-              return (
-                <ContactRow
-                  key={c.contact.id}
-                  name={c.contact.name}
-                  avatarUrl={assets.avgHead(c.speakerId)}
-                  preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
-                  badge={c.chapters.length}
-                  active={isActive}
-                  onClick={() => setParams({ contact: c.contact.id })}
-                />
-              )
-            })}
-          </div>
-        </PhoneFrame>
-// __HL4__
+        {/* 会话列表：`shrink-0` 必须留在外层包装上——PhoneFrame 自带 `max-w-full`，
+            若内部被压成非 flex 项，宽度会被撑满整行（曾经踩过：列表占满 1120px）。 */}
+        <div className="shrink-0">
+          <PhoneFrame>
+            <div className="flex shrink-0 items-center bg-ss-tint-deep px-4 py-2.5">
+              <span className="text-base font-bold text-ss-ink-strong">通讯</span>
+            </div>
+            <div className="max-h-[30rem] divide-y divide-white/70 overflow-auto bg-ss-tint-deep px-1.5 py-1">
+              {conversations.map((c) => {
+                const first = c.chapters[0]
+                const isActive = conv?.contact.id === c.contact.id
+                return (
+                  <ContactRow
+                    key={c.contact.id}
+                    name={c.contact.name}
+                    avatarUrl={assets.avgHead(c.speakerId)}
+                    preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
+                    badge={c.chapters.length}
+                    active={isActive}
+                    onClick={() => setParams({ contact: c.contact.id })}
+                  />
+                )
+              })}
+            </div>
+          </PhoneFrame>
+        </div>
         {/* 聊天区 */}
         {conv !== null && chapter !== null && (
           <div className="min-w-0 flex-1">
@@ -241,7 +241,6 @@ export function HeartlinkPage() {
     </div>
   )
 }
-// __HL5__
 function ChatHeader(props: {
   name: string
   signature: string
@@ -413,7 +412,6 @@ function firstLineOfCommands(commands: StoryCommand[], playerName: string): stri
   return ''
 }
 
-// __HL6__
 /** 单条消息的播放停留时长（毫秒，除以倍速）。 */
 function eventDelay(ev: PlayerEvent | undefined): number {
   if (ev === undefined) return 300
@@ -810,12 +808,13 @@ function ChatFlow(props: {
           if (b.kind === 'choice') {
             const picked = session.snap.picks[b.choice?.groupId ?? '']
             if (picked === undefined) {
-              // 待选择：玩家侧候选气泡（与普通气泡同尺寸），可点选
+              // 待选择：与实机一致 —— 深蓝选项面板铺满聊天区整行，
+              // 右侧另挂一枚玩家头像（与面板底边对齐，不在面板框内）
               return (
                 // 阻止冒泡：点选项不能同时触发聊天区的「翻下一条」
                 <div
                   key={i}
-                  className="flex flex-col items-end gap-2"
+                  className="flex items-end gap-2"
                   onClick={(e) => {
                     e.stopPropagation()
                   }}
@@ -824,7 +823,13 @@ function ChatFlow(props: {
                   <PhoneChoicePanel
                     options={(b.choice?.options ?? []).map((o) => o.title)}
                     onPick={pick}
-                    className="w-full max-w-[85%]"
+                    className="min-w-0 flex-1"
+                  />
+                  <ChatAvatar
+                    url={props.playerAvatar}
+                    hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
+                    initial={props.playerName.slice(0, 1)}
+                    className="size-bubble-avatar shrink-0"
                   />
                 </div>
               )

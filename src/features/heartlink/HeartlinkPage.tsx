@@ -464,8 +464,13 @@ function topicButtonLabel(t: HeartlinkTopic): string {
 /**
  * 一条历史事件在"头像分段"里的身份。
  * - `peer`：对方的消息（文本 / 贴纸）
- * - `mine`：玩家自己的消息（文本 / 贴纸 / **已选定的选项回复**）
+ * - `mine`：玩家自己的消息（文本 / 贴纸 / 已选定的选项）
  * - null：不是消息（话题标记 wave、场景 scene、尚未选择的 choice 面板）
+ *
+ * choice 算 `mine`（选项是玩家说的一句话，分段时要算作「换人」），
+ * 但**它自己不画气泡**——选项文案只是面板按钮的标签，玩家真正发出去的那句
+ * 是分支里的 SetPhoneMsg，会以 talk 事件出现。若两边都画就会连着冒出两条
+ * 一模一样的蓝气泡（用户 m02952 报的症状）。
  */
 function msgSide(
   e: PlayerEvent,
@@ -475,7 +480,6 @@ function msgSide(
     if (e.channel !== 'msg') return null
     return e.speakerId !== undefined && playerSpeakers.has(e.speakerId) ? 'mine' : 'peer'
   }
-  // 已选定的选项回复 = 玩家说的一句话，算消息
   if (e.kind === 'choice' && e.choice !== undefined) return 'mine'
   return null
 }
@@ -748,7 +752,8 @@ function ChatFlow(props: {
         )}
       >
         {/* 未开始对话：什么都不摆（话题标记会在播下一条时出现），
-            不放"点击这里开始"之类的提示文案——用户要求保持干净。 */}        {history.map((b, i) => {
+            不放"点击这里开始"之类的提示文案——用户要求保持干净。 */}
+        {history.map((b, i) => {
           if (b.kind === 'talk') {
             const mine = b.speakerId !== undefined && props.playerSpeakers.has(b.speakerId)
             if (b.sticker) {
@@ -849,7 +854,33 @@ function ChatFlow(props: {
           if (b.kind === 'choice') {
             const picked =
               b.choice === undefined ? undefined : session.snap.picks[pickKey(b.choice.groupId, b.choice.beginIdx)]
-            if (picked === undefined) {
+            if (picked !== undefined) {
+              // 已选：**默认不画气泡**。选项文案只是面板上的按钮标签，真正「发出去的那条消息」
+              // 是所选分支里的第一条命令。实测 596 篇剧本的 743 个手机选项分支，741 个有内容
+              // 且第一条都是玩家自己的 SetPhoneMsg：615 条与选项文案逐字相同，其余是同义的另一句
+              // （选项「惊恐」→ 实际发 emoji_surprise_a）。两边都画就会连着冒出两条一样的
+              // 蓝气泡（用户 m02952 报的症状）。
+              //
+              // 兜底：仍有 2 个空分支（`stev_03_01.json:285`、`stev_03_06.json:25`，
+              // Begin→JumpTo→End 紧接对方的复述），此时若不画标签，玩家点完选项毫无反应。
+              for (let j = i + 1; j < history.length; j++) {
+                const n = history[j]
+                if (n.kind === 'talk') return null
+                if (n.kind === 'choice' || n.kind === 'wave' || n.kind === 'end') break
+              }
+              return (
+                <ChatBubble
+                  key={i}
+                  side="send"
+                  text={b.choice?.options[picked]?.title ?? ''}
+                  avatarUrl={props.playerAvatar}
+                  avatarInitial={props.playerName.slice(0, 1)}
+                  // 走到这里说明后面没有可播的消息，这条标签就是本段最后一条 → 带头像
+                  showAvatar
+                  tail={false}
+                />
+              )
+            }
             // 待选择：与实机一致 —— 深蓝选项面板与上方气泡**左对齐**（不是贴到机身左缘，
             // 要让开左侧头像列），右侧另挂一枚玩家头像（与面板底边对齐，不在面板框内）
             return (

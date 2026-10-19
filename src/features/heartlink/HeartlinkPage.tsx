@@ -595,12 +595,24 @@ function ChatFlow(props: {
     el.scrollTop = el.scrollHeight
   }, [session])
 
+  /**
+   * 选定一个选项。
+   *
+   * ⚠️ 必须吞掉紧随的 click：点击选项后选项面板被卸载，React 合成事件的
+   * 冒泡链在卸载瞬间断裂——面板容器上的 stopPropagation **不会执行**，
+   * click 会直接冒泡到聊天容器触发 advanceByClick，造成「点选项同时多步进一次」。
+   * 这里记录时间戳，由容器的 onClickCapture 检查并拦截。
+   */
+  const pickAtRef = useRef(0)
   const pick = (oi: number): void => {
+    pickAtRef.current = Date.now()
     setSession((s) => sessionPick(commands, skip, ctx, s, oi))
   }
 
   /** 点击聊天区翻下一条（话题边界处不越界，需显式点「继续下一个话题」） */
   const advanceByClick = (): void => {
+    // 刚点过选项 → 这次 click 是选项点击冒泡上来的残响，不步进
+    if (Date.now() - pickAtRef.current < 300) return
     if (!canAdvance) return
     step()
   }

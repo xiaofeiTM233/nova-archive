@@ -4,7 +4,6 @@ import { useQueries } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
-import { PinIcon } from '@/core/ui/primitives/pin-icon'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
 import { PhoneChoicePanel, TypingBubble } from '@/core/ui/primitives/phone-choice'
@@ -151,54 +150,59 @@ export function HeartlinkPage() {
           </svg>
         </button>
       </div>
-      <div className="flex flex-wrap items-start gap-6">
+      {/* `items-stretch`：左侧列表机身**拉伸到与右侧聊天机身同高**，
+          不再靠「滚动区 +54px」这种硬编码去凑（聊天头改一行字号/行高就会失准，
+          事实上改成两行签名后就已经差出 14px）。
+          拉伸能生效的前提是左侧机身**固有高度为 0**——内容全部装在一个
+          `absolute inset-0` 的内层里，否则列表条目会把整行撑高（实测 2919px）。 */}
+      <div className="flex flex-wrap items-stretch gap-6">
         {/* 会话列表：`shrink-0` 必须留在外层包装上——PhoneFrame 自带 `max-w-full`，
             若内部被压成非 flex 项，宽度会被撑满整行（曾经踩过：列表占满 1120px）。
-            `pt-6` 用来和聊天列的地标行（固定 24px）等高，两侧机身因此顶边、底边都齐平；
-            未选中会话时聊天列不渲染，此时不需要让位。 */}
-        <div className={cn('shrink-0', conv !== null && chapter !== null ? 'pt-6' : '')}>
-          <PhoneFrame>
-            <div className="flex shrink-0 items-center bg-ss-tint-deep px-4 py-2.5">
-              <span className="text-base font-bold text-ss-ink-strong">通讯</span>
-            </div>
-            {/* 高度与右侧聊天机身**底部对齐**（两者总高相等，靠不同滚动区高度抵消头部差值）：
-                列表头部只有「通讯」标题栏 44px；聊天头部有头像头 66px + 播放控制条 32px ≈ 98px，
-                差 54px → 列表滚动区 = 聊天滚动区 + 54px。
-                上限 35rem 再随视口收缩（`100vh − 18rem` 为机身外的导航/标题/内距），
-                避免矮窗口下整页被迫滚动。 */}
-            <div className="h-[calc(min(35rem,100vh-21.75rem)+54px)] divide-y divide-white/70 overflow-auto bg-ss-tint-deep px-1.5 py-1">
-              {conversations.map((c) => {
-                const first = c.chapters[0]
-                const isActive = conv?.contact.id === c.contact.id
-                return (
-                  <ContactRow
-                    key={c.contact.id}
-                    name={c.contact.name}
-                    avatarUrl={assets.avgHead(c.speakerId)}
-                    preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
-                    badge={c.chapters.length}
-                    active={isActive}
-                    onClick={() => setParams({ contact: c.contact.id })}
-                  />
-                )
-              })}
+            地标已并入聊天头的签名行，两侧无需再为地标行让位。 */}
+        {/* 外层 `flex` 是为了让 PhoneFrame 以 `align-items: stretch` 吃掉列高——
+            若外层是普通块盒，机身高 = 内容高 = 0（内容已改为绝对定位）。 */}
+        <div className="flex shrink-0">
+          <PhoneFrame
+            className={cn(
+              'relative flex flex-col',
+              // 未选会话时右侧不渲染、没有可对齐的对象，给个固定高度兜底
+              conv !== null && chapter !== null ? '' : 'h-[calc(min(35rem,100vh-21.75rem)+112px)]',
+            )}
+          >
+            {/* 内层绝对定位：高度由拉伸后的机身决定（definite），
+                于是 `flex-1` 才有可分配的空间，滚动区才能精确吃到剩余高度。 */}
+            <div className="absolute inset-0 flex flex-col">
+              <div className="flex shrink-0 items-center bg-ss-tint-deep px-4 py-2.5">
+                <span className="text-base font-bold text-ss-ink-strong">通讯</span>
+              </div>
+              <div className="h-0 min-h-0 flex-1 divide-y divide-white/70 overflow-auto bg-ss-tint-deep px-1.5 py-1">
+                {conversations.map((c) => {
+                  const first = c.chapters[0]
+                  const isActive = conv?.contact.id === c.contact.id
+                  return (
+                    <ContactRow
+                      key={c.contact.id}
+                      name={c.contact.name}
+                      avatarUrl={assets.avgHead(c.speakerId)}
+                      preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
+                      badge={c.chapters.length}
+                      active={isActive}
+                      onClick={() => setParams({ contact: c.contact.id })}
+                    />
+                  )
+                })}
+              </div>
             </div>
           </PhoneFrame>
         </div>
         {/* 聊天区 */}
         {conv !== null && chapter !== null && (
           <div className="min-w-0 flex-1">
-            {conv.contact.landmark !== '' && (
-              // 地标：图标与「记录」面板标题同源（PinIcon），尺寸取 4（16px）
-              <p className="mb-2 flex items-center gap-1.5 pl-0.5 text-xs text-white/75">
-                <PinIcon className="size-4" />
-                {conv.contact.landmark}
-              </p>
-            )}
             <PhoneFrame width="chat">
               <ChatHeader
                 name={conv.contact.name}
                 signature={conv.contact.signature ?? ''}
+                landmark={conv.contact.landmark ?? ''}
                 avatarUrl={assets.avgHead(conv.speakerId)}
                 topicNo={topic?.no ?? ''}
                 menuOpen={menuOpen}
@@ -251,24 +255,30 @@ export function HeartlinkPage() {
 function ChatHeader(props: {
   name: string
   signature: string
+  /** 角色位置（如「幸运绿洲号车顶」）：接在个性签名后面，同一行 */
+  landmark: string
   avatarUrl?: string | null
   /** 当前话题号（按钮上显示「话题 N」） */
   topicNo: string
   menuOpen: boolean
   onToggleMenu: () => void
 }) {
+  // 签名与位置合成一行：`签名 · 位置`。
+  // 位置原先单独占一行放在机身上方（地标 + Pin 图标），
+  // 现按用户要求并入签名行，省掉一整行高度，也避免位置信息离角色名太远。
+  const subtitle = [props.signature, props.landmark].filter((s) => s !== '').join(' · ')
+
   return (
     <div className="flex items-center gap-2.5 border-b border-ss-row-line bg-white px-3 py-2">
+      {/* 头像尺寸与列表行、聊天气泡统一（size-bubble-avatar = 50px） */}
       <ChatAvatar
         url={props.avatarUrl}
         hue="linear-gradient(135deg,#f7b7c8,#d85f84)"
-        className="size-9 shrink-0"
+        className="size-bubble-avatar shrink-0"
       />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold text-ss-ink-strong">{props.name}</p>
-        {props.signature !== '' && (
-          <p className="truncate text-xs text-ss-ink-faint">{props.signature}</p>
-        )}
+        {subtitle !== '' && <p className="truncate text-xs text-ss-ink-faint">{subtitle}</p>}
       </div>
       {/* 「列表」描边胶囊：展开该联系人的话题菜单（游戏内即用它切话题） */}
       <button

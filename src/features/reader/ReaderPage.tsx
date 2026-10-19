@@ -15,7 +15,6 @@ import { useAssetResolver } from '@/core/assets/useAssets'
 import { extractBeats } from '@/core/passes/beats'
 import { PlayMode } from './PlayMode'
 
-// __RP2__
 export function ReaderPage() {
   const [params] = useSearchParams()
   const storyId = params.get('story')
@@ -201,7 +200,6 @@ export function ReaderPage() {
       </GamePanel>
     )
   }
-// __RP3__
   return (
     <div className="space-y-4">
       <PageBanner title={story?.title || ref.title} />
@@ -336,7 +334,6 @@ export function ReaderPage() {
     </div>
   )
 }
-// __RP4__
 function Kv(props: { k: string; v: string; mono?: boolean }) {
   return (
     <div className="flex items-baseline gap-2">
@@ -354,7 +351,6 @@ function Kv(props: { k: string; v: string; mono?: boolean }) {
   )
 }
 
-// __RP5__
 /** 行内小标签（shadcn Badge 游戏配色变体）。 */
 function LineTag(props: { text: string }) {
   return (
@@ -475,7 +471,6 @@ const BeatCard = memo(function BeatCard(props: {
       </Card>
     )
   }
-// __RP6__
   if (b.k === 'branch_open') {
     const jumpable = props.branchJumpable === true
     const row = (

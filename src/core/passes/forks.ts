@@ -53,7 +53,6 @@ export function forkOptions(kind: ForkKind, p: Param): ForkResult {
     const prompt = [...strings].reverse().find((s) => !s.startsWith('AvgChoice_') && !s.startsWith('avg_emoji') && /[？?]/.test(s)) ?? ''
     return { prompt, options }
   }
-// __FORKS2__
   if (kind === 'phone') {
     const options: ChoiceOption[] = []
     for (let i = 1; i <= 3; i++) {

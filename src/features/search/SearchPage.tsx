@@ -96,7 +96,6 @@ async function ensureSearchIndex(
   }
 }
 
-// __SP2__
 export function SearchPage() {
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
@@ -240,7 +239,6 @@ export function SearchPage() {
   )
 }
 
-// __SP3__
 function FilterSelect(props: {
   value: string
   onChange: (v: string) => void

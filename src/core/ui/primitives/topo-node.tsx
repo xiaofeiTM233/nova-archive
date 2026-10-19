@@ -12,7 +12,6 @@ export function TimePill(props: { text: string }) {
 
 export type TopoVariant = 'story' | 'battle'
 
-// __TOPO2__
 function DocIcon(props: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={props.className} aria-hidden>
@@ -48,7 +47,6 @@ function SwordsIcon(props: { className?: string }) {
   )
 }
 
-// __TOPO3__
 /** 节点卡底素材（ennead）：普通关 db_stage_story_1（浅色），战斗关 db_stage_story_2（青色）。 */
 const STAGE_SPRITE: Record<TopoVariant, string> = {
   story: 'db_stage_story_1',

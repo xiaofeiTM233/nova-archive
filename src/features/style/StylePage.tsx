@@ -13,7 +13,6 @@ import { TypingBubble, PhoneChoicePanel } from '@/core/ui/primitives/phone-choic
 import { SideTabs } from '@/core/ui/primitives/side-tabs'
 import { SectionBar, Chip, StoryCard } from '@/core/ui/primitives/story-card'
 
-// __STYLE_PART2__
 const DEMO_ENTRIES = [
   { speaker: '联系人甲', text: '这是对话记录里的一条样例文本，用于检查排版与行距。' },
   { speaker: '联系人乙', tag: '示例', text: '第二条例子，名字为蓝色加粗，正文为深蓝常规。' },
@@ -41,7 +40,6 @@ export function StylePage() {
           onChange={setTab}
         />
       </div>
-// __STYLE_PART3__
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
           <PageBanner title="主线剧情" />

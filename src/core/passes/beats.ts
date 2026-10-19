@@ -46,7 +46,6 @@ const CLOSE_SUFFIX: Array<[string, string]> = [
   ['ChoiceEnd', 'end'],
 ]
 
-// __BEATS2__
 function isResourceName(s: string): boolean {
   if (s.length < 3) return false
   return /^[A-Za-z][A-Za-z0-9_]*(\/[A-Za-z0-9_]+)*$/.test(s)
@@ -71,7 +70,6 @@ function nameOf(ctx: ExtractContext, id: unknown): string {
   return ctx.speakers[key] ?? key
 }
 
-// __BEATS3__
 export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): ExtractResult {
   const beats: Beat[] = []
   const skip = computeSkipSet(commands)
@@ -136,7 +134,6 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
       }
       continue
     }
-// __BEATS4__
     if (c.cmd === 'SetTalk' || c.cmd === 'SetPhoneMsg') {
       if (c.param.length < 3) continue
       if (skip.has(ci)) continue

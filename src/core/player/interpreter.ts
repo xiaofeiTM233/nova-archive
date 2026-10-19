@@ -43,7 +43,6 @@ function endCmd(kind: ForkKind): string {
   return 'Set' + mid + 'ChoiceEnd'
 }
 
-// __INT2__
 function findJump(commands: StoryCommand[], from: number, kind: ForkKind, group: string, pick: number): number {
   const cmd = jumpCmd(kind)
   for (let i = from; i < commands.length; i++) {
@@ -80,7 +79,6 @@ function nameOf(ctx: PlayerContext, id: unknown): string {
   return ctx.speakers[key] ?? key
 }
 
-// __INT3__
 export function createSnapshot(): PlayerSnapshot {
   return { idx: 0, picks: {}, finished: false }
 }
@@ -133,7 +131,6 @@ export function advance(
       idx++
       continue
     }
-// __INT4__
     if (c.cmd === 'SetTalk' || c.cmd === 'SetPhoneMsg') {
       if (c.param.length < 3 || skip.has(idx)) {
         idx++
@@ -189,7 +186,6 @@ export function advance(
       const ev: PlayerEvent = { kind: 'scene', idx, scene }
       return { snap: stop(ev, idx + 1), events: [ev] }
     }
-// __INT5__
     if (c.cmd === 'SetGroupId') {
       const ev: PlayerEvent = { kind: 'wave', idx, waveNo: String(c.param[0] ?? '') }
       return { snap: stop(ev, idx + 1), events: [ev] }

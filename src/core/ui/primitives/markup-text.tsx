@@ -8,7 +8,6 @@ function sizePx(v: number): string {
   return Math.max(12, Math.min(30, Math.round(v / 2))) + 'px'
 }
 
-// __MT_B__
 function NodeView(props: {
   n: RtkNode
   ph: MarkupPlaceholders
@@ -53,7 +52,6 @@ function NodeList(props: {
   )
 }
 
-// __MT_C__
 /** 富文本渲染：魔术字 + Unity 标记 + Ruby 注音 + 占位符 + 性别代词（==SEXn==）。 */
 export const MarkupText = memo(function MarkupText(props: {
   raw: string

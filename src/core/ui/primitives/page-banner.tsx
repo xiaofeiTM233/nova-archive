@@ -19,7 +19,6 @@ export function BannerButton(props: {
   )
 }
 
-// __PB2__
 import { cn } from '@/lib/cn'
 import { PinIcon } from '@/core/ui/primitives/pin-icon'
 

@@ -7,7 +7,6 @@
 import { NONLOG_PREFIX, relatedSignatures, textSignature } from '../parse/text-rules'
 import type { StoryCommand } from '../data/types'
 
-// __FA2__
 function sigOf(c: StoryCommand): string[] {
   return [2, 6, 7, 8].map((i) => {
     const v = c.param[i]

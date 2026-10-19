@@ -32,7 +32,6 @@ export interface MarkupPlaceholders {
   [key: string]: string | undefined
 }
 
-// __MK2__
 const TAG = /<(\/?)(r|size|color|align|alpha|margin-left|margin-right|margin|b|i)(?:=([^>]*))??>/g
 const MARK = /==([A-Za-z_][A-Za-z0-9_.]*)==/g
 const WRAP = new Set(['alpha', 'margin', 'margin-left', 'margin-right', 'b', 'i'])
@@ -56,7 +55,6 @@ function splitNext(raw: string, from: number): { at: number; len: number; kind: 
   return null
 }
 
-// __MK3__
 /** 解析为富文本节点树。未知标记按字面保留；占位符可由 placeholders 替换。 */
 export function parseMarkup(src: string): RtkNode[] {
   // 非入日志帧前缀是裸标记（无 ==），解析前先剥掉，避免原样显示

@@ -50,7 +50,7 @@
 |---|---|---|
 | 1 | 低频指令语义未完全验证（`SetPPGlobal` / `GetEvidence` / `CheckBE*`） | 未知/未实现指令安全跳过 + diagnostics 登记；指令字典分「已验证/推测/未知」三档（当前数据包未随包携带字典） |
 | 2 | 参数多余槽位（`SetBubble` 定义 5 参实存 8 值） | 按序号取值 + 容忍尾部扩展，不做等长校验 |
-| 3 | 游戏字体未提供 | 常规正文走系统字体链；仅 `font-bold`(700) 与 `b`/`strong` 用 Glow Sans SC（`@font-face` 绑 `SS Glow Bold`），拿到游戏字体后只改其 src |
+| 3 | 游戏字体未提供 | 常规正文走系统字体链；粗体族（`font-bold`(700)、`font-semibold`(600)、`b`/`strong`）用 Glow Sans SC（`@font-face` 绑 `SS Glow Bold`），拿到游戏字体后只改其 src |
 | 4 | 线路图章级特调是写死卡名的（ch9 追忆链组等） | 结构驱动步骤自动泛化；新章若出现同类结构需人工判定（做法见 [`data-model.md`](./data-model.md) §4.11） |
 | 5 | 素材清单 `catalog.ts` 为手动维护快照 | 素材源更新时需手动重生成文件 |
 | 6 | protobuf 表解析 | 标准线格式顺序读取，行数 / key 不一致 / 未对齐一律抛错进 diagnostics；禁止正则或锚点扫描 |

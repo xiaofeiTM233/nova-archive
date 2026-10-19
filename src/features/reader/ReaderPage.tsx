@@ -394,11 +394,9 @@ const BeatCard = memo(function BeatCard(props: {
           ))}
         </div>
         {stickerUrl !== null ? (
-          <img
-            src={stickerUrl}
-            alt="表情"
-            className="max-w-40 rounded-game bg-white p-1 shadow-game"
-          />
+          // 表情包本身即消息（实机不套气泡/白底）：只留图片，去掉白框与内边距。
+          // 阅读器这一层已有 Card 底，所以这里不再叠一层 white。
+          <img src={stickerUrl} alt="表情" className="max-w-40" />
         ) : (
           <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
             <MarkupText raw={b.sticker ? '［表情］' : b.text} playerName={props.playerName} />

@@ -783,13 +783,15 @@ function ChatFlow(props: {
                       <span className="size-bubble-avatar shrink-0" aria-hidden />
                     ))}
                   {stickerUrl !== null ? (
+                    // 表情包是**独立一条消息**，不套气泡：没有白底、内边距、圆角和阴影，
+                    // 光图本身就是那条消息（实机即如此）。加白框会看成一张"贴图卡片"。
                     <img
                       src={stickerUrl}
                       alt="表情"
-                      className="max-w-32 rounded-game bg-white p-1 shadow-game"
+                      className="max-w-32 drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
                     />
                   ) : (
-                    <span className="rounded-game bg-white px-3 py-2 text-sm text-ss-ink shadow-game">
+                    <span className="rounded-bubble bg-white px-3 py-2 text-sm text-ss-ink shadow-bubble">
                       ［表情］
                     </span>
                   )}

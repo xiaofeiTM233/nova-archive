@@ -192,7 +192,13 @@
 | 用途 | friendlyName 推导 | 落点 |
 |---|---|---|
 | 角色头像 / 聊天头像 | `speakers.json` key（`avg1_103`）→ 立绘命名规则 | `ContactRow`、`ChatBubble`、`ChatHeader` |
-| 表情 / 贴纸消息 | `SetPhoneMsg` 资源名字段 → `avgphoneemojimsg` / `avgphoneimagemsg` | `HeartlinkPage` 气泡 |
+| 表情 / 贴纸消息 | `SetPhoneMsg` 资源名字段 → `avgphoneemojimsg` / `avgphoneimagemsg` | `HeartlinkPage`、`ReaderPage`、`PlayMode`（裸图，无气泡） |
+
+> **表情包不套气泡**：素材本身是 160×160 的**带透明圆角的完整贴图**（四角 alpha=0，边缘 100% 透明），
+> 它就是那条消息的全部内容。早期实现给它加 `bg-white rounded-game p-1 shadow-game`，
+> 等于在贴图外面又包了一层白卡片，看着像"图片附件"而不是"发了个表情"。
+> 现改为裸 `<img>`，只保留极轻的 `drop-shadow`（贴纸浮在浅蓝聊天底上需要一点分离感）。
+> 无图降级时的 `［表情］` 文字占位仍用气泡样式（它确实是一条文字消息）。
 | 关卡预览图（tooltip） | `storychapter` 表字段 → `banner_avg_chapter*.png`（09-01-d 特用 `chapter9_ed`） | `LineCanvas` `NodeTooltip` |
 | 选章海报卡章节图 | 同上（特别篇自动 `6x5`） | `MainlinePage` `StoryCard` |
 

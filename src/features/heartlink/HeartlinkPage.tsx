@@ -538,32 +538,33 @@ function ChatFlow(props: {
     [commands, skip, ctx, session],
   )
 
-  // 「正在输入…」= **对方正在打字**。实机形态（SnowShot_21-40-35）：
-  // 独立气泡 + 三点，恒在**左侧（对方）**、带头像，代表下一条是对方发言。
+  // 「正在输入…」：**任意一方**要发下一条文本消息时，都先摆一个三点气泡。
+  // - 下一条是对方文本 → 左侧、白底（实机 SnowShot_21-40-35 的「...」）
+  // - 下一条是玩家文本 → 右侧、蓝底
   //
-  // 何时显示：
-  // - **话题刚打开（history 为空）→ 总是显示**（用户要求：用它代替早期的
-  //   「点击这里翻台词」占位提示，当作对方正在发第一条）；
-  // - 已有内容时：仅当下一条是对方文本消息才显示。
-  //   注意首个停点常是 `wave`（SetGroupId 话题标记），
-  //   所以不能只看下一条事件类型，否则首屏会什么都不显示。
-  // - 轮到玩家选选项 / 已结束 → 不显示。
-  const nextIsPeerTalk =
-    nextEvent?.kind === 'talk' &&
-    !(nextEvent.speakerId !== undefined && props.playerSpeakers.has(nextEvent.speakerId))
-  // 只在**已经开过口**之后才显示「正在输入」。
-  // 刚打开话题（history 为空）时只显示「··· 话题 N ···」标记，不摆一个占位的输入气泡。
+  // 何时不显示：
+  // - 刚打开话题（history 为空）：只显示「··· 话题 N ···」标记，不摆占位气泡
+  // - 正在自动播放（避免闪烁）
+  // - 停在选项上（玩家要选，不是打字）/ 已结束
+  //   注意：选项**选定后**那一条回复会作为 talk? 不，它是 choice 事件，
+  //   由 nextEvent 判断不到，所以选择面板期间不显示是刻意的。
+  const nextTalkSide: 'recv' | 'send' | null =
+    nextEvent?.kind === 'talk'
+      ? nextEvent.speakerId !== undefined && props.playerSpeakers.has(nextEvent.speakerId)
+        ? 'send'
+        : 'recv'
+      : null
   const showTyping =
     !playing &&
     history.length > 0 &&
     session.pendingChoice === null &&
     !session.finished &&
-    nextIsPeerTalk
+    nextTalkSide !== null
 
   // 「正在输入」**永远不带头像**：
   // 头像只贴在该段连续消息的最后一条上（见 isRunEnd），而「...」排在它后面，
   // 属于同一个人"继续要说话"的状态，再给一个头像就变成一段里两个头像了。
-  const typingShowAvatar = false
+  // （渲染处用等宽占位 span 撑出与有头像时一致的左/右缩进。）
 
   const step = useCallback((): void => {
     setSession((s) => sessionStep(commands, skip, ctx, s))
@@ -874,20 +875,22 @@ function ChatFlow(props: {
           }
           return null
         })}
-        {/* 「正在输入」：对方正在打字。实机为独立气泡 + 三点，恒在左侧；
-            头像按 run 规则（上一条已是对方消息则不再重复头像） */}
-        {showTyping && (
-          <div className="flex items-end gap-2 justify-start">
-            {typingShowAvatar ? (
-              <ChatAvatar
-                url={props.contactAvatar}
-                hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
-                className="size-bubble-avatar shrink-0"
-              />
-            ) : (
+        {/* 「正在输入」：任意一方要发下一条消息时都显示三点气泡
+            （对方=左侧白底，玩家=右侧蓝底）；不带头像（头像归该段最后一条消息） */}
+        {showTyping && nextTalkSide !== null && (
+          <div
+            className={cn(
+              'flex items-end gap-2',
+              nextTalkSide === 'send' ? 'justify-end' : 'justify-start',
+            )}
+          >
+            {nextTalkSide === 'recv' && (
               <span className="size-bubble-avatar shrink-0" aria-hidden />
             )}
-            <TypingBubble />
+            <TypingBubble side={nextTalkSide} />
+            {nextTalkSide === 'send' && (
+              <span className="size-bubble-avatar shrink-0" aria-hidden />
+            )}
           </div>
         )}
       </div>

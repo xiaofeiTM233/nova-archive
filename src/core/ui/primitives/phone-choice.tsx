@@ -3,33 +3,38 @@ import { cn } from '@/lib/cn'
 /**
  * 「正在输入」气泡 —— 规格取自实机 `imgs/SnowShot_2026-10-09_21-40-35-608.png`。
  *
- * 实机形态（不是蓝色气泡，也不是叠在别的气泡上的浮层）：
- * - **独立的一条消息气泡**，位于**对方一侧（左）**，带对方头像；
- * - 底色与普通对方气泡相同（`#F9F9F7`，用户定：不用实机那种略暗的灰白）；
- * - 内部是**三个深藏青实心圆点**（不是白色跳点、不是描边圆）；
- * - 气泡 77×51px @ 机宽438 → 换算本应用 66×44px；
- * - 三点各 8px、间距 5px → 换算 6.8px / 4.3px；
- * - 三点在气泡内**水平垂直都居中**；
- * - 圆角与普通气泡一致（11px）。
+ * 形态：**独立的一条消息气泡**（不是叠在别的气泡上的浮层），
+ * 尺寸与普通气泡同高，内为三个实心圆点，两方都有：
  *
- * 与早期实现的差别：早期是"蓝色圆角方块 + 白色跳点 + 按发送方左右浮动"，
- * 与实机不符（那是另一款 IM 的常见画法，不是本游戏的）。
+ * | side | 底色 | 圆点色 | 位置 |
+ * |---|---|---|---|
+ * | `recv`（对方） | `#F9F9F7` 白 | `#264277` 深藏青 | 左 |
+ * | `send`（玩家） | `#4C74D3` 蓝 | `#F9F9F7` 白 | 右 |
+ *
+ * 尺寸：气泡 77×51px @ 机宽438 → 本应用 66×44px；
+ * 三点各 8px、间距 5px → 6.8px / 4.3px；三点水平垂直居中。
+ * 圆角与普通气泡一致（11px）。
  */
-export function TypingBubble(props: { className?: string }) {
+export function TypingBubble(props: { side?: 'recv' | 'send'; className?: string }) {
+  const mine = props.side === 'send'
   return (
     <div
       className={cn(
         // 66×44 的气泡，三点居中
-        'flex h-11 w-[66px] items-center justify-center gap-[4.3px] rounded-bubble bg-ss-bubble-typing shadow-bubble animate-rise-in',
+        'flex h-11 w-[66px] animate-rise-in items-center justify-center gap-[4.3px] rounded-bubble shadow-bubble',
+        mine ? 'bg-ss-bubble-send' : 'bg-ss-bubble-typing',
         props.className,
       )}
-      aria-label="对方正在输入"
+      aria-label={mine ? '正在输入' : '对方正在输入'}
       role="status"
     >
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="size-[6.8px] animate-bounce rounded-pill bg-ss-bubble-typing-dot"
+          className={cn(
+            'size-[6.8px] animate-bounce rounded-pill',
+            mine ? 'bg-ss-bubble-recv' : 'bg-ss-bubble-typing-dot',
+          )}
           style={{ animationDelay: `${i * 0.15}s` }}
         />
       ))}

@@ -156,11 +156,8 @@ export function HeartlinkPage() {
       <div className="flex flex-wrap items-start gap-6">
         {/* 会话列表 */}
         <PhoneFrame>
-          <div className="flex shrink-0 items-center justify-between bg-ss-tint-deep px-4 py-2.5">
+          <div className="flex shrink-0 items-center bg-ss-tint-deep px-4 py-2.5">
             <span className="text-base font-bold text-ss-ink-strong">通讯</span>
-            <span className="text-xs font-bold tracking-[0.2em] text-ss-ink-faint/70">
-              クロノスフィア
-            </span>
           </div>
           <div className="max-h-[30rem] divide-y divide-white/70 overflow-auto bg-ss-tint-deep px-1.5 py-1">
             {conversations.map((c) => {

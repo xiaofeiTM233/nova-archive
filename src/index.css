@@ -57,19 +57,12 @@
   --color-ss-bubble-typing-dot: #264277;
 
   /* ---- 字体 ----
-   * 实测（CDP getPlatformFontsForNode）：加粗中文此前落到 `Microsoft YaHei UI`
-   * ——那是 Windows 的默认中文界面字体，观感偏"网页默认"。
-   * 现首选 **未来荧黑 Glow Sans SC**（系统已装，内部名 `Glow Sans SC Normal`，
-   * 有 Regular/Medium/Bold 多字重），中文更现代、字重层次清晰。
-   * ⚠️ 必须把它放在 `system-ui` **之前**——否则浏览器遇到中文会直接回退到
-   * 系统默认中文字体（雅黑），不会继续沿字体链往后找。
-   * 游戏自带字体到位后，只需替换这一处。 */
-  --font-ui:
-    'Glow Sans SC Normal', system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC',
-    'Microsoft YaHei', sans-serif;
-  --font-story:
-    'Glow Sans SC Normal', system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC',
-    'Microsoft YaHei', sans-serif;
+   * 常规正文保持系统字体链（system-ui → 中文回退），观感贴近网页默认。
+   * **仅加粗文字**改用未来荧黑 Glow Sans SC（系统已装）。
+   * 具体绑定见本文件末尾 `@layer base` 的 `@font-face`（family 名 `SS Glow Bold`）。
+   * 游戏自带字体到位后，只需改那两处 `@font-face` 的 src。 */
+  --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-story: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
 
   /* ---- 小号字号令牌（text-10px 等；v4 需显式定义才生成 utility） ---- */
   --text-10px: 10px;
@@ -222,5 +215,43 @@
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
+  }
+
+   /* 加粗文字专用字体（未来荧黑 Glow Sans SC）。
+      用户诉求是「只给加粗的字换黑体」，所以常规正文维持系统字体，
+      只有下面 `.font-bold` 等（及 `b`/`strong`）改用黑体。
+
+      ⚠️ 踩过的坑（不要回退成直接写字体名）：
+      系统里这几个 OTF 的 family 名全都叫 `Glow Sans SC Normal`（Regular/Bold 共用），
+      浏览器无法据此挑出真正想要的字重，会拿 Regular 当基准**合成**假粗细，
+      结果是 `.font-medium` 显得过粗、`.font-bold` 反而偏细。
+      因此这里用 `@font-face` 把每个字重文件显式绑到独立 family + 明确 `font-weight`，
+      让浏览器不再猜。
+
+      Tailwind 的 `font-bold` 等只设 font-weight、不设 font-family，
+      所以本层补的 family 不会被 utilities 层覆盖，两者可并存。
+
+      游戏自带字体到位后，只需替换下面 src 的 local() 名（或改成 url()）。 */
+
+  /* 加粗主力：真实 Bold 字重文件 */
+  @font-face {
+    font-family: 'SS Glow Bold';
+    src: local('GlowSansSC-Normal-Bold'), local('Glow Sans SC Normal Bold');
+    font-weight: 700;
+    font-style: normal;
+    /* 只接管拉丁/中文，符号与 emoji 留系统字体，避免缺字 */
+    unicode-range: U+0000-024F, U+2E80-9FFF, U+F900-FAFF, U+FF00-FFEF;
+  }
+
+  /* 只接管真正「加粗」的字重 → 黑体。
+     ⚠️ 范围刻意收到最小：只有 `font-bold`(700) 与语义标签 `b`/`strong` 算「粗」。
+     不收 `font-medium`(500)、`font-semibold`(600)、`font-extrabold`/`font-black`——
+     这些是介于常规与加粗之间的层级，正文里大量使用
+     （如聊天消息气泡 `text-bubble font-medium`），
+     一并改黑体会让正文看起来像被整体换过字体。 */
+  b,
+  strong,
+  .font-bold {
+    font-family: 'SS Glow Bold', var(--font-ui);
   }
 }

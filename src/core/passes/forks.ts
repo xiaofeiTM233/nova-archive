@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 四套选项方言解析 —— 对齐 reference/upstream-archive/passes.py fork_options。
  * 输入为 JSON 命令的 param 数组（plain array），按方言分别取位。
  */
@@ -68,7 +68,11 @@ export function forkOptions(kind: ForkKind, p: Param): ForkResult {
       const t = slot(columns[0], i) || slot(columns[1], i) || slot(columns[2], i) || slot(columns[3], i)
       if (t) options.push({ title: t, desc: '', ev: '' })
     }
-    return { prompt: slot(p, 9), options }
+    // generic 方言**没有提示语槽位**：全库 527 条 SetChoiceBegin 逐槽统计，
+    // p[1]/[4]/[5]/[8]/[9]/[11] 恒为 0 或空，p[6]/[7] 是固定串（"a"/"002"），
+    // p[2]/[10]/[13] 数组恒空，有文本的只有 p[3]（选项列，539 项）与 p[12]（同组第二列）。
+    // 问句直接写在选项标题里（539 项中 136 项带问号），所以这里返回空串是对的。
+    return { prompt: '', options }
   }
   // personality：直觉/分析/混沌三轴，另带男主姓名槽（10-12）
   const options: ChoiceOption[] = []

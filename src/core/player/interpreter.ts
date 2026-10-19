@@ -2,7 +2,14 @@
  * 播放解释器：按游戏语义走命令流。
  * - 选项：遇到 Begin 时若该组已有「玩家选择」则自动跳到对应分支，否则停下等待选择；
  * - 走到其它分支的 JumpTo 时跳到同组 End 之后（实现「只播所选分支」）；
- * - 嵌套选项天然成立（按组 id 记忆选择）。
+ * - 嵌套选项天然成立（按「作用域键」记忆选择，见下）。
+ *
+ * ⚠️ 选项记忆不能用 groupId 当键：**同一篇剧本里 group id 会重复**。
+ * 例如 `pm10301.json` 的 10 个话题里，话题 01/03/04/05/07/09/10 的选项组
+ * 全都叫 `"1"`（`SetPhoneMsgChoiceBegin ["1", ...]` 出现 7 次）。
+ * 若只按 `"1"` 记选择，那么在话题 01 选了第 2 项之后，后面每个同 id 的
+ * 选项组都会「自动沿用」这个选择而不弹面板 —— 实测整篇 9 个选项组只弹出 2 次。
+ * 因此键改成 `groupId + '@' + Begin 命令下标`（pickKey），把作用域钉在具体位置。
  */
 import { plainText } from '../parse/text-rules'
 import type { StoryCommand } from '../data/types'
@@ -19,7 +26,14 @@ export interface PlayerEvent {
   channel?: 'talk' | 'msg' | 'bubble'
   scene?: { time: string; date: string; place: string }
   waveNo?: string
-  choice?: { kind: ForkKind; groupId: string; prompt: string; options: ChoiceOption[] }
+  choice?: {
+    kind: ForkKind
+    groupId: string
+    /** 该组 Begin 命令在命令流中的下标 —— 与 groupId 一起构成作用域键（见 pickKey） */
+    beginIdx: number
+    prompt: string
+    options: ChoiceOption[]
+  }
 }
 
 export interface PlayerSnapshot {
@@ -38,16 +52,54 @@ function jumpCmd(kind: ForkKind): string {
   return 'Set' + mid + 'ChoiceJumpTo'
 }
 
+function beginCmd(kind: ForkKind): string {
+  // Begin 命令名不统一：major/personality 没有 Begin 后缀，generic/phone 有 ——
+  // 直接反查 FORK_DEFS，避免手写前缀拼错。
+  return Object.keys(FORK_DEFS).find((k) => FORK_DEFS[k] === kind) ?? ''
+}
+
 function endCmd(kind: ForkKind): string {
   const mid = kind === 'generic' ? '' : kind === 'major' ? 'Major' : kind === 'personality' ? 'Personality' : 'PhoneMsg'
   return 'Set' + mid + 'ChoiceEnd'
 }
 
-function findJump(commands: StoryCommand[], from: number, kind: ForkKind, group: string, pick: number): number {
+/**
+ * 选项记忆键 = groupId + Begin 命令下标。
+ * 同篇内 group id 会重复（见文件头注释），只靠 groupId 会把多个选项组
+ * 混成一组，导致后面的组直接沿用前面的选择、不弹面板。
+ */
+export function pickKey(group: string, beginIdx: number): string {
+  return group + '@' + String(beginIdx)
+}
+
+/** 从 `atOrBefore` 往回找「本作用域的 Begin」—— JumpTo/End 都靠它定位所属选项组。 */
+function findBegin(commands: StoryCommand[], atOrBefore: number, kind: ForkKind, group: string): number {
+  const cmd = beginCmd(kind)
+  for (let i = Math.min(atOrBefore, commands.length - 1); i >= 0; i--) {
+    const c = commands[i]
+    if (c.cmd === cmd && String(c.param[0] ?? '') === group) return i
+  }
+  return -1
+}
+
+/**
+ * 找「某选项组的第 pickNo 个选项」对应的分支跳转命令。
+ *
+ * ⚠️ `pickNo` 是 **1 基**，因为命令 `SetXxxChoiceJumpTo` 的 `param[1]` 从 1 开始数
+ * （实测 597 篇剧本，每组 JumpTo 的序号集合恒为 1..N）。而 UI 里的选项下标与
+ * `snapshot.picks` 存的值都是 **0 基**，调用方必须 `+1` 再传进来。
+ *
+ * 曾漏掉这一步换算，后果正好对应用户报的两个症状：
+ *  - 选第 1 项 → pick=0，匹配不到任何 JumpTo（序号从 1 起）→ 落到组 End 之后
+ *    → 「选第一个就直接结束了」；
+ *  - 选第 2/3 项 → pick=1/2 命中的是第 1/2 个选项的分支
+ *    → 「选第二个后面跟着第一个的消息」。
+ */
+function findJump(commands: StoryCommand[], from: number, kind: ForkKind, group: string, pickNo: number): number {
   const cmd = jumpCmd(kind)
   for (let i = from; i < commands.length; i++) {
     const c = commands[i]
-    if (c.cmd === cmd && String(c.param[0] ?? '') === group && Number(c.param[1]) === pick) return i
+    if (c.cmd === cmd && String(c.param[0] ?? '') === group && Number(c.param[1]) === pickNo) return i
   }
   return -1
 }
@@ -99,7 +151,7 @@ export function advance(
     const kind = FORK_DEFS[c.cmd]
     if (kind) {
       const group = String(c.param[0] ?? '')
-      const picked = snap.picks[group]
+      const picked = snap.picks[pickKey(group, idx)]
       if (picked === undefined) {
         const r = forkOptions(kind, c.param)
         const options = r.options.filter((o) => o.title !== '')
@@ -107,21 +159,25 @@ export function advance(
           idx++
           continue
         }
+        const choice = { kind, groupId: group, beginIdx: idx, prompt: r.prompt, options }
         return {
-          snap: stop({ kind: 'choice', idx, choice: { kind, groupId: group, prompt: r.prompt, options } }, idx + 1),
-          events: [{ kind: 'choice', idx, choice: { kind, groupId: group, prompt: r.prompt, options } }],
+          snap: stop({ kind: 'choice', idx, choice }, idx + 1),
+          events: [{ kind: 'choice', idx, choice }],
         }
       }
-      const j = findJump(commands, idx + 1, kind, group, picked)
+      const j = findJump(commands, idx + 1, kind, group, picked + 1)
       idx = j >= 0 ? j + 1 : findEnd(commands, idx + 1, kind, group) + 1
       continue
     }
     if (c.cmd.endsWith('ChoiceJumpTo')) {
       const group = String(c.param[0] ?? '')
-      const picked = snap.picks[group]
-      if (picked !== undefined && Number(c.param[1]) !== picked) {
-        const k = (Object.keys(FORK_DEFS) as string[]).find((k) => jumpCmd(FORK_DEFS[k]) === c.cmd)
-        idx = findEnd(commands, idx + 1, k ? FORK_DEFS[k] : 'generic', group) + 1
+      const k = (Object.keys(FORK_DEFS) as string[]).find((key) => jumpCmd(FORK_DEFS[key]) === c.cmd)
+      const jumpKind = k ? FORK_DEFS[k] : 'generic'
+      const beginIdx = findBegin(commands, idx, jumpKind, group)
+      const picked = beginIdx >= 0 ? snap.picks[pickKey(group, beginIdx)] : undefined
+      // 命令侧序号 1 基、picks 存的是 0 基 → 比较前要 +1
+      if (picked !== undefined && Number(c.param[1]) !== picked + 1) {
+        idx = findEnd(commands, idx + 1, jumpKind, group) + 1
         continue
       }
       idx++
@@ -200,24 +256,26 @@ export function advance(
   return { snap: { idx, picks: { ...snap.picks }, finished: true }, events: [ev] }
 }
 
-/** 记录玩家选择并跳到对应分支（在该组无对应 JumpTo 时落到组 End）。 */
+/**
+ * 记录玩家选择并跳到对应分支（在该组无对应 JumpTo 时落到组 End）。
+ * `beginIdx` 为该组 Begin 命令下标（来自 choice 事件），与 groupId 一同定位作用域；
+ * `optionIndex` 为 **0 基** UI 下标；写进 `picks` 也是 0 基，找 JumpTo 时 +1。
+ */
 export function choose(
   commands: StoryCommand[],
   snap: PlayerSnapshot,
   groupId: string,
+  beginIdx: number,
   optionIndex: number,
 ): PlayerSnapshot {
-  const picks = { ...snap.picks, [groupId]: optionIndex }
-  let start = 0
-  for (let i = 0; i < commands.length; i++) {
-    const c = commands[i]
-    if (FORK_DEFS[c.cmd] !== undefined && String(c.param[0] ?? '') === groupId) {
-      start = i
-      break
-    }
+  const picks = { ...snap.picks, [pickKey(groupId, beginIdx)]: optionIndex }
+  const head = commands[beginIdx]
+  const kind = head !== undefined ? FORK_DEFS[head.cmd] : undefined
+  // 组已不存在（剧本被替换 / 进度来自另一篇）：退回原位置，不要跳到数组外
+  if (kind === undefined || String(head.param[0] ?? '') !== groupId) {
+    return { ...snap, picks, finished: false }
   }
-  const kind = FORK_DEFS[commands[start].cmd]
-  const j = findJump(commands, start + 1, kind, groupId, optionIndex)
-  const idx = j >= 0 ? j + 1 : findEnd(commands, start + 1, kind, groupId) + 1
+  const j = findJump(commands, beginIdx + 1, kind, groupId, optionIndex + 1)
+  const idx = j >= 0 ? j + 1 : findEnd(commands, beginIdx + 1, kind, groupId) + 1
   return { idx, picks, finished: false }
 }

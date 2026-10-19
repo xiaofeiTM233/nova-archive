@@ -65,8 +65,8 @@ export function sessionPick(
   optionIndex: number,
 ): PlaybackSession {
   if (session.pendingChoice === null) return session
-  const groupId = session.pendingChoice.choice.groupId
-  const picked = choose(commands, session.snap, groupId, optionIndex)
+  const { groupId, beginIdx } = session.pendingChoice.choice
+  const picked = choose(commands, session.snap, groupId, beginIdx, optionIndex)
   return sessionStep(commands, skip, ctx, {
     ...session,
     snap: picked,

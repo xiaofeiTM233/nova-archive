@@ -167,21 +167,33 @@ const FORK_CLOSE = [
 ```
 
 算法要点（逐条对齐）：
-- 遇 Begin：解析选项 → 产出 `choice` beat；**非 phone 方言**压入帧 `{ group, titles, cur:null, opened:Set }`。
-  - ⚠️ **phone 方言不入帧栈**（其 JumpTo/End 落空是设计使然，不报异常）。
+- 遇 Begin：解析选项 → 产出 `choice` beat；**四种方言一律**压入帧 `{ group, beginIdx, titles, cur:null, opened:Set }`。
+  - `beginIdx` = 该组 Begin 命令在命令流中的下标。**同篇剧本里 group id 会重复**（597 篇里 56 篇有重复，
+    如 `pm10301` 的 `"1"` 出现 7 次），所以分支/合流/跳转的作用域一律用 `beginIdx` 定位，`group` 只作展示。
+  - ⚠️ 历史误判：早期实现写的是「phone 方言不入帧栈」，导致 `pm` 篇的选项既不可点击、也没有「分支 ▸ / 合流」提示。
+    实测 340 个 phone 选项组结构与另三种方言完全一致（Begin → 若干 JumpTo → End），已统一处理。
 - 遇 JumpTo：把该 group 帧的 `cur = int(param[1])`；遇 Rollover：`cur = null`。
-- 遇 End：出栈；若该帧有 `opened`，记入 `pending_close`。**栈空时**结算：产出 `merge` beat（合了多少支、哪几个选项"沉默"未被走）。
+- 遇 End：出栈；若该帧有 `opened`，记入 `pending_close`。**栈空时**结算：产出 `merge` beat（合了多少支、哪几个选项"沉默"未被走），
+  `groups` / `beginIdxs` 记录参与合流的组（嵌套时内层在前）。
 - 台词归属：`active()` 取**最内层 `cur != null` 的帧**；当当前分支号变化时插入 `branch_open`，并把该分支号计入 `opened`。
-- group 找不到活跃帧且非 phone → 记入诊断（上游数据 Begin/End 错配，如 `CG_126_03` 用 `a_4` 的 End 关 `a_10`），指令静默丢弃但登记。
+- group 找不到活跃帧 → 记入诊断（上游数据 Begin/End 错配，如 `CG_126_03` 用 `a_4` 的 End 关 `a_10`），指令静默丢弃但登记。
+- **JumpTo 是"分支内容的标签"，不是"分支开始"**：顺序流到第一个 JumpTo（分支 1 的标记）→ 打印分支 1 内容 → 到第二个 JumpTo 时因
+  `cur` 已切换而跳过分支 2 → … → End。因此跳转序号 `param[1]` 是 **1 基**，而 UI 回调传的 `optionIndex` 是 **0 基**，
+  解释器必须自行 `+1`（见 §13）。
 
 ### 5.3 `fork_options`：四套选项方言
 
 | 方言 | 来源指令 | 选项抽取 | 提示语 |
 |---|---|---|---|
-| `major` | `SetMajorChoice` | 每个 `AvgChoice_` 预置块之间为一项：`[标题, 描述?, 路线标记?, …, 跳转EvId]`；**EvId = 标题后的第一个 `E*\|\|C*` 串**，用于关联 `StoryCondition`/`ActivityStoryEvidence` 判断通向哪关 | 反向找含 `？/?` 且非预置的串 |
+| `major` | `SetMajorChoice` | 每个 `AvgChoice_` 预置块之间为一项：`[标题, 描述?, 路线标记?, …, 跳转EvId]`；**EvId = 标题后的第一个 `E*\|\|C*` 串**，用于关联 `StoryCondition`/`ActivityStoryEvidence` 判断通向哪关 | 反向找含 `？/?` 且非预置的串（实测 19 条里 14 条在 `param[25]`） |
 | `phone` | `SetPhoneMsgChoiceBegin` | `param[1..3]` 三项（`compiler.compile(slot(i), slot(i+3))`） | 无 |
-| `generic` | `SetChoiceBegin` | 选项文案取自**列 3 / 10 / 12 / 13** 的第 i 项；提示语取 `slot(param,9)` | `slot(9)` |
-| `personality` | `SetPersonalityChoice` | 三项，各带男/女两版文案（列 2 与 10/11/12） | `slot(8)` / 描述 `slot(13)` |
+| `generic` | `SetChoiceBegin` | 选项文案取自**列 3 / 10 / 12 / 13** 的第 i 项 | 无（见下） |
+| `personality` | `SetPersonalityChoice` | 三项 `param[2..4]`，问句在 `param[8]`（27 条里 21 条带 `？`） | `slot(8)` |
+
+> **`generic` 没有提示语槽位**：全库 527 条 `SetChoiceBegin` 逐槽统计——`p[1]/[4]/[5]/[8]/[9]/[11]` 恒空、
+> `p[6]/p[7]` 是固定串（`"a"` / `"002"`）、`p[2]/p[10]/p[13]` 数组恒空；有文本的只有 `p[3]`（选项列，539 项）
+> 与 `p[12]`（同一组选项的第二列）。问句直接写在选项标题里（539 项中 136 项带问号）。
+> 旧实现取 `slot(param,9)` 得到空串——这不是 bug，是**该方言本来就没有提示语**，现已显式返回 `''` 并注明依据。
 
 > 注意：不同方言的 param 布局不同，**必须按方言分别取位**，不能统一按下标。
 

@@ -20,7 +20,7 @@ import {
   sessionStep,
   type PlaybackSession,
 } from '@/core/player/session'
-import { advance, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
+import { advance, pickKey, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 import { cn } from '@/lib/cn'
@@ -847,51 +847,36 @@ function ChatFlow(props: {
             )
           }
           if (b.kind === 'choice') {
-            const picked = session.snap.picks[b.choice?.groupId ?? '']
+            const picked =
+              b.choice === undefined ? undefined : session.snap.picks[pickKey(b.choice.groupId, b.choice.beginIdx)]
             if (picked === undefined) {
-              // 待选择：与实机一致 —— 深蓝选项面板与上方气泡**左对齐**（不是贴到机身左缘，
-              // 要让开左侧头像列），右侧另挂一枚玩家头像（与面板底边对齐，不在面板框内）
-              return (
-                // 阻止冒泡：点选项不能同时触发聊天区的「翻下一条」
-                <div
-                  key={i}
-                  className="flex items-end gap-2"
-                  // 让开左侧头像列（头像 50px + 间距 8px）：实机里选项容器起于 x≈654，
-                  // 而对方头像占 x≈600–650，面板是从头像**右侧**开始的。
-                  style={{ paddingLeft: 'calc(var(--spacing-bubble-avatar) + 0.5rem)' }}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                  }}
-                >
-                  {/* 轮到玩家选回复：不显示「正在输入」（那是对方的状态，不是玩家的） */}
-                  <PhoneChoicePanel
-                    options={(b.choice?.options ?? []).map((o) => o.title)}
-                    onPick={pick}
-                    className="min-w-0 flex-1"
-                  />
-                  <ChatAvatar
-                    url={props.playerAvatar}
-                    hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
-                    initial={props.playerName.slice(0, 1)}
-                    className="size-bubble-avatar shrink-0"
-                  />
-                </div>
-              )
-            }
-            // 已选择：只显示所选回复气泡（复用气泡样式，避免圆角/尾巴改动漏改这里）
-            // 选项回复是玩家说的一句话，和普通消息一样参与头像分段
-            // （`isRunEnd` 的 msgSide 已把「已选定的 choice」算作 mine）。
-            const title = b.choice?.options[picked]?.title ?? ''
+            // 待选择：与实机一致 —— 深蓝选项面板与上方气泡**左对齐**（不是贴到机身左缘，
+            // 要让开左侧头像列），右侧另挂一枚玩家头像（与面板底边对齐，不在面板框内）
             return (
-              <ChatBubble
+              // 阻止冒泡：点选项不能同时触发聊天区的「翻下一条」
+              <div
                 key={i}
-                side="send"
-                text={title}
-                avatarUrl={props.playerAvatar}
-                avatarInitial={props.playerName.slice(0, 1)}
-                showAvatar={isRunEnd(history, i, props.playerSpeakers)}
-                tail={false}
-              />
+                className="flex items-end gap-2"
+                // 让开左侧头像列（头像 50px + 间距 8px）：实机里选项容器起于 x≈654，
+                // 而对方头像占 x≈600–650，面板是从头像**右侧**开始的。
+                style={{ paddingLeft: 'calc(var(--spacing-bubble-avatar) + 0.5rem)' }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                }}
+              >
+                {/* 轮到玩家选回复：不显示「正在输入」（那是对方的状态，不是玩家的） */}
+                <PhoneChoicePanel
+                  options={(b.choice?.options ?? []).map((o) => o.title)}
+                  onPick={pick}
+                  className="min-w-0 flex-1"
+                />
+                <ChatAvatar
+                  url={props.playerAvatar}
+                  hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
+                  initial={props.playerName.slice(0, 1)}
+                  className="size-bubble-avatar shrink-0"
+                />
+              </div>
             )
           }
           if (b.kind === 'scene') {

@@ -19,7 +19,7 @@ import {
   sessionStep,
   type PlaybackSession,
 } from '@/core/player/session'
-import type { PlayerContext, PlayerEvent } from '@/core/player/interpreter'
+import { pickKey, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
 import { useReaderStore } from '@/core/store/readerStore'
 import { useAssetResolver } from '@/core/assets/useAssets'
 
@@ -266,7 +266,8 @@ export function PlayMode(props: {
           }
           if (ev.kind === 'choice') {
             const ch = ev.choice
-            const picked = session.snap.picks[ch?.groupId ?? '']
+            const picked =
+              ch === undefined ? undefined : session.snap.picks[pickKey(ch.groupId, ch.beginIdx)]
             const resolved = picked !== undefined
             return (
               <Card key={i} className="p-3.5">

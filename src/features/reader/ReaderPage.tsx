@@ -139,24 +139,25 @@ export function ReaderPage() {
     window.setTimeout(() => setFlash(null), 2400)
   }, [])
 
-  // 全文模式点击选项 → 滚动到该分支内容起点
+  // 全文模式点击选项 → 滚动到该分支内容起点。
+  // 必须带 beginIdx：同篇内 group id 会重复（pm 篇 7 个组都叫 "1"），只比 group+pick 会跳到第一个同 id 组。
   const jumpToChoice = useCallback(
-    (group: string, pick: number): void => {
+    (beginIdx: number, pick: number): void => {
       const beats = ft?.beats
       if (beats === undefined) return
-      const i = beats.findIndex((b) => b.k === 'branch_open' && b.group === group && b.pick === pick)
+      const i = beats.findIndex((b) => b.k === 'branch_open' && b.beginIdx === beginIdx && b.pick === pick)
       if (i < 0) return
       jumpToBeat(i)
     },
     [ft, jumpToBeat],
   )
 
-  // 点击「分支」标记 → 跳到该组合流处
+  // 点击「分支」标记 → 跳到该组合流处（同样按 beginIdx 定位，不能用 group）
   const jumpToMerge = useCallback(
-    (group: string): void => {
+    (beginIdx: number): void => {
       const beats = ft?.beats
       if (beats === undefined) return
-      const i = beats.findIndex((b) => b.k === 'merge' && b.groups.includes(group))
+      const i = beats.findIndex((b) => b.k === 'merge' && b.beginIdxs.includes(beginIdx))
       if (i < 0) return
       jumpToBeat(i)
     },
@@ -165,11 +166,11 @@ export function ReaderPage() {
 
   // 点击「合流」→ 跳回该组合流的选项卡（嵌套时取最近一个有选项卡的组）
   const jumpBackToChoice = useCallback(
-    (groups: string[]): void => {
+    (beginIdxs: number[]): void => {
       const beats = ft?.beats
       if (beats === undefined) return
-      for (const g of groups) {
-        const i = beats.findIndex((b) => b.k === 'choice' && b.groupId === g)
+      for (const bi of beginIdxs) {
+        const i = beats.findIndex((b) => b.k === 'choice' && b.idx === bi)
         if (i >= 0) {
           jumpToBeat(i)
           return
@@ -305,17 +306,17 @@ export function ReaderPage() {
                   jumpable={
                     b.k === 'choice' &&
                     ft.beats.some(
-                      (x) => x.k === 'branch_open' && x.group === b.groupId,
+                      (x) => x.k === 'branch_open' && x.beginIdx === b.idx,
                     )
                   }
                   branchJumpable={
                     b.k === 'branch_open' &&
-                    ft.beats.some((x) => x.k === 'merge' && x.groups.includes(b.group))
+                    ft.beats.some((x) => x.k === 'merge' && x.beginIdxs.includes(b.beginIdx))
                   }
                   mergeJumpable={
                     b.k === 'merge' &&
-                    b.groups.some((g) =>
-                      ft.beats.some((x) => x.k === 'choice' && x.groupId === g),
+                    b.beginIdxs.some((bi) =>
+                      ft.beats.some((x) => x.k === 'choice' && x.idx === bi),
                     )
                   }
                   onJumpChoice={jumpToChoice}
@@ -369,9 +370,9 @@ const BeatCard = memo(function BeatCard(props: {
   branchJumpable?: boolean
   /** merge 且存在对应选项卡 → 可点击（跳回选项） */
   mergeJumpable?: boolean
-  onJumpChoice?: (group: string, pick: number) => void
-  onJumpMerge?: (group: string) => void
-  onBackToChoice?: (groups: string[]) => void
+  onJumpChoice?: (beginIdx: number, pick: number) => void
+  onJumpMerge?: (beginIdx: number) => void
+  onBackToChoice?: (beginIdxs: number[]) => void
 }) {
   const b = props.b
   const assets = useAssetResolver()
@@ -457,7 +458,7 @@ const BeatCard = memo(function BeatCard(props: {
               <button
                 key={oi}
                 type="button"
-                onClick={() => props.onJumpChoice?.(b.groupId, oi + 1)}
+                onClick={() => props.onJumpChoice?.(b.idx, oi + 1)}
                 title="跳转到该分支内容"
                 className="flex w-full items-center justify-between gap-2 rounded-card border border-ss-card-border bg-ss-tint px-3.5 py-2 text-left transition-colors hover:border-ss-primary hover:bg-white"
               >
@@ -487,7 +488,7 @@ const BeatCard = memo(function BeatCard(props: {
     return (
       <button
         type="button"
-        onClick={() => props.onJumpMerge?.(b.group)}
+        onClick={() => props.onJumpMerge?.(b.beginIdx)}
         title="跳转到合流处"
         className="flex w-full items-center justify-between gap-2 rounded-r-pill border-l-4 border-ss-cyan bg-white px-3 py-1.5 text-left text-xs font-bold text-ss-cyan-deep shadow-game transition-colors hover:bg-ss-cyan-soft"
       >
@@ -511,7 +512,7 @@ const BeatCard = memo(function BeatCard(props: {
     return (
       <button
         type="button"
-        onClick={() => props.onBackToChoice?.(b.groups)}
+        onClick={() => props.onBackToChoice?.(b.beginIdxs)}
         title="跳回选项卡"
         className="flex w-full items-center justify-center gap-4 rounded-pill bg-ss-tint-deep px-3 py-1 text-center text-xs text-ss-ink-soft transition-colors hover:bg-white hover:shadow-game"
       >

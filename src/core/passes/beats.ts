@@ -12,8 +12,8 @@ export type Beat =
   | { k: 'talk'; speaker: string; speakerId: string; text: string; thought: boolean; sticker?: string; channel: 'talk' | 'msg' | 'bubble' }
   | { k: 'bubble'; speaker: string; speakerId: string; text: string }
   | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: ChoiceOption[] }
-  | { k: 'branch_open'; option: string; /** 所属选项组 id 与选项序号（1 基）——全文模式点击选项跳转定位用 */ group: string; pick: number }
-  | { k: 'merge'; count: number; forks: number; silent: string[]; /** 参与本次合流的选项组 id（嵌套时内层在前）——分支/合流双向跳转用 */ groups: string[] }
+  | { k: 'branch_open'; option: string; /** 所属选项组 id 与选项序号（1 基）——全文模式点击选项跳转定位用 */ group: string; pick: number; /** 该组 Begin 命令下标：同篇内 group id 会重复，跳转必须靠它区分（见 interpreter.ts 头注释） */ beginIdx: number }
+  | { k: 'merge'; count: number; forks: number; silent: string[]; /** 参与本次合流的选项组 id（嵌套时内层在前）——分支/合流双向跳转用 */ groups: string[]; /** 与 groups 一一对应的 Begin 命令下标 */ beginIdxs: number[] }
   | { k: 'wave'; no: string }
   | { k: 'scene'; time: string; date: string; place: string }
 
@@ -35,6 +35,8 @@ export interface ExtractContext {
 
 interface Frame {
   group: string
+  /** 该组 Begin 命令下标 —— 同篇内 group id 会重复，分支/合流/跳转全靠它区分作用域 */
+  beginIdx: number
   titles: string[]
   cur: number | null
   opened: Set<number>
@@ -74,7 +76,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
   const beats: Beat[] = []
   const skip = computeSkipSet(commands)
   const stack: Frame[] = []
-  const pendingClose: Array<{ group: string; titles: string[]; opened: Set<number> }> = []
+  const pendingClose: Array<{ group: string; beginIdx: number; titles: string[]; opened: Set<number> }> = []
   let lastMarker: string | null = null
   const meta: StoryMetaText = { recap: '', episode: '', title: '' }
 
@@ -98,9 +100,11 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
       if (options.length > 0) {
         beats.push({ k: 'choice', kind, groupId: head, idx: ci, prompt: r.prompt, options })
         lastMarker = null
-        if (kind !== 'phone') {
-          stack.push({ group: head, titles: options.map((o) => o.title), cur: null, opened: new Set() })
-        }
+        // phone（SetPhoneMsgChoice*）与其余三种方言**结构完全一致**：
+        // Begin → 若干 JumpTo 分支 → End，实测 340 个 phone 选项组全部闭合。
+        // 早先这里写成 `if (kind !== 'phone')` 不压栈，导致 pm 篇的选项在阅读器里
+        // 既不可点击、也没有「分支 ▸ / 合流」提示（用户报的「pm 的选项没有分支提示」）。
+        stack.push({ group: head, beginIdx: ci, titles: options.map((o) => o.title), cur: null, opened: new Set() })
       }
       continue
     }
@@ -117,7 +121,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
           fr.cur = null
         } else {
           stack.splice(stack.indexOf(fr), 1)
-          if (fr.opened.size > 0) pendingClose.push({ group: fr.group, titles: fr.titles, opened: fr.opened })
+          if (fr.opened.size > 0) pendingClose.push({ group: fr.group, beginIdx: fr.beginIdx, titles: fr.titles, opened: fr.opened })
           lastMarker = null
           if (stack.length === 0 && pendingClose.length > 0) {
             const total = pendingClose.reduce((s, p) => s + p.opened.size, 0)
@@ -127,7 +131,14 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
                 if (!p.opened.has(i + 1) && !silent.includes(t)) silent.push(t)
               })
             }
-            beats.push({ k: 'merge', count: total, forks: pendingClose.length, silent, groups: pendingClose.map((p) => p.group) })
+            beats.push({
+              k: 'merge',
+              count: total,
+              forks: pendingClose.length,
+              silent,
+              groups: pendingClose.map((p) => p.group),
+              beginIdxs: pendingClose.map((p) => p.beginIdx),
+            })
             pendingClose.length = 0
           }
         }
@@ -151,7 +162,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
         const marker = f.group + ':' + String(kk)
         if (marker !== lastMarker) {
           const title = kk - 1 < f.titles.length ? f.titles[kk - 1] : '分支' + String(kk)
-          beats.push({ k: 'branch_open', option: title, group: f.group, pick: kk })
+          beats.push({ k: 'branch_open', option: title, group: f.group, beginIdx: f.beginIdx, pick: kk })
           lastMarker = marker
         }
         f.opened.add(kk)

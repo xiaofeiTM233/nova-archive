@@ -386,9 +386,9 @@ export interface StoryMeta { recap: string; episode: string; title: string }
 export type Beat =
   | { k: 'talk'; speaker: string; text: string; thought: boolean; sticker: boolean; channel: 'talk' | 'msg' }
   | { k: 'bubble'; speaker: string; text: string }
-  | { k: 'choice'; kind: ForkKind; prompt: string; options: BeatOption[] }
-  | { k: 'branch_open'; option: string }                       // 进入某分支首句
-  | { k: 'merge'; count: number; forks: number; silent: string[] }  // 分支合流
+  | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: BeatOption[] }
+  | { k: 'branch_open'; option: string; group: string; beginIdx: number; pick: number }  // 进入某分支首句
+  | { k: 'merge'; count: number; forks: number; silent: string[]; groups: string[]; beginIdxs: number[] }  // 分支合流
   | { k: 'wave'; no: string }                                  // SetGroupId 分话/分段
   | { k: 'scene'; time: string; date: string; place: string }  // SetSceneHeading
   | { k: 'marker'; kind: string; label?: string };             // 条件标记（可选）
@@ -398,11 +398,13 @@ export type ForkKind = 'major' | 'personality' | 'generic' | 'phone';
 ```
 
 **要点**（详见 parser.md §5）：
-- **分支归属靠帧栈**：Begin 压帧、`*ChoiceJumpTo` 设当前分支、`*ChoiceRollover` 清空、`*ChoiceEnd` 出栈；台词归到最内层活跃分支。phone 方言不入帧栈。
+- **分支归属靠帧栈**：Begin 压帧、`*ChoiceJumpTo` 设当前分支、`*ChoiceRollover` 清空、`*ChoiceEnd` 出栈；台词归到最内层活跃分支。**四种方言一律压栈**（早期「phone 不入帧栈」是误判，已修）。
+- **选项组作用域用 `beginIdx`，不能用 group id**：同篇剧本里 group id 会重复（597 篇中 56 篇），`choice.idx` / `branch_open.beginIdx` / `merge.beginIdxs` 都是 Begin 命令下标；`group`/`groupId` 只作展示。
 - **动画帧折叠**：淡化动画产生的同句多帧用签名比较去重，只留最终状态。
-- **四套选项方言分别取位**（major / personality / generic / phone 的 param 布局不同）。
+- **四套选项方言分别取位**（major / personality / generic / phone 的 param 布局不同；`generic` 无提示语槽位）。
 - **文本槽位合并**：`SetBubble` 取 `2/5/8/9`，其余取 `2/6/7/8`。
 - 分支跳转、回放定位、检索命中**统一用命令的文档序 `idx`**（稳定身份）。
+- **选项记忆键 `pickKey(group, beginIdx)`**（`src/core/player/interpreter.ts`）：`snapshot.picks` 存 0 基选项下标；命令侧 `ChoiceJumpTo.param[1]` 是 1 基，比较/查找前必须 `+1`。
 
 ```ts
 /** 富文本：渲染期由清洗后的文本 + 引擎标记解析得到 */

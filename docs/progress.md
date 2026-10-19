@@ -127,6 +127,7 @@
 | B7 | 设置页支持魔术字开关（字号 / 去换行） | ✅（honorSize / stripBreaks） |
 | B8 | 短信「短信 ·」标识弱于 sa 的 tag 标识风格 | 🟡 |
 | B9 | 记录面板重构为两卡片（剧情信息 / 剧情记录，参考 sa 对比度） | ⬜ |
+| B10 | 选项分支错位：选第 1 项直接结束、选第 2/3 项后面跟着上一项的内容；pm 篇选项无「分支 ▸ / 合流」提示 | ✅（JumpTo 序号 1 基 vs picks 0 基的 off-by-one；选项组作用域改用 `pickKey(groupId, beginIdx)`，因为 597 篇里有 56 篇 group id 重复；phone 方言补进帧栈） |
 
 ### C. 心链（Heartlink）
 

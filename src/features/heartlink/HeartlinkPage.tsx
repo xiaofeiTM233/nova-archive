@@ -7,6 +7,7 @@ import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
 import { PhoneChoicePanel, TypingBubble } from '@/core/ui/primitives/phone-choice'
+import { PinIcon } from '@/core/ui/primitives/pin-icon'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useSexWordsSync, useStory, useSpeakers } from '@/features/library/useLibrary'
@@ -268,10 +269,14 @@ function ChatHeader(props: {
   menuOpen: boolean
   onToggleMenu: () => void
 }) {
-  // 签名与位置合成一行：`签名 · 位置`。
+  // 签名与位置合成一行：`签名 · 📍位置`。
   // 位置原先单独占一行放在机身上方（地标 + Pin 图标），
   // 现按用户要求并入签名行，省掉一整行高度，也避免位置信息离角色名太远。
-  const subtitle = [props.signature, props.landmark].filter((s) => s !== '').join(' · ')
+  // 但**定位针图标必须留着**——只剩一行小字时「已读不回是犯罪」和「幸运绿洲号车顶」
+  // 会连成一串，看不出后半截是地点而不是更多的签名文字（用户已反馈）。
+  // 数据实测：28 个联系人里 24 个两者都有、4 个只有签名、0 个只有位置，但代码仍兼容位置独存。
+  const hasSignature = props.signature !== ''
+  const hasLandmark = props.landmark !== ''
 
   return (
     <div className="flex items-center gap-2.5 border-b border-ss-row-line bg-white px-3 py-2">
@@ -284,7 +289,19 @@ function ChatHeader(props: {
       />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold text-ss-ink-strong">{props.name}</p>
-        {subtitle !== '' && <p className="truncate text-xs text-ss-ink-faint">{subtitle}</p>}
+        {(hasSignature || hasLandmark) && (
+          <p className="flex min-w-0 items-center gap-1 text-xs text-ss-ink-faint">
+            {hasSignature && <span className="min-w-0 truncate">{props.signature}</span>}
+            {hasSignature && hasLandmark && <span className="shrink-0">·</span>}
+            {hasLandmark && (
+              <>
+                {/* 定位针紧贴位置文字之前，与 PageBanner / RecordDialog 共用同一个原语 */}
+                <PinIcon className="size-3" />
+                <span className="min-w-0 truncate">{props.landmark}</span>
+              </>
+            )}
+          </p>
+        )}
       </div>
       {/* 「列表」描边胶囊：展开该联系人的话题菜单（游戏内即用它切话题） */}
       <button

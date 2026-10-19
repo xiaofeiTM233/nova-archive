@@ -133,6 +133,10 @@
 > - 断网可用性：`vite.config.ts` 给 `.woff2` / `.css` 加了 `nova-fonts` 的 **CacheFirst**
 >   （256 条 / 365 天）。上游虽有 `immutable` 的一年 HTTP 头，但那只覆盖 HTTP 缓存，
 >   离线或用户清缓存后仍会掉回系统字体；
+>   ⚠️ 这条 `urlPattern` **必须写成 `RegExp`**，不能写成引用外层常量的函数：
+>   vite-plugin-pwa 是把函数 `toString()` 后原样塞进 `sw.js` 的，函数体里引用的
+>   `MISANS_MIRRORS` 在 SW 作用域不存在 → `ReferenceError` → 整条规则静默不生效
+>   （已实测踩过一次，改用正则后 `nova-fonts` 才真正落库）；
 > - **降级**：CSS 拿不到就 `font-display: swap` 保持系统字体，不影响阅读。
 
 > **聊天头副行的定位针不能省**：位置信息虽然并进了签名行（少一行高度），但「位置」前必须保留
@@ -248,3 +252,6 @@
 2. Tailwind v4 无 `text-10px` 这类默认 utility，小字号必须在 `@theme` 里定义令牌（`--text-10px`）。
 3. 注音空体 `<r=x></r>` 用 `.ss-ruby-empty`（`height: 1lh; vertical-align: bottom`）上浮，勿用 0 高 inline-block。
 4. 每加/改一个令牌，同步更新本文 §1/§2 表格，保证「还原有据可查」。
+5. **`vite-plugin-pwa` 的 `urlPattern` 不能用引用外层变量的函数**：插件对函数做 `toString()` 后
+   原样写进 `sw.js`，任何闭包变量在 SW 里都不存在（`ReferenceError` 被 workbox 吞掉，规则静默失效）。
+   需要动态域名清单时用 `new RegExp(...)` 在构建期拼好。

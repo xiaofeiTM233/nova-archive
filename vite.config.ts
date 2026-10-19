@@ -70,10 +70,14 @@ export default defineConfig({
             // 断网 / 换镜像 / 用户清了 HTTP 缓存时还是会回落到系统字体，
             // 所以这里再用 CacheFirst 落到 Cache Storage，让 PWA 离线也能拿到字体。
             // 分片名里带内容哈希，URL 变了就是新资源，不会读到旧字形。
-            urlPattern: ({ request, url }) =>
-              request.method === 'GET' &&
-              (MISANS_MIRRORS as readonly string[]).includes(url.hostname) &&
-              (url.pathname.endsWith('.woff2') || url.pathname.endsWith('.css')),
+            //
+            // ⚠️ 这里必须用 RegExp，不能写 `urlPattern: ({url}) => ...MISANS_MIRRORS...`：
+            // vite-plugin-pwa 是把函数 `toString()` 后原样塞进 sw.js 的（见 dist/sw.js），
+            // 函数体里引用的外层常量会变成自由变量，SW 里求值时直接 ReferenceError，
+            // 整条规则静默失效。RegExp 会被序列化成字面量，不依赖任何作用域。
+            urlPattern: new RegExp(
+              `^https://(?:${MISANS_MIRRORS.map((m) => m.replaceAll('.', '\\.')).join('|')})/.*\\.(?:woff2|css)$`,
+            ),
             handler: 'CacheFirst',
             options: {
               cacheName: 'nova-fonts',

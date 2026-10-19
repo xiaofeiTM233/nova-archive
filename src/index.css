@@ -56,9 +56,20 @@
   --color-ss-bubble-typing: #f9f9f7;
   --color-ss-bubble-typing-dot: #264277;
 
-  /* ---- 字体（游戏为圆润黑体；字体文件到位后在此替换） ---- */
-  --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
-  --font-story: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
+  /* ---- 字体 ----
+   * 实测（CDP getPlatformFontsForNode）：加粗中文此前落到 `Microsoft YaHei UI`
+   * ——那是 Windows 的默认中文界面字体，观感偏"网页默认"。
+   * 现首选 **未来荧黑 Glow Sans SC**（系统已装，内部名 `Glow Sans SC Normal`，
+   * 有 Regular/Medium/Bold 多字重），中文更现代、字重层次清晰。
+   * ⚠️ 必须把它放在 `system-ui` **之前**——否则浏览器遇到中文会直接回退到
+   * 系统默认中文字体（雅黑），不会继续沿字体链往后找。
+   * 游戏自带字体到位后，只需替换这一处。 */
+  --font-ui:
+    'Glow Sans SC Normal', system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC',
+    'Microsoft YaHei', sans-serif;
+  --font-story:
+    'Glow Sans SC Normal', system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC',
+    'Microsoft YaHei', sans-serif;
 
   /* ---- 小号字号令牌（text-10px 等；v4 需显式定义才生成 utility） ---- */
   --text-10px: 10px;

@@ -153,13 +153,20 @@ export function HeartlinkPage() {
       </div>
       <div className="flex flex-wrap items-start gap-6">
         {/* 会话列表：`shrink-0` 必须留在外层包装上——PhoneFrame 自带 `max-w-full`，
-            若内部被压成非 flex 项，宽度会被撑满整行（曾经踩过：列表占满 1120px）。 */}
-        <div className="shrink-0">
+            若内部被压成非 flex 项，宽度会被撑满整行（曾经踩过：列表占满 1120px）。
+            `pt-6` 用来和聊天列的地标行（固定 24px）等高，两侧机身因此顶边、底边都齐平；
+            未选中会话时聊天列不渲染，此时不需要让位。 */}
+        <div className={cn('shrink-0', conv !== null && chapter !== null ? 'pt-6' : '')}>
           <PhoneFrame>
             <div className="flex shrink-0 items-center bg-ss-tint-deep px-4 py-2.5">
               <span className="text-base font-bold text-ss-ink-strong">通讯</span>
             </div>
-            <div className="max-h-[30rem] divide-y divide-white/70 overflow-auto bg-ss-tint-deep px-1.5 py-1">
+            {/* 高度与右侧聊天机身**底部对齐**（两者总高相等，靠不同滚动区高度抵消头部差值）：
+                列表头部只有「通讯」标题栏 44px；聊天头部有头像头 66px + 播放控制条 32px ≈ 98px，
+                差 54px → 列表滚动区 = 聊天滚动区 + 54px。
+                上限 35rem 再随视口收缩（`100vh − 18rem` 为机身外的导航/标题/内距），
+                避免矮窗口下整页被迫滚动。 */}
+            <div className="h-[calc(min(35rem,100vh-21.75rem)+54px)] divide-y divide-white/70 overflow-auto bg-ss-tint-deep px-1.5 py-1">
               {conversations.map((c) => {
                 const first = c.chapters[0]
                 const isActive = conv?.contact.id === c.contact.id
@@ -718,7 +725,7 @@ function ChatFlow(props: {
         onClickCapture={drag.onClickCapture}
         onPointerDown={drag.onPointerDown}
         className={cn(
-          'h-[26rem] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3',
+          'h-[min(35rem,calc(100vh-21.75rem))] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3',
           drag.dragging ? 'cursor-grabbing select-none' : canAdvance ? 'cursor-pointer' : '',
         )}
       >
@@ -808,13 +815,16 @@ function ChatFlow(props: {
           if (b.kind === 'choice') {
             const picked = session.snap.picks[b.choice?.groupId ?? '']
             if (picked === undefined) {
-              // 待选择：与实机一致 —— 深蓝选项面板铺满聊天区整行，
-              // 右侧另挂一枚玩家头像（与面板底边对齐，不在面板框内）
+              // 待选择：与实机一致 —— 深蓝选项面板与上方气泡**左对齐**（不是贴到机身左缘，
+              // 要让开左侧头像列），右侧另挂一枚玩家头像（与面板底边对齐，不在面板框内）
               return (
                 // 阻止冒泡：点选项不能同时触发聊天区的「翻下一条」
                 <div
                   key={i}
                   className="flex items-end gap-2"
+                  // 让开左侧头像列（头像 50px + 间距 8px）：实机里选项容器起于 x≈654，
+                  // 而对方头像占 x≈600–650，面板是从头像**右侧**开始的。
+                  style={{ paddingLeft: 'calc(var(--spacing-bubble-avatar) + 0.5rem)' }}
                   onClick={(e) => {
                     e.stopPropagation()
                   }}

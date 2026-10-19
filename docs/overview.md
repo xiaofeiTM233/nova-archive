@@ -29,7 +29,7 @@
 | 状态 | Zustand（数据源 / 播放器 / 偏好 / 素材） |
 | 数据 | TanStack Query + zod 校验 + idb（IndexedDB） |
 | 路由 | react-router-dom |
-| PWA | vite-plugin-pwa（`autoUpdate`，应用壳预缓存 + 数据包 `nova-data` 运行时缓存 SWR） |
+| PWA | vite-plugin-pwa（`autoUpdate`，应用壳预缓存 + 数据包 `nova-data` SWR + 游戏素材 `nova-assets` CacheFirst） |
 
 产物是**纯静态 SPA + PWA**，任意静态托管可部署（见 [`deployment.md`](./deployment.md)）。
 

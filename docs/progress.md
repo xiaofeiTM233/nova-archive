@@ -41,7 +41,7 @@
 
 ### 工程
 - 共享播放会话层 `core/player/session.ts`（step / pick→jump / seek 确定性重放）供阅读器与心链共用。
-- PWA：应用壳预缓存 + 数据包 `nova-data` 运行时缓存（SWR，128 条 / 30 天）。
+- PWA：应用壳预缓存 + 数据包 `nova-data` 运行时缓存（SWR，128 条 / 30 天）+ 游戏素材 `nova-assets`（CacheFirst，512 条 / 365 天）。
 - 文档六件套（见 [`README.md`](./README.md)）。
 
 ## 3. 风险登记
@@ -50,7 +50,7 @@
 |---|---|---|
 | 1 | 低频指令语义未完全验证（`SetPPGlobal` / `GetEvidence` / `CheckBE*`） | 未知/未实现指令安全跳过 + diagnostics 登记；指令字典分「已验证/推测/未知」三档（当前数据包未随包携带字典） |
 | 2 | 参数多余槽位（`SetBubble` 定义 5 参实存 8 值） | 按序号取值 + 容忍尾部扩展，不做等长校验 |
-| 3 | 游戏字体未提供 | 系统黑体替代；`--font-ui` / `--font-story` 令牌已就位，拿到文件即可换 |
+| 3 | 游戏字体未提供 | 常规正文走系统字体链；仅 `font-bold`(700) 与 `b`/`strong` 用 Glow Sans SC（`@font-face` 绑 `SS Glow Bold`），拿到游戏字体后只改其 src |
 | 4 | 线路图章级特调是写死卡名的（ch9 追忆链组等） | 结构驱动步骤自动泛化；新章若出现同类结构需人工判定（做法见 [`data-model.md`](./data-model.md) §4.11） |
 | 5 | 素材清单 `catalog.ts` 为手动维护快照 | 素材源更新时需手动重生成文件 |
 | 6 | protobuf 表解析 | 标准线格式顺序读取，行数 / key 不一致 / 未对齐一律抛错进 diagnostics；禁止正则或锚点扫描 |
@@ -60,7 +60,12 @@
 ## 4. 工程纪律
 
 1. `npm run build`（`tsc -b` strict）与 `npm run lint` 零错误方可交付。
-2. 每个功能模块独立 commit，标题用中文。
+2. **每完成一个任务/功能就提交一次 commit**——不要攒批，不要把不相关的改动塞进同一笔。
+   - 颗粒度：一个功能模块 / 一个可独立描述的需求 = 一笔 commit。多模块则按模块拆成多笔、顺序提交。
+   - 标题用中文，`type: 摘要` 形式（`feat:` / `fix:` / `style:` / `docs:` / `refactor:` / `chore:`）。
+   - 一笔 commit 只做一件可命名的事；顺手改到的文档与代码同笔提交（见 [`README.md`](./README.md) 维护规则 2）。
+   - 提交前必须已通过第 1 条的 build + lint。
+   - 用户中途追加的小修订，凡能归入同一需求的并入该需求；属于新需求的另起一笔。
 3. 数据层与 UI 层严格分离；`features/*` 只消费强类型模型。
 4. 新增 UI 令牌 **必须**在 `src/lib/cn.ts` 用 `extendTailwindMerge` 登记自定义令牌组——否则 `rounded-*` 等覆盖会静默失效（历史事故见 [`ui-spec.md`](./ui-spec.md) §11）。
 5. 同一形状的尝试失败两次即停，回分类，不试第三变种。

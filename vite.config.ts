@@ -33,6 +33,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         // 数据包完全外置，运行时按需缓存（远程源），预缓存只覆盖应用壳
         navigateFallbackDenylist: [/^\/api\//],
+        // 素材图体积大，允许较大文件进运行时缓存（默认 2MB 上限会把贴图挡在外面）
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [
           {
             // 数据包 JSON（远程源跨域 + 本站静态）：先缓存后更新，断网可读已浏览内容
@@ -41,6 +43,22 @@ export default defineConfig({
             options: {
               cacheName: 'nova-data',
               expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // ennead 素材 PNG（线路图底图 / 节点卡 / 头像 / 表情贴纸）：
+            // 素材内容几乎不变，但源站没配缓存头，每次访问都会重新下载。
+            // 这里自行 CacheFirst 落到客户端，命中后不再请求网络。
+            urlPattern: ({ request, url }) =>
+              request.method === 'GET' &&
+              (url.hostname === 'api.ennead.cc' || url.hostname.endsWith('.ennead.cc')) &&
+              url.pathname.endsWith('.png'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'nova-assets',
+              expiration: { maxEntries: 512, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              // 跨域 no-cors 的 opaque 响应 status 为 0，需一并放行才能入库
               cacheableResponse: { statuses: [0, 200] },
             },
           },

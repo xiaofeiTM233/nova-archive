@@ -55,7 +55,8 @@ npm run serve:data
 
 - 应用壳（HTML/JS/CSS/SVG）由 Workbox 预缓存，`autoUpdate` 自动更新；
 - 数据包 JSON 走 `nova-data` 运行时缓存（StaleWhileRevalidate，30 天 / 128 条上限）——**已浏览过的篇目断网可读**；配合 IndexedDB 的数据缓存（`nova-archive` 库），二次访问全部本地命中；
-- 验证方式：部署后浏览若干篇目 → DevTools Network Offline → 刷新仍可进入并阅读已缓存内容。
+- **游戏素材 PNG 走 `nova-assets` 运行时缓存（CacheFirst，365 天 / 512 条上限）**。`api.ennead.cc` 源站未配置缓存头，浏览器每次访问都会重新下载线路图底图、节点卡、头像、表情贴纸；此处由客户端自行缓存，命中后不再发起网络请求。因素材体积较大，`maximumFileSizeToCacheInBytes` 放宽到 6 MB；
+- 验证方式：部署后浏览若干篇目 → DevTools Network Offline → 刷新仍可进入并阅读已缓存内容；线路图页二次进入时，`db_stage_story_*.png` 应显示 `(disk cache)` 或 `(ServiceWorker)`，且无新的网络请求。
 
 ## 发布前检查
 

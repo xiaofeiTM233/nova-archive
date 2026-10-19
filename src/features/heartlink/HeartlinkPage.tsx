@@ -184,6 +184,7 @@ export function HeartlinkPage() {
                       key={c.contact.id}
                       name={c.contact.name}
                       avatarUrl={assets.avgHead(c.speakerId)}
+                      avatarFallbackUrl={assets.avgHeadFallback(c.speakerId)}
                       preview={c.contact.signature !== '' ? c.contact.signature : (first?.title ?? '')}
                       badge={c.chapters.length}
                       active={isActive}
@@ -204,6 +205,7 @@ export function HeartlinkPage() {
                 signature={conv.contact.signature ?? ''}
                 landmark={conv.contact.landmark ?? ''}
                 avatarUrl={assets.avgHead(conv.speakerId)}
+                avatarFallbackUrl={assets.avgHeadFallback(conv.speakerId)}
                 topicNo={topic?.no ?? ''}
                 menuOpen={menuOpen}
                 onToggleMenu={() => setMenuOpen((o) => !o)}
@@ -229,6 +231,7 @@ export function HeartlinkPage() {
                   groupChat={conv.contact.kind === 'group'}
                   assets={assets}
                   contactAvatar={assets.avgHead(conv.speakerId)}
+                  contactAvatarFallback={assets.avgHeadFallback(conv.speakerId)}
                   playerAvatar={assets.playerHead()}
                   nextTopicLabel={nextTopic !== null ? topicButtonLabel(nextTopic) : null}
                   onNextTopic={
@@ -258,6 +261,8 @@ function ChatHeader(props: {
   /** 角色位置（如「幸运绿洲号车顶」）：接在个性签名后面，同一行 */
   landmark: string
   avatarUrl?: string | null
+  /** `avatarUrl` 加载失败时的备选（S 档缺图回退 XL 档） */
+  avatarFallbackUrl?: string | null
   /** 当前话题号（按钮上显示「话题 N」） */
   topicNo: string
   menuOpen: boolean
@@ -273,6 +278,7 @@ function ChatHeader(props: {
       {/* 头像尺寸与列表行、聊天气泡统一（size-bubble-avatar = 50px） */}
       <ChatAvatar
         url={props.avatarUrl}
+        fallbackUrl={props.avatarFallbackUrl}
         hue="linear-gradient(135deg,#f7b7c8,#d85f84)"
         className="size-bubble-avatar shrink-0"
       />
@@ -514,6 +520,8 @@ function ChatFlow(props: {
   assets: AssetResolver
   /** 联系人头像（单聊 recv 侧） */
   contactAvatar: string | null
+  /** 联系人头像的兜底档（S 缺图时回退 XL） */
+  contactAvatarFallback: string | null
   /** 玩家头像（send 侧） */
   playerAvatar: string | null
   /** 下一个话题的按钮文案；null 表示已是最后一个话题（不渲染按钮） */
@@ -761,6 +769,13 @@ function ChatFlow(props: {
                     (showStickerAvatar ? (
                       <ChatAvatar
                         url={stickerAvatarUrl}
+                        fallbackUrl={
+                          mine
+                            ? undefined
+                            : props.groupChat && b.speakerId !== undefined
+                              ? props.assets.avgHeadFallback(b.speakerId)
+                              : props.contactAvatarFallback
+                        }
                         hue="linear-gradient(135deg,#b7cdf1,#5d86d6)"
                         className="size-bubble-avatar shrink-0"
                       />
@@ -812,6 +827,13 @@ function ChatFlow(props: {
                     : props.groupChat && b.speakerId !== undefined
                       ? props.assets.avgHead(b.speakerId)
                       : props.contactAvatar
+                }
+                avatarFallbackUrl={
+                  mine
+                    ? undefined
+                    : props.groupChat && b.speakerId !== undefined
+                      ? props.assets.avgHeadFallback(b.speakerId)
+                      : props.contactAvatarFallback
                 }
                 senderName={props.groupChat && !mine ? b.speaker : undefined}
                 showAvatar={isRunEnd(history, i, props.playerSpeakers)}

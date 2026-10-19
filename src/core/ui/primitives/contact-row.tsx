@@ -11,6 +11,8 @@ export function ContactRow(props: {
   preview?: string
   hue?: string
   avatarUrl?: string | null
+  /** `avatarUrl` 加载失败时的备选（S 档缺图回退 XL 档） */
+  avatarFallbackUrl?: string | null
   badge?: number
   pinned?: boolean
   active?: boolean
@@ -40,6 +42,7 @@ export function ContactRow(props: {
       <span className="relative shrink-0">
         <ChatAvatar
           url={props.avatarUrl}
+          fallbackUrl={props.avatarFallbackUrl}
           hue={props.hue}
           className="size-bubble-avatar"
         />

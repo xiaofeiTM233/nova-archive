@@ -8,22 +8,42 @@ import { cn } from '@/lib/cn'
  *
  * `initial` 用于无图时显示首字（主角没有立绘，用首字占位比纯色块更可读，
  * 见 `useAssets.ts` 的 NO_PORTRAIT_SPEAKERS）。
+ *
+ * `fallbackUrl`：主图 404 时的第二候选。头像素材有两个尺寸档
+ * （`head_{id}01_S` 圆形小图 / `head_{id}01_XL` 矩形大图），绝大多数角色两档都有，
+ * 但实测存在只缺一档的 id（如 112 只有 XL、131/138 只有 S），所以调用方传
+ * 「S 优先、XL 兜底」两个地址，避免个别角色直接掉成渐变色块。
+ * 两档都失败才显示占位。
  */
 export function ChatAvatar(props: {
   url?: string | null
+  /** url 失败后的备选图（如 S 缺失回退 XL） */
+  fallbackUrl?: string | null
   hue?: string
   /** 无图时的首字（如主角名字的首字） */
   initial?: string
   className?: string
 }) {
-  const [failed, setFailed] = useState(false)
-  if (props.url !== undefined && props.url !== null && !failed) {
+  const candidates = [props.url ?? null, props.fallbackUrl ?? null].filter(
+    (u): u is string => u !== null && u !== '',
+  )
+  // 失败到第几张：只在同一组候选内递增；候选组换了（换联系人/换发言者）
+  // 就在渲染期把游标重置回 0，不必 useEffect。
+  const [failedIndex, setFailedIndex] = useState(0)
+  const [seenKey, setSeenKey] = useState(candidates.join('|'))
+  const key = candidates.join('|')
+  if (key !== seenKey) {
+    setSeenKey(key)
+    setFailedIndex(0)
+  }
+  const src = candidates[failedIndex]
+  if (src !== undefined) {
     return (
       <img
-        src={props.url}
+        src={src}
         alt=""
         loading="lazy"
-        onError={() => setFailed(true)}
+        onError={() => setFailedIndex((i) => i + 1)}
         className={cn('rounded-pill border-2 border-white object-cover shadow-game', props.className)}
       />
     )
@@ -72,6 +92,8 @@ export function ChatBubble(props: {
   text: string
   avatarHue?: string
   avatarUrl?: string | null
+  /** `avatarUrl` 加载失败时的备选（S 档缺图回退 XL 档） */
+  avatarFallbackUrl?: string | null
   /** 无头像图时的首字（主角无立绘，用首字占位） */
   avatarInitial?: string
   showAvatar?: boolean
@@ -87,7 +109,12 @@ export function ChatBubble(props: {
     <div className={cn('flex items-end gap-2', recv ? 'justify-start' : 'justify-end')}>
       {recv && (
         withAvatar ? (
-          <ChatAvatar url={props.avatarUrl} hue={props.avatarHue} className="size-bubble-avatar shrink-0" />
+          <ChatAvatar
+            url={props.avatarUrl}
+            fallbackUrl={props.avatarFallbackUrl}
+            hue={props.avatarHue}
+            className="size-bubble-avatar shrink-0"
+          />
         ) : (
           <span className="size-bubble-avatar shrink-0" aria-hidden />
         )
@@ -121,6 +148,7 @@ export function ChatBubble(props: {
         withAvatar ? (
           <ChatAvatar
             url={props.avatarUrl}
+            fallbackUrl={props.avatarFallbackUrl}
             className="size-bubble-avatar shrink-0"
             hue="linear-gradient(135deg,#9db9e8,#4a72c9)"
             initial={props.avatarInitial}

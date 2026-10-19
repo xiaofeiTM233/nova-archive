@@ -303,7 +303,10 @@
   border-width: calc(14px * var(--ss-fit));
 }
 
-/* 选项条高度：实机 47px × 缩放系数（面板在机身内部，也可安全用 cqw 换算） */
+/* 选项条高度：实机 47px，同图内单行气泡实测 48–49px，即**选项比气泡略矮**（≈0.96）。
+ * 本应用单行气泡 = text-bubble 16px×1.2 + py-3×2 = 43.2px，
+ * 所以 47px 直接照抄会反过来高过气泡（用户实测反馈「选项过高了」）。
+ * 按 0.96 比例换算到本应用的 43.2px 气泡 → 41px。 */
 @utility h-choice {
-  height: calc(47px * var(--ss-fit));
+  height: calc(41px * var(--ss-fit));
 }

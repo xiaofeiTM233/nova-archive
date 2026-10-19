@@ -59,9 +59,11 @@
   /* ---- 字体 ----
    * 常规正文保持系统字体链（system-ui → 中文回退），观感贴近网页默认。
    * **粗体族**（`font-bold` / `font-semibold` / `b` / `strong`）用游戏同款
-   * **MiSans**（小米开源，系统已装；游戏内即用它）。
-   * 具体绑定见本文件末尾 `@layer base` 的 `@font-face`（family 名 `SS MiSans Bold`）。
-   * 换成随项目分发的字体文件时，只需改那处 `@font-face` 的 src。 */
+   * **MiSans**（小米开源，SIL OFL；游戏内即用它）。
+   * 字体**不随仓库分发**，运行时从 jsDelivr 拉取（上游 `github.com/dsrkafuu/misans`
+   * 的子集化 woff2，每档字重 56 个分片按 `unicode-range` 懒加载）。
+   * 镜像源在设置页切换，注入逻辑见 `src/core/fonts/misans.ts`。
+   * 具体绑定见本文件末尾 `@layer base` 的 family 声明。 */
   --font-ui: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
   --font-story: system-ui, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
 
@@ -230,28 +232,23 @@
     user-select: none;
   }
 
-   /* 粗体专用字体 —— **MiSans**（游戏内同款，小米开源字体，系统已装）。
+   /* 粗体专用字体 —— **MiSans**（游戏内同款，小米开源，SIL OFL）。
       常规正文维持系统字体，只有下面 `.font-semibold` / `.font-bold`（及 `b`/`strong`）用它。
 
-      ⚠️ 踩过的坑（不要回退成直接写字体名）：
-      MiSans 各字重文件的 family 名一栏混着两种写法——`MiSans` 与 `MiSans Bold`
-      （见 id1 与 id16 不一致），而 OS/2 的 usWeightClass 又是非标准值
-      （Regular=330、Medium=380、Bold=630）。浏览器据此挑字重很容易挑错，
-      于是拿某个字重去**合成**假粗细。
-      所以这里用 `@font-face` 把文件显式绑到独立 family + 明确 `font-weight`，让浏览器不再猜。
+      字体**不随仓库分发**，运行时从 jsDelivr 拉（`github.com/dsrkafuu/misans` 的子集化
+      woff2，每档字重 56 个分片按 `unicode-range` 懒加载）。镜像源在设置页切换，
+      注入逻辑见 `src/core/fonts/misans.ts`，清单见 `src/core/fonts/mirrors.ts`。
+
+      ⚠️ 这里只写 family 名 `MiSans`，**不要再加自己的 `@font-face`**：
+      上游 CSS 的 56 条规则已经把 family 统一成 `MiSans`、字重写在各自的 CSS 里
+      （Bold=700 / Demibold=600），同时引两份即可按 font-weight 正确路由。
+      早先用 `local()` 绑系统安装版时，因为 MiSans 各字重文件内部的 family 名互相矛盾
+      （id1 有 `MiSans` 与 `MiSans Bold` 两种写法）、OS/2 的 usWeightClass 又是非标准值
+      （Regular=330、Medium=380、Bold=630），浏览器会挑错字重再**合成**假粗细——
+      网页版没有这个问题，因为它声明的是标准刻度。
 
       Tailwind 的 `font-bold` 等只设 font-weight、不设 font-family，
       所以本层补的 family 不会被 utilities 层覆盖，两者可并存。 */
-
-  /* 加粗主力：真实 Bold 字重文件 */
-  @font-face {
-    font-family: 'SS MiSans Bold';
-    src: local('MiSans-Bold'), local('MiSans Bold'), local('MiSans');
-    font-weight: 700;
-    font-style: normal;
-    /* 只接管拉丁/中文，符号与 emoji 留系统字体，避免缺字 */
-    unicode-range: U+0000-024F, U+2E80-9FFF, U+F900-FAFF, U+FF00-FFEF;
-  }
 
   /* 只接管「粗」的字重 → MiSans。
      范围：`font-bold`(700)、`font-semibold`(600) 与语义标签 `b`/`strong`。
@@ -261,7 +258,7 @@
   strong,
   .font-semibold,
   .font-bold {
-    font-family: 'SS MiSans Bold', var(--font-ui);
+    font-family: 'MiSans', var(--font-ui);
   }
 }
 

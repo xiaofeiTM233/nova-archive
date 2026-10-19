@@ -10,7 +10,7 @@
 
 | 项 | 规格 | 落点 |
 |---|---|---|
-| 字体 | 常规正文 = 系统字体链（system-ui → 中文回退）；**粗体族**（`font-bold`(700)、`font-semibold`(600)、`b`/`strong`）= **MiSans**（游戏内同款，小米开源，系统已装）。`font-medium`(500) 等常规层级仍走系统字体。改字体只动 `@font-face` 的 src | `--font-ui` / `--font-story`（常规）、`SS MiSans Bold`（粗体） |
+| 字体 | 常规正文 = 系统字体链（system-ui → 中文回退）；**粗体族**（`font-bold`(700)、`font-semibold`(600)、`b`/`strong`）= **MiSans**（游戏内同款，小米开源，SIL OFL）。`font-medium`(500) 等常规层级仍走系统字体。字体走 CDN 而非系统安装（镜像源在设置页切换） | `--font-ui` / `--font-story`（常规）、`MiSans`（粗体） |
 | 圆角 | 白卡片 ≈10px；胶囊（按钮/选项卡/选中项）全圆；手机外框 ≈36px | `--radius-game/pill/phone` |
 | 阴影 | 浅蓝调柔和投影（卡片）/ 更重的弹层投影 | `--shadow-game/pop` |
 | 页面底 | 深蓝 → 浅蓝对角渐变 + 星点/圆形装饰 | `body` 渐变 |
@@ -46,7 +46,7 @@
 
 ## 4. 待补
 
-- 游戏字体文件（当前系统黑体替代）
+- ~~游戏字体文件（当前系统黑体替代）~~ → 已定：粗体族接 MiSans 网页字体（jsDelivr，见 §7 引用块）；剩余只在「上游包升级」时改 `MISANS_PACKAGE_VERSION`
 - 手机底部 Tab（通讯/邀约/邮寄）：**产品决定不做**（本项目只有「通讯」有对应数据，不做无功能的装饰栏）
 - 头像/立绘资源到位后，`ContactRow`/`ChatBubble` 的色块占位换成真实图
 - 拓扑图连线样式（浅蓝细线 + 圆点节点，Phase 3 与 DAG 布局一起实现）
@@ -117,6 +117,23 @@
 > 但不画气泡；这样分支里那条真实玩家消息才会被判为段末、正常带上头像。
 > 兜底：唯一 2 个空分支（`stev_03_01.json:285`、`stev_03_06.json:25`，结构是 Begin→JumpTo→End
 > 紧接对方的复述）仍把标签画成气泡，否则玩家点完选项毫无反应。
+
+> **MiSans 从 CDN 加载（不随仓库分发）**：字体文件是 **SIL OFL**，可以分发，但上游
+> `github.com/dsrkafuu/misans` 已经把每档字重切成 **56 个 woff2 分片**（靠 `unicode-range`
+> 只下用到的字），自己塞进仓库要么丢分片（一次拉几 MB）要么得抄 56 条 `@font-face`。
+> 所以直接引它的 CSS：`https://{mirror}/npm/misans@5.0.0/lib/Normal/MiSans-{Demibold|Bold}.min.css`
+> （只引粗体族要的两档，Demibold=600、Bold=700），再由 `src/index.css` 末尾的
+> `font-family: 'MiSans', var(--font-ui)` 接管 `b` / `strong` / `.font-semibold` / `.font-bold`。
+> - 注入逻辑 `src/core/fonts/misans.ts`（`applyMiSansMirror`，幂等，切源时**先删后建**——
+>   改 `href` 会让新旧两份 `@font-face` 短暂并存，字重可能被旧规则抢先命中）；
+> - 镜像清单 `src/core/fonts/mirrors.ts`（**唯一事实来源**，`vite.config.ts` 的 workbox
+>   运行时缓存也 import 它，避免域名两处漂移）：`fastly.jsdelivr.net`（默认）/
+>   `testingcf.jsdelivr.net` / `cdn.jsdelivr.net` / `cdn.jsdmirror.com` / `cdn.jsdmirror.cn`，
+>   五者域名本身就是设置页下拉框的显示文案（用户要求不缩写）；
+> - 断网可用性：`vite.config.ts` 给 `.woff2` / `.css` 加了 `nova-fonts` 的 **CacheFirst**
+>   （256 条 / 365 天）。上游虽有 `immutable` 的一年 HTTP 头，但那只覆盖 HTTP 缓存，
+>   离线或用户清缓存后仍会掉回系统字体；
+> - **降级**：CSS 拿不到就 `font-display: swap` 保持系统字体，不影响阅读。
 
 > **聊天头副行的定位针不能省**：位置信息虽然并进了签名行（少一行高度），但「位置」前必须保留
 > `PinIcon`（`src/core/ui/primitives/pin-icon.tsx`，与 `PageBanner` / `RecordDialog` 共用的同一个原语，
@@ -227,6 +244,7 @@
 
 1. **自定义圆角/字号令牌必须在 `src/lib/cn.ts` 用 `extendTailwindMerge` 登记**（`rounded`、`text` 等 classGroup）。
    否则 `rounded-card` 等自定义令牌不被 tailwind-merge 判为同组，`rounded-[3px]` 之类覆盖会**静默失效**。
+   同理自定义的 `border-phone-pad` 必须登记进 `border-w`，否则会被 `border-ss-deep` 当 border-color 冲突删掉。
 2. Tailwind v4 无 `text-10px` 这类默认 utility，小字号必须在 `@theme` 里定义令牌（`--text-10px`）。
 3. 注音空体 `<r=x></r>` 用 `.ss-ruby-empty`（`height: 1lh; vertical-align: bottom`）上浮，勿用 0 高 inline-block。
 4. 每加/改一个令牌，同步更新本文 §1/§2 表格，保证「还原有据可查」。

@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
 import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
+import { MISANS_MIRRORS, type MiSansMirror } from '@/core/fonts/mirrors'
+import { useFontStore } from '@/core/store/fontStore'
 import { useReaderStore } from '@/core/store/readerStore'
 import {
   createFileMapSource,
@@ -32,6 +35,8 @@ export function SettingsPage() {
   const setStripBreaks = useReaderStore((s) => s.setStripBreaks)
   const playerGender = useReaderStore((s) => s.playerGender)
   const setPlayerGender = useReaderStore((s) => s.setPlayerGender)
+  const miSansMirror = useFontStore((s) => s.miSansMirror)
+  const setMiSansMirror = useFontStore((s) => s.setMiSansMirror)
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -202,6 +207,37 @@ export function SettingsPage() {
               ==SEXn== 代词取词：她/他、姐姐/哥哥……（词表来自数据包）
             </span>
           </div>
+        </div>
+      </GamePanel>
+
+      <GamePanel>
+        <GamePanelHeader>
+          <GamePanelTitle>字体</GamePanelTitle>
+          <span className="text-xs text-ss-ink-faint">粗体族用游戏同款 MiSans，按需从 CDN 加载</span>
+        </GamePanelHeader>
+        <div className="space-y-3 p-4 text-sm">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-ss-ink" htmlFor="misans-mirror">
+              MiSans 镜像源
+            </label>
+            <Select value={miSansMirror} onValueChange={(v) => setMiSansMirror(v as MiSansMirror)}>
+              <SelectTrigger id="misans-mirror" className="h-8 min-w-52 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MISANS_MIRRORS.map((m) => (
+                  <SelectItem key={m} value={m} className="font-mono text-xs">
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="text-xs leading-relaxed text-ss-ink-faint">
+            切换后立即生效，选择会保存在本机。各镜像内容一致，只是线路不同——
+            国内网络通常 <span className="font-mono">cdn.jsdmirror.cn</span> 最快，
+            访问不了时换一个即可；字体加载失败时粗体自动退回系统字体，不影响阅读。
+          </p>
         </div>
       </GamePanel>
 

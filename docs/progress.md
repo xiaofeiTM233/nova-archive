@@ -41,7 +41,8 @@
 
 ### 工程
 - 共享播放会话层 `core/player/session.ts`（step / pick→jump / seek 确定性重放）供阅读器与心链共用。
-- PWA：应用壳预缓存 + 数据包 `nova-data` 运行时缓存（SWR，128 条 / 30 天）+ 游戏素材 `nova-assets`（CacheFirst，512 条 / 365 天）。
+- PWA：应用壳预缓存 + 数据包 `nova-data` 运行时缓存（SWR，128 条 / 30 天）+ 游戏素材 `nova-assets`（CacheFirst，512 条 / 365 天）+ MiSans 字体 `nova-fonts`（CacheFirst，256 条 / 365 天）。
+  ⚠️ Service Worker 必须由 `src/main.tsx` **调用** `registerSW({ immediate: true })` 才会注册；早先只写了 `import 'virtual:pwa-register'`（空引用），被 tree-shaking 删掉，导致 `dist/sw.js` 生成了却从未注册、所有运行时缓存静默失效。
 - 文档六件套（见 [`README.md`](./README.md)）。
 
 ## 3. 风险登记
@@ -50,7 +51,7 @@
 |---|---|---|
 | 1 | 低频指令语义未完全验证（`SetPPGlobal` / `GetEvidence` / `CheckBE*`） | 未知/未实现指令安全跳过 + diagnostics 登记；指令字典分「已验证/推测/未知」三档（当前数据包未随包携带字典） |
 | 2 | 参数多余槽位（`SetBubble` 定义 5 参实存 8 值） | 按序号取值 + 容忍尾部扩展，不做等长校验 |
-| 3 | 字体分发 | 游戏用 **MiSans**（小米开源，SIL OFL）。常规正文走系统字体链；粗体族（`font-bold`(700)、`font-semibold`(600)、`b`/`strong`）用 MiSans（`@font-face` 绑 `SS MiSans Bold`，现依赖系统已装）。若要跨设备一致，需把字体文件放进仓库改 `url()` 引用 |
+| 3 | 字体分发 | 游戏用 **MiSans**（小米开源，SIL OFL）。常规正文走系统字体链；粗体族（`font-bold`(700)、`font-semibold`(600)、`b`/`strong`）用 MiSans。**已改为运行时从 jsDelivr 拉**（上游 `dsrkafuu/misans` 的 56 分片 woff2，只引 Demibold/Bold 两份 CSS），镜像源在设置页切换（5 个镜像，清单在 `src/core/fonts/mirrors.ts`），并与 `nova-fonts` 的 CacheFirst 运行时缓存配合保证离线可用。代价：**首次访问且断网时粗体回落系统字体**。若要彻底离线一致，需把字体文件放进仓库改 `url()` 引用 |
 | 4 | 线路图章级特调是写死卡名的（ch9 追忆链组等） | 结构驱动步骤自动泛化；新章若出现同类结构需人工判定（做法见 [`data-model.md`](./data-model.md) §4.11） |
 | 5 | 素材清单 `catalog.ts` 为手动维护快照 | 素材源更新时需手动重生成文件 |
 | 6 | protobuf 表解析 | 标准线格式顺序读取，行数 / key 不一致 / 未对齐一律抛错进 diagnostics；禁止正则或锚点扫描 |
@@ -206,8 +207,8 @@
 | F18 | 群聊会话视图（999/998/997/996） | ✅（发送者名条已显示；头像区分待素材） |
 | F19 | 单篇分支拓扑 DAG + 节点点击回放 | ↩️ 入口已按 D26 移除；分支体验由播放模式承担 |
 | F20 | 全文检索：本地索引（Web Worker + IndexedDB）、句级命中跳转 | ✅（三级管线） |
-| F21 | UI 风格还原：依游戏截图；素材由用户提供 | 🟡（截图已还原主要组件；游戏字体未接入） |
-| F22 | PWA 离线：断网刷新仍可阅读已缓存内容 | 🟡（`nova-data` 已配置，待部署后实测） |
+| F21 | UI 风格还原：依游戏截图；素材由用户提供 | 🟡（截图已还原主要组件；粗体族已接 MiSans 网页字体，游戏内其他字体未接入） |
+| F22 | PWA 离线：断网刷新仍可阅读已缓存内容 | 🟡（`nova-data` / `nova-assets` / `nova-fonts` 已配置且 SW 已确认注册，待部署后实测） |
 | F23 | 部署：纯静态 + 部署文档 | 🟡（[`deployment.md`](./deployment.md) 已定稿，待执行） |
 | F24 | 工程纪律：`tsc --strict` + ESLint 零错误；每功能模块独立中文 commit | ✅ |
 | F25 | 验收口径（Phase 1-4 四项） | ✅（1/2/3 已达成；4 待部署后实测） |

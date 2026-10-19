@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+import { MISANS_MIRRORS } from './src/core/fonts/mirrors.ts'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -59,6 +61,24 @@ export default defineConfig({
               cacheName: 'nova-assets',
               expiration: { maxEntries: 512, maxAgeSeconds: 60 * 60 * 24 * 365 },
               // 跨域 no-cors 的 opaque 响应 status 为 0，需一并放行才能入库
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // MiSans 网页字体（粗体族用）：CSS 与 56 个 woff2 分片都从 CDN 拉。
+            // 上游已经给了 `immutable` 的一年缓存头，但那只覆盖 HTTP 缓存——
+            // 断网 / 换镜像 / 用户清了 HTTP 缓存时还是会回落到系统字体，
+            // 所以这里再用 CacheFirst 落到 Cache Storage，让 PWA 离线也能拿到字体。
+            // 分片名里带内容哈希，URL 变了就是新资源，不会读到旧字形。
+            urlPattern: ({ request, url }) =>
+              request.method === 'GET' &&
+              (MISANS_MIRRORS as readonly string[]).includes(url.hostname) &&
+              (url.pathname.endsWith('.woff2') || url.pathname.endsWith('.css')),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'nova-fonts',
+              // 两档字重 × 56 分片 ≈ 112，留一倍余量给换镜像时的旧条目
+              expiration: { maxEntries: 256, maxAgeSeconds: 60 * 60 * 24 * 365 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

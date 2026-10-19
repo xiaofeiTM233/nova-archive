@@ -10,7 +10,7 @@
 
 | 项 | 规格 | 落点 |
 |---|---|---|
-| 字体 | 常规正文 = 系统字体链（system-ui → 中文回退）；**粗体族**（`font-bold`(700)、`font-semibold`(600)、`b`/`strong`）= 未来荧黑 Glow Sans SC。`font-medium`(500) 等常规层级仍走系统字体。游戏内置字体待用户提供，到位后改 `@font-face` 的 src | `--font-ui` / `--font-story`（常规）、`SS Glow Bold`（粗体） |
+| 字体 | 常规正文 = 系统字体链（system-ui → 中文回退）；**粗体族**（`font-bold`(700)、`font-semibold`(600)、`b`/`strong`）= **MiSans**（游戏内同款，小米开源，系统已装）。`font-medium`(500) 等常规层级仍走系统字体。改字体只动 `@font-face` 的 src | `--font-ui` / `--font-story`（常规）、`SS MiSans Bold`（粗体） |
 | 圆角 | 白卡片 ≈10px；胶囊（按钮/选项卡/选中项）全圆；手机外框 ≈36px | `--radius-game/pill/phone` |
 | 阴影 | 浅蓝调柔和投影（卡片）/ 更重的弹层投影 | `--shadow-game/pop` |
 | 页面底 | 深蓝 → 浅蓝对角渐变 + 星点/圆形装饰 | `body` 渐变 |

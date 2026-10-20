@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
@@ -40,7 +40,7 @@ export function StylePage() {
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
-          <PageBanner title="主线剧情" />
+          <PageBanner title="示例标题" />
           <div className="flex flex-wrap items-center gap-0">
             <TimePill text="雾月 千塔日 13:10" />
           </div>

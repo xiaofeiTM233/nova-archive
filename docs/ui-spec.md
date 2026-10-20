@@ -446,13 +446,14 @@ export function pageTitle(to: NavRoute): string
 
 **阅读器页的例外处理**：标题固定「阅读器」（不能显示篇目名，否则同一页的标题会随所读篇目变），篇目名移到「剧情信息」卡片内的 `<Kv k="篇目名" …/>` 单独一行。
 
-**`pageTitle` 不是「标题装饰」**：`StylePage` 里还有一处 `<PageBanner title="主线剧情" />`，那是**组件样例展示**（演示 banner 长什么样），不是页面 banner，不能改成 `pageTitle('/mainline')`。
+**风格页的组件样例**：`StylePage` 里另有一处 `<PageBanner title="示例标题" />`，那是**组件样例展示**（演示 banner 长什么样），不是页面 banner，不能改成 `pageTitle(…)`。它原先写的是「主线剧情」，为避免和真标题混淆、以及免得 SSR 检查把这条样例当成第二个 h1 误判，改成了中性的「示例标题」。
 
 **首页功能卡也走同一真源**：`FEATURES` 原来各写一份标题（`剧情档案库` / `剧情阅读器` / `全文检索`），与顶栏「档案库 / 阅读器 / 搜索」不一致。现在数组只留 `to` 与 `phase`，卡片标题渲染 `pageTitle(f.to)`；`to` 的类型是 `NavRoute`，写了不存在的路由会编译失败。
 
-保留在其它位置、**不算违规**的三处：
+保留在其它位置、**不算违规**的两处：
 
-- `src/features/library/LibraryPage.tsx` 的 `COLLECTION_KIND` 标签表里有 `mainline: '主线剧情'`——那是**档案分类名**（主线/角色个人剧情/活动剧情…），不是页面标题；
-- `StylePage` 里 `<PageBanner title="主线剧情" />` 是组件样例；
+- `src/features/library/LibraryPage.tsx` 的 `KIND_LABEL` 标签表里有 `mainline: '主线剧情'`——那是**档案分类名**（主线/角色个人剧情/活动剧情…），不是页面标题；
 - `index.html` 与 PWA manifest 的 `description` 里「星塔旅人粉丝剧情阅读器与心链短信模拟器」是**软件自述**，把软件称作"剧情阅读器"，与页面标题无关。
+
+**验证方式（可复用）**：用 esbuild 把 9 个页面 SSR 成静态 HTML（`--bundle --platform=node --format=cjs --alias:@=./src`，必须带 alias，esbuild 不认 tsconfig 的 `@/*`），断言每页**第一个 `<h1>` 的文本 === `pageTitle(route)`**。取「第一个」而不是「唯一一个」，是因为风格页的组件样例本身也会渲染成 `<h1>`。
 

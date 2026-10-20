@@ -147,7 +147,7 @@ export function SearchPage() {
     [index, query, filters],
   )
 
-  if (status !== 'ready') return <NeedSource error={error} status={status} />
+  if (status !== 'ready') return <NeedSource error={error} status={status} title="全文检索" />
 
   return (
     <div className="space-y-4">

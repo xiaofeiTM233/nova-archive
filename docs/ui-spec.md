@@ -358,3 +358,32 @@ PageBanner({
 ```
 
 标题长时 `truncate` 收尾，不挤压 `actions`（`min-w-0` 链路已打通）。
+
+### 12.8 全部 9 个页面必现页首标题条
+
+**规则**：`PageBanner` 是**页面级**元素，不是可选装饰。每个页面在**所有 return 分支**上都必须渲染它——包括数据源未就绪、加载失败、无内容这几条早返回路径。判据来自这几次返工：只要有一条分支漏了，用户就会在页间跳转时看到页头忽隐忽现（m00762）。
+
+**覆盖清单**（`src/features/**/*Page.tsx`）：
+
+| 页面 | 位置 | 早返回处理方式 |
+|---|---|---|
+| `/` 首页 | `HomePage.tsx` | 无早返回；hero 面板标题降为 `<h2>`，全页仅一个 `<h1>` |
+| `/library` 档案库 | `LibraryPage.tsx` | `NeedSource` 传 `title="档案库"` |
+| `/reader` 阅读器 | `ReaderPage.tsx` | 三条早返回全部包 `<div class="space-y-4">` + `PageBanner`；标题优先用篇目名 |
+| `/heartlink` 心链 | `HeartlinkPage.tsx` | 空会话分支带 banner；电源键挪进 `actions` 槽 |
+| `/mainline` 主线 | `MainlinePage.tsx` | 本就始终渲染（`chapters.length === 0` 分支在 banner 之后），未改 |
+| `/graph` 线路图 | `GraphPage.tsx` | 同上，未改 |
+| `/search` 检索 | `SearchPage.tsx` | `NeedSource` 传 `title="全文检索"` |
+| `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
+| `/settings` 设置 | `SettingsPage.tsx` | 无早返回 |
+
+**`NeedSource` 的 `title` 参数**（`src/features/library/LibraryPage.tsx`）：
+
+```ts
+NeedSource({ error, status, title }: { error: string | null; status: string; title?: string })
+```
+
+传了 `title` 就在外层包 `space-y-4` 并渲染 `<PageBanner title={title} />`；不传则保持原来的单节点 `GamePanel`。**这个可选性是有意的**：`MainlinePage` / `GraphPage` 自己已经在页面级渲染了 banner，若它们的 `NeedSource` 再画一条就会出现双标题——所以那两处保持不传。
+
+**`PageBanner` 与页面内容的间距由页面自己给**：banner 组件本身不带下外边距，页面统一用 `space-y-4` 容器包裹，避免和页面内已有的 `space-y-*` 叠加。
+

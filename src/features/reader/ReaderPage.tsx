@@ -180,25 +180,29 @@ export function ReaderPage() {
     [ft, jumpToBeat],
   )
 
-  if (status !== 'ready') return <NeedSource error={error} status={status} />
+  if (status !== 'ready') return <NeedSource error={error} status={status} title="剧情阅读器" />
   if (storyQuery.error !== null) {
     return (
-      <GamePanel className="p-6">
-        <p className="text-sm font-bold text-ss-danger">篇目加载失败</p>
-        <pre className="mt-2 whitespace-pre-wrap rounded-card bg-ss-tint p-3 font-mono text-xs text-ss-ink">
-          {storyQuery.error.message}
-        </pre>
-        <p className="mt-2 text-xs text-ss-ink-faint">
-          若为「数据校验失败」，请检查数据包该篇 JSON 是否符合 docs/data-model.md 契约。
-        </p>
-      </GamePanel>
+      <div className="space-y-4">
+        <PageBanner title={story?.title || ref?.title || '剧情阅读器'} />
+        <GamePanel className="p-6">
+          <p className="text-sm font-bold text-ss-danger">篇目加载失败</p>
+          <pre className="mt-2 whitespace-pre-wrap rounded-card bg-ss-tint p-3 font-mono text-xs text-ss-ink">
+            {storyQuery.error.message}
+          </pre>
+          <p className="mt-2 text-xs text-ss-ink-faint">
+            若为「数据校验失败」，请检查数据包该篇 JSON 是否符合 docs/data-model.md 契约。
+          </p>
+        </GamePanel>
+      </div>
     )
   }
   if (ref === null) {
     return (
-      <GamePanel className="p-6 text-sm text-ss-ink-soft">
-        未选择篇目，请从档案库进入。
-      </GamePanel>
+      <div className="space-y-4">
+        <PageBanner title="剧情阅读器" />
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">未选择篇目，请从档案库进入。</GamePanel>
+      </div>
     )
   }
   return (

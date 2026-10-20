@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
+import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
 import { MISANS_MIRRORS, type MiSansMirror } from '@/core/fonts/mirrors'
 import { useFontStore } from '@/core/store/fontStore'
@@ -45,7 +46,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-semibold text-white drop-shadow">设置 · 数据源</h1>
+      <PageBanner title="设置 · 数据源" description="数据完全外置：导入本地数据包，或连接远程数据源地址。" />
 
       <GamePanel>
         <GamePanelHeader>

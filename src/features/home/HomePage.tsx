@@ -1,6 +1,7 @@
 ﻿import { Link } from 'react-router-dom'
 
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
+import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 
 const FEATURES = [
@@ -16,12 +17,13 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
+      <PageBanner title="首页" description="纯文本剧情站：主线全章节拓扑、分支抉择回放与 Heartlink 短信模拟。" />
+
       <GamePanel className="p-6">
-        <h1 className="text-2xl font-semibold tracking-wide text-ss-ink">
+        <h2 className="text-2xl font-semibold tracking-wide text-ss-ink">
           星塔旅人 <span className="text-ss-primary">剧情档案</span>
-        </h1>
+        </h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ss-ink-soft">
-          纯文本剧情站：主线全章节拓扑、分支抉择回放与 Heartlink 短信模拟。
           本软件不内置任何游戏数据——请先在「设置」中导入本地数据包或配置远程数据源。
         </p>
         <div className="mt-4 flex items-center gap-3">

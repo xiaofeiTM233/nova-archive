@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
+import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
@@ -113,12 +114,12 @@ export function HeartlinkPage() {
     return allTopics[cur + 1] ?? null
   }, [allTopics, topic, chapter])
 
-  if (status !== 'ready') return <NeedSource error={error} status={status} />
+  if (status !== 'ready') return <NeedSource error={error} status={status} title="Heartlink 心链" />
 
   if (conversations.length === 0) {
     return (
       <div className="space-y-4">
-        <h1 className="text-lg font-semibold text-white drop-shadow">Heartlink 心链</h1>
+        <PageBanner title="Heartlink 心链" />
         <GamePanel className="p-6 text-sm text-ss-ink-soft">
           当前数据包中没有 entry=phone 的短信篇目（需要包含 pm 剧本与 contacts.json）。
         </GamePanel>
@@ -130,27 +131,29 @@ export function HeartlinkPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-white drop-shadow">Heartlink 心链</h1>
-        {/* 手机界面旁的电源键（实机样式）：点击关闭手机、返回首页 */}
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          title="返回首页"
-          aria-label="返回首页"
-          className="grid size-9 place-items-center rounded-pill border-2 border-white/70 text-white/90 transition-colors hover:border-white hover:text-white"
-        >
-          <svg viewBox="0 0 24 24" fill="none" className="size-4.5">
-            <path d="M12 3.5v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            <path
-              d="M7.2 6.6a7 7 0 1 0 9.6 0"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      </div>
+      <PageBanner
+        title="Heartlink 心链"
+        actions={
+          /* 手机界面旁的电源键（实机样式）：点击关闭手机、返回首页 */
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            title="返回首页"
+            aria-label="返回首页"
+            className="grid size-9 place-items-center rounded-pill border-2 border-white/70 text-white/90 transition-colors hover:border-white hover:text-white"
+          >
+            <svg viewBox="0 0 24 24" fill="none" className="size-4.5">
+              <path d="M12 3.5v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <path
+                d="M7.2 6.6a7 7 0 1 0 9.6 0"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        }
+      />
       {/* `items-stretch`：左侧列表机身**拉伸到与右侧聊天机身同高**，
           不再靠「滚动区 +54px」这种硬编码去凑（聊天头改一行字号/行高就会失准，
           事实上改成两行签名后就已经差出 14px）。

@@ -28,7 +28,7 @@ export function LibraryPage() {
 
   return (
     <div className="space-y-4">
-      <PageBanner title="档案库" description="主线 / 角色个人剧情 / 活动 / 秘闻 / 委托对话等 9 大类目录。" />
+      <PageBanner title="档案库" />
       {isLoading && <p className="text-sm text-ss-ink-soft">加载中…</p>}
       {collections.map((c) => (
         <GamePanel key={c.id}>
@@ -71,7 +71,7 @@ export function LibraryPage() {
         </GamePanel>
       ))}
       {collections.length === 0 && !isLoading && (
-        <p className="text-sm text-ss-ink-soft">数据包未包含目录树（catalog/collections.json）。</p>
+        <p className="text-sm text-ss-ink-soft">数据包未包含目录树。</p>
       )}
     </div>
   )
@@ -95,16 +95,11 @@ export function NeedSource({ error, status, title }: { error: string | null; sta
             <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap rounded-card bg-ss-deep/60 p-2.5 text-left text-xs leading-relaxed text-red-300">
               {error ?? '未知错误'}
             </pre>
-            <p className="mt-2 text-xs text-ss-ink-faint">
-              连接成功前此提示会一直保留。若是本地演示源，请先运行 <span className="font-mono">npm run serve:data</span>。
-            </p>
           </>
         ) : status === 'loading' ? (
           <p className="text-sm text-ss-ink-soft">正在连接数据源…</p>
         ) : (
-          <p className="text-sm text-ss-ink-soft">
-            尚未配置数据源。请先在「设置」中导入本地数据包或配置远程数据源。
-          </p>
+          <p className="text-sm text-ss-ink-soft">尚未配置数据源。</p>
         )}
         <Link
           to="/settings"

@@ -230,11 +230,6 @@ export function SearchPage() {
       {result !== null && query.trim() !== '' && result.hits.length === 0 && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">没有命中的台词，换个说法试试。</GamePanel>
       )}
-      {query.trim() === '' && (
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          输入关键词检索全部 596 篇剧情的台词与选项；点击命中跳转阅读器并定位到该句。
-        </GamePanel>
-      )}
     </div>
   )
 }

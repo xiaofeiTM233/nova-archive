@@ -37,8 +37,6 @@ export function PageBanner(props: {
   title: string
   /** 标题右侧的操作槽（按钮组 / 状态徽标）；窄屏自动换行到下一行 */
   actions?: ReactNode
-  /** 标题下方的一行说明 */
-  description?: string
   /** 是否显示返回钮；默认显示 */
   back?: boolean
   className?: string
@@ -83,10 +81,6 @@ export function PageBanner(props: {
 
       {props.actions !== undefined && (
         <div className="ml-auto flex flex-wrap items-center gap-2">{props.actions}</div>
-      )}
-
-      {props.description !== undefined && props.description !== '' && (
-        <p className="w-full text-xs leading-relaxed text-white/60">{props.description}</p>
       )}
     </header>
   )

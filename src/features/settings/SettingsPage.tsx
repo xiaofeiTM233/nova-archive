@@ -46,12 +46,11 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageBanner title="设置 · 数据源" description="数据完全外置：导入本地数据包，或连接远程数据源地址。" />
+      <PageBanner title="设置 · 数据源" />
 
       <GamePanel>
         <GamePanelHeader>
           <GamePanelTitle>内置数据源</GamePanelTitle>
-          <span className="text-xs text-ss-ink-faint">仅预置地址，数据本身仍完全外置</span>
         </GamePanelHeader>
         <ul className="divide-y divide-ss-row-line">
           {BUILTIN_SOURCES.map((b) => {
@@ -62,7 +61,7 @@ export function SettingsPage() {
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-ss-ink-strong">{b.name}</div>
                   <div className="truncate text-xs text-ss-ink-faint">
-                    <span className="font-mono">{b.url}</span> · {b.note}
+                    <span className="font-mono">{b.url}</span>
                   </div>
                 </div>
                 {active ? (
@@ -150,7 +149,7 @@ export function SettingsPage() {
         </GamePanelHeader>
         <div className="space-y-3 p-4 text-sm">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-ss-ink">主角名（替换 ==PLAYER_NAME== 占位符）</label>
+            <label className="text-ss-ink">主角名</label>
             <input
               className="w-40 rounded-game border border-ss-card-border bg-ss-tint px-3 py-1.5 text-ss-ink placeholder:text-ss-ink-faint"
               placeholder="默认取数据包设置"
@@ -170,10 +169,7 @@ export function SettingsPage() {
               checked={honorSize}
               onChange={(e) => setHonorSize(e.target.checked)}
             />
-            <span className="text-ss-ink">
-              允许魔术字改变字号
-              <span className="ml-1.5 text-xs text-ss-ink-faint">&lt;size=N&gt; 关闭后按正文字号显示</span>
-            </span>
+            <span className="text-ss-ink">允许魔术字改变字号</span>
           </label>
           <label className="flex cursor-pointer items-center gap-2.5">
             <input
@@ -182,10 +178,7 @@ export function SettingsPage() {
               checked={stripBreaks}
               onChange={(e) => setStripBreaks(e.target.checked)}
             />
-            <span className="text-ss-ink">
-              移除换行
-              <span className="ml-1.5 text-xs text-ss-ink-faint">==RT== / &lt;br&gt; 不再断行，连接为整段</span>
-            </span>
+            <span className="text-ss-ink">移除换行</span>
           </label>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-ss-ink">主角性别</span>
@@ -204,9 +197,6 @@ export function SettingsPage() {
                 男（他）
               </ToggleGroupItem>
             </ToggleGroup>
-            <span className="text-xs text-ss-ink-faint">
-              ==SEXn== 代词取词：她/他、姐姐/哥哥……（词表来自数据包）
-            </span>
           </div>
         </div>
       </GamePanel>
@@ -214,7 +204,6 @@ export function SettingsPage() {
       <GamePanel>
         <GamePanelHeader>
           <GamePanelTitle>字体</GamePanelTitle>
-          <span className="text-xs text-ss-ink-faint">粗体族用游戏同款 MiSans，按需从 CDN 加载</span>
         </GamePanelHeader>
         <div className="space-y-3 p-4 text-sm">
           <div className="flex flex-wrap items-center gap-3">
@@ -234,11 +223,6 @@ export function SettingsPage() {
               </SelectContent>
             </Select>
           </div>
-          <p className="text-xs leading-relaxed text-ss-ink-faint">
-            切换后立即生效，选择会保存在本机。各镜像内容一致，只是线路不同——
-            国内网络通常 <span className="font-mono">cdn.jsdmirror.cn</span> 最快，
-            访问不了时换一个即可；字体加载失败时粗体自动退回系统字体，不影响阅读。
-          </p>
         </div>
       </GamePanel>
 

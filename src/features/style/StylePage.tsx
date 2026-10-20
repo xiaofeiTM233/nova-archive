@@ -26,9 +26,6 @@ export function StylePage() {
   return (
     <div className="space-y-6">
       <PageBanner title="风格预览" />
-      <p className="text-sm text-white/80">
-        以下组件按 2026-10-09 游戏截图取样实现，规格见 docs/ui-spec.md；示例文案均为中性占位。
-      </p>
       <div className="flex flex-wrap gap-2">
         <PillTabs
           items={[

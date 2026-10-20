@@ -56,7 +56,7 @@ export function MainlinePage() {
           {status !== 'ready' ? (
             <NeedSource error={error} status={status} />
           ) : (
-            '数据包不含线路图数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。'
+            '数据包不含线路图数据。'
           )}
         </GamePanel>
       ) : (

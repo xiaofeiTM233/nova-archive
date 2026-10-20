@@ -121,7 +121,7 @@ export function HeartlinkPage() {
       <div className="space-y-4">
         <PageBanner title="心链" />
         <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          当前数据包中没有 entry=phone 的短信篇目（需要包含 pm 剧本与 contacts.json）。
+          当前数据包中没有短信篇目。
         </GamePanel>
       </div>
     )

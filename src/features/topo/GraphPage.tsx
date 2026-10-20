@@ -58,7 +58,7 @@ export function GraphPage() {
           {status !== 'ready' ? (
             <NeedSource error={error} status={status} />
           ) : (
-            '该线路图暂无数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。'
+            '该线路图暂无数据。'
           )}
         </GamePanel>
       ) : (

@@ -190,9 +190,6 @@ export function ReaderPage() {
           <pre className="mt-2 whitespace-pre-wrap rounded-card bg-ss-tint p-3 font-mono text-xs text-ss-ink">
             {storyQuery.error.message}
           </pre>
-          <p className="mt-2 text-xs text-ss-ink-faint">
-            若为「数据校验失败」，请检查数据包该篇 JSON 是否符合 docs/data-model.md 契约。
-          </p>
         </GamePanel>
       </div>
     )

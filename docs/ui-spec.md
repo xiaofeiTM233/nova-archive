@@ -397,3 +397,30 @@ NeedSource({ error, status, title }: { error: string | null; status: string; tit
 
 `GraphMapEntry` 随之去掉 `description` 字段（原来只有这一处渲染它，留着就是死字段）；页面分支也从 `entry === undefined ? … : <>…</>` 收成 `entry === undefined ? … : chapters.length === 0 ? … : …` 的三元链，少一层空壳 Fragment。
 
+### 12.10 全站不写「解释性说明文案」
+
+§12.9 的判据推广到全部 9 个页面：**凡是向读者解释这个页面是什么、数据怎么来的、软件怎么实现的句子，一律不写**。界面只留标题、控件与状态。
+
+判据（三类，只有第一类删）：
+
+| 类别 | 例子 | 处置 |
+| --- | --- | --- |
+| 解释性说明 | 「本软件不内置任何游戏数据」「以下组件按 2026-10-09 截图取样」「输入关键词检索全部 596 篇剧情的台词与选项」 | **删** |
+| 功能状态提示 | 「加载中…」「数据源加载失败」「没有命中的台词，换个说法试试」「— 完 —」 | 保留 |
+| 控件标签 / 字段名 | 「主角性别」「内置数据源」「全部分类」 | 保留 |
+
+**已删除清单**（11 文件）：
+
+- `PageBanner` 的 `description` 属性连同渲染块一起删除（`src/core/ui/primitives/page-banner.tsx`）——不再有「标题下方一行说明」这个能力，避免以后又被塞回说明句。
+- 首页：banner description、hero 段落「本软件不内置任何游戏数据——…」、4 张功能卡的 `desc` 副标题（`FEATURES` 数组只剩 `to`/`title`/`phase`）。
+- 档案库：banner description；`NeedSource` 的三段说明缩成「数据包未包含目录树。」「尚未配置数据源。」，并删掉「连接成功前此提示会一直保留。若是本地演示源，请先运行 `npm run serve:data`」。
+- 检索：空查询时的整块说明面板。
+- 风格页：顶部「以下组件按 2026-10-09 游戏截图取样实现…」段落。
+- 设置：banner description、「仅预置地址，数据本身仍完全外置」、「粗体族用游戏同款 MiSans，按需从 CDN 加载」、字体面板底部整段镜像源说明、`==SEXn== 代词取词…`、`<size=N>` 与 `==RT== / <br>` 两条附注、「主角名（替换 ==PLAYER_NAME== 占位符）」只留「主角名」。
+- 心链：「当前数据包中没有 entry=phone 的短信篇目（需要包含 pm 剧本与 contacts.json）」→「当前数据包中没有短信篇目。」
+- 阅读器：错误面板底部「若为『数据校验失败』，请检查数据包该篇 JSON 是否符合 docs/data-model.md 契约」。
+- 主线 / 线路图：`catalog/mainline-topo.json`、`--data/--lang` 这些构建命令从空态文案里删掉，只留「数据包不含线路图数据。」「该线路图暂无数据。」
+- `BuiltinSource` 的 `note` 字段删除（`src/core/data/builtin-sources.ts`）——它只用于显示「npm run serve:data 提供的 story-data（596 篇剧本）」，唯一消费者消失后成死字段。
+
+**唯一保留的异常**：`src/core/data/sources/index.ts:162` 的 `catalog/mainline-topo.json` 是真实请求路径（`fetchJsonCached`），不是文案。
+

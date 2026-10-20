@@ -1,0 +1,214 @@
+/**
+ * 设置页 · 存储分区。
+ *
+ * 数据包 JSON（manifest / 目录树 / 剧本 / 检索索引）全量落在 IndexedDB（`nova-archive`），
+ * 断网可读已浏览过的内容。这里回答两个问题：**占了多少**、**怎么清**。
+ *
+ * 清理分三档，破坏性从低到高，全部走行内二次确认：
+ *   - 清当前数据源缓存：只删 `{sourceId}:*` 前缀，换源后重新下载即可
+ *   - 清全部缓存：三个 object store 清空，阅读进度与设置不受影响（它们在 localStorage）
+ *   - 清阅读进度：只清 `readerStore.progress`，不动缓存与偏好
+ *
+ * 统计是异步的：挂载与换源后各扫一次（放进宏任务，避免 effect 体内同步 setState），
+ * 清理后再扫一次，三条路径都走 `refresh`。
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { DatabaseZap, HardDrive, Trash2 } from 'lucide-react'
+
+import { cacheClearAll, cacheClearSource, cacheStats, type CacheStats } from '@/core/data/cache'
+import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { useReaderStore } from '@/core/store/readerStore'
+
+import {
+  SetButton,
+  SetConfirm,
+  SetMeter,
+  SetNotice,
+  SetRow,
+  SetSection,
+  SetTag,
+  type SetNoticeTone,
+} from './ui'
+
+/** 估算占用按 256 MB 作满格（数据包通常远小于此，留出头部空间）。 */
+const METER_SCALE_BYTES = 256 * 1024 * 1024
+
+function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let v = bytes
+  let i = 0
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024
+    i += 1
+  }
+  return `${v < 10 && i > 0 ? v.toFixed(1) : Math.round(v)} ${units[i]}`
+}
+
+type PendingAction = 'source' | 'all' | 'progress' | null
+
+export function StoragePanel(props: {
+  notice: { tone: SetNoticeTone; text: string } | null
+  dismissNotice: () => void
+  showNotice: (tone: SetNoticeTone, text: string) => void
+}) {
+  const activeSource = useDataSourceStore((s) => s.activeSource)
+  const progressCount = useReaderStore((s) => Object.keys(s.progress).length)
+  const clearProgress = useReaderStore((s) => s.clearProgress)
+  const [stats, setStats] = useState<CacheStats | null>(null)
+  const [scanning, setScanning] = useState(true)
+  const [pending, setPending] = useState<PendingAction>(null)
+  const [working, setWorking] = useState(false)
+
+  const refresh = useCallback(async () => {
+    setScanning(true)
+    const next = await cacheStats()
+    setStats(next)
+    setScanning(false)
+  }, [])
+
+  // 首帧已以 `scanning=true` 呈现；effect 里只启动异步扫描，不同步置状态。
+  useEffect(() => {
+    const t = window.setTimeout(() => void refresh(), 0)
+    return () => window.clearTimeout(t)
+  }, [refresh, activeSource?.id])
+
+  const run = async (label: string, fn: () => Promise<void>): Promise<void> => {
+    setWorking(true)
+    try {
+      await fn()
+      await refresh()
+      props.showNotice('success', `${label}完成`)
+    } catch (err) {
+      props.showNotice('error', `${label}失败：${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setWorking(false)
+      setPending(null)
+    }
+  }
+
+  const bytes = stats?.approxBytes ?? 0
+  const total = stats?.total ?? 0
+
+  return (
+    <div className="space-y-4">
+      <SetSection
+        icon={HardDrive}
+        title="离线缓存"
+        aside={
+          scanning ? (
+            <SetTag>统计中…</SetTag>
+          ) : (
+            <SetTag>{stats === null ? '不可用' : 'IndexedDB'}</SetTag>
+          )
+        }
+      >
+        {props.notice !== null && (
+          <SetNotice tone={props.notice.tone} onDismiss={props.dismissNotice} className="mb-3">
+            {props.notice.text}
+          </SetNotice>
+        )}
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-xl font-bold tabular-nums text-ss-ink-strong">
+              {scanning ? '—' : formatBytes(bytes)}
+            </span>
+            <span className="text-10px text-ss-ink-faint">估算占用</span>
+          </div>
+          <SetMeter ratio={bytes / METER_SCALE_BYTES} />
+          {/* 3 列网格而不是 flex 换行：数字换了位数也不会把下一项挤下去 */}
+          <div className="grid grid-cols-3 gap-2 text-10px text-ss-ink-soft">
+            {[
+              { label: '元数据', value: stats?.kv ?? 0 },
+              { label: '已缓存篇目', value: stats?.stories ?? 0 },
+              { label: '检索索引', value: stats?.search ?? 0 },
+              { label: '阅读进度', value: progressCount },
+            ].map((item) => (
+              <div key={item.label} className="min-w-0">
+                <div className="truncate">{item.label}</div>
+                <div className="mt-0.5 text-sm font-semibold tabular-nums text-ss-ink-strong">
+                  {item.value}
+                </div>
+              </div>
+            ))}
+          </div>
+          {stats === null && !scanning && <SetNotice tone="warning">本地缓存不可用。</SetNotice>}
+        </div>
+
+        <div className="mt-3 border-t border-ss-row-line pt-3">
+          <SetRow label="当前数据源" divided={false}>
+            <SetButton
+              icon={DatabaseZap}
+              disabled={activeSource === null || working || pending !== null}
+              onClick={() => setPending('source')}
+            >
+              清理缓存
+            </SetButton>
+          </SetRow>
+          <SetRow label="全部数据包">
+            <SetButton
+              variant="danger"
+              icon={Trash2}
+              disabled={working || pending !== null || total === 0}
+              onClick={() => setPending('all')}
+            >
+              清空缓存
+            </SetButton>
+          </SetRow>
+          <SetRow label="阅读进度">
+            <SetButton
+              variant="danger"
+              icon={Trash2}
+              disabled={working || pending !== null || progressCount === 0}
+              onClick={() => setPending('progress')}
+            >
+              清空进度
+            </SetButton>
+          </SetRow>
+        </div>
+
+        {pending === 'source' && activeSource !== null && (
+          <div className="mt-3">
+            <SetConfirm
+              question={`清理 ${activeSource.name} 的本地缓存？`}
+              confirmLabel="清理缓存"
+              tone="warning"
+              onCancel={() => setPending(null)}
+              onConfirm={() => {
+                const id = activeSource.id
+                void run('清理当前数据源缓存', () => cacheClearSource(id))
+              }}
+            />
+          </div>
+        )}
+        {pending === 'all' && (
+          <div className="mt-3">
+            <SetConfirm
+              question="清空全部离线缓存？阅读进度与设置不受影响。"
+              confirmLabel="清空缓存"
+              onCancel={() => setPending(null)}
+              onConfirm={() => void run('清空全部缓存', cacheClearAll)}
+            />
+          </div>
+        )}
+        {pending === 'progress' && (
+          <div className="mt-3">
+            <SetConfirm
+              question={`清空 ${progressCount} 篇的阅读进度？此操作不可恢复。`}
+              confirmLabel="清空进度"
+              onCancel={() => setPending(null)}
+              onConfirm={() => {
+                // `clearProgress` 是单篇 API：先取快照再逐篇删，避免边遍历边改 state
+                const ids = Object.keys(useReaderStore.getState().progress)
+                for (const id of ids) clearProgress(id)
+                props.showNotice('success', '阅读进度已清空')
+                setPending(null)
+              }}
+            />
+          </div>
+        )}
+      </SetSection>
+    </div>
+  )
+}

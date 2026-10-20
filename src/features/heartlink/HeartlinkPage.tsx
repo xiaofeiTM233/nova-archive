@@ -955,7 +955,7 @@ function ChatFlow(props: {
                         e.stopPropagation()
                         props.onNextTopic?.()
                       }}
-                      className="rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-bold text-white shadow-game transition-[filter] hover:brightness-110"
+                      className="rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-semibold text-white shadow-game transition-[filter] hover:brightness-110"
                     >
                       {props.nextTopicLabel} ›
                     </button>

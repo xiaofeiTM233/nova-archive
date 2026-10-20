@@ -42,7 +42,7 @@
 | 图5 | 旅人默契：Pill 选项卡 + 表单卡 | `PillTabs`；档案卡随角色档案（暂缓） |
 | 图6 | 任务页 | 令牌级还原；不属本工具范围 |
 
-另实现跨页通用的 `PageBanner`（返回钮 + 📍旗标标题 + 主页钮）。
+另实现跨页通用的 `PageBanner`（页首标题条，见 §12.7）。
 
 ## 4. 待补
 
@@ -313,3 +313,48 @@
 本节的改动范围**只有 `src/app/AppShell.tsx`、`src/app/SiteNav.tsx`、`src/app/nav-items.ts`**。
 `main` 的 `mx-auto w-full max-w-6xl flex-1 px-4 py-6` 是页面内容的既定容器宽度
 （`GraphPage` 全宽画布依赖它），**不随外壳改版调整**；页面内部布局一律不在此节范围。
+
+### 12.7 页首标题条 `PageBanner`（`src/core/ui/primitives/page-banner.tsx`）
+
+**这是产品自定件，不是游戏还原件**（旧版注释写的「对照游戏特写」已不成立）。
+
+| | 旧版（第 2 版） | 新版（第 3 版） |
+|---|---|---|
+| 容器 | `bg-ss-deep` 深蓝圆角条 + `shadow-pop` | 无底色，一行 `flex-wrap` |
+| 返回 | 白底蓝图标圆钮 `size-11` | 描边浅色钮 `size-8` |
+| 主页 | 深蓝方钮 `size-11` | **移除** |
+| 标题 | 蓝渐变旗标 `text-base font-bold` + `text-white` | 透明旗标 + `text-white` + `text-ss-cyan` 定位针 |
+| 缎带尾 | `fill-ss-primary-deep`，`h-11 w-3` | `fill-ss-cyan/70`，`h-7 w-2.5` |
+| 装饰 | 左上角四角星 `absolute` | **移除** |
+| 扩展槽 | `children`（插在标题与主页钮之间） | `actions`（`ml-auto` 靠右） + `description`（独占一行） |
+
+**为什么去掉深蓝色块**：顶栏是 `bg-ss-deep/85`，页头若也是 `bg-ss-deep`，两者在页顶连成一片深蓝，
+既看不出层次，也吃掉了「内容从这里开始」的信号。旧版靠 `shadow-pop` 强行分离，
+代价是页首多一个重盒子，与下方白卡的轻盈语言相反。
+
+**为什么去掉「主页」钮**：顶栏品牌区已是全站回首页入口（§12.4）。页首再放一个属于重复入口，
+且旧版把它画成与返回钮**完全对等的深蓝方钮**——两个圆/方钮并排，视觉权重相当，
+但「回首页」的实际优先级远低于「返回上一页」。
+
+**为什么返回钮固定显示**：早期实现按「有无站内历史」条件渲染，导致同一页面在直接从地址栏
+进入（无历史）时按钮消失、从站内点进来时又出现，页头高度与元素位置随来源跳变。
+现改为**永远渲染**：有站内历史走 `navigate(-1)`，没有则回落首页 `navigate('/')`。
+
+> ⚠️ **判断「能否后退」不能读 `useLocation().state.idx`**。React Router 把 `{ usr, key, idx }`
+> 存在 `window.history.state` 上，而 `useLocation().state` 只暴露 `usr`（调用方传的 state），
+> 所以 `location.state?.idx` **永远是 undefined**，任何 `idx > 0` 判断都会恒假。
+> 必须直接读 `window.history.state.idx`（并处理取不到时的 0 值）。
+
+**接口**：
+
+```ts
+PageBanner({
+  title: string            // 必填，渲染为 <h1 class="truncate">
+  actions?: ReactNode      // 靠右操作槽，窄屏随 flex-wrap 换行
+  description?: string     // 标题下方一行说明，空串不渲染
+  back?: boolean           // 默认 true
+  className?: string
+})
+```
+
+标题长时 `truncate` 收尾，不挤压 `actions`（`min-w-0` 链路已打通）。

@@ -52,7 +52,7 @@ export function TypingBubble(props: { side?: 'recv' | 'send'; className?: string
  * | 条目间距 | 12px | `gap-2.5`（10px） |
  * | 容器内边距 | 10px | `p-2.5` |
  * | 容器描边 | 深藏青 2px | `border-2` |
- * | 条目文字 | 深藏青粗体居中 | `font-bold text-ss-ink-strong text-center` |
+ * | 条目文字 | 深藏青粗体居中 | `font-semibold text-ss-ink-strong text-center` |
  *
  * 关键点一：**条目必须是矮条**。实机单条仅 47px 高，早期实现用 `py-2.5`（上下各 10px +
  * 18px 行高 ≈ 44px 再加边框，看着像大卡片）偏厚重；这里收到 `py-1.5`。
@@ -82,7 +82,7 @@ export function PhoneChoicePanel(props: {
             key={i}
             type="button"
             onClick={() => props.onPick?.(i)}
-            className="h-choice block w-full rounded-card bg-white px-4 py-1.5 text-center text-sm font-bold leading-tight text-ss-ink-strong shadow-game transition-colors hover:bg-ss-tint"
+            className="h-choice block w-full rounded-card bg-white px-4 py-1.5 text-center text-sm font-semibold leading-tight text-ss-ink-strong shadow-game transition-colors hover:bg-ss-tint"
           >
             {opt}
           </button>

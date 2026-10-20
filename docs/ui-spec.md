@@ -377,6 +377,8 @@ PageBanner({
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
 | `/settings` 设置 | `SettingsPage.tsx` | 无早返回 |
 
+**页面标题文案不用英文代号**：`/heartlink` 的 banner 标题为「心链」，不写「Heartlink 心链」。英文名是数据的来源标识（`entry=phone` 的 pm 剧本、`useHeartlinkCatalog` 这类内部命名），不是给读者看的页名；顶栏导航项同期也已简化为「心链」（`src/app/nav-items.ts:36`）。同一页的三条 return 分支必须用同一份文案，否则早返回时会看到标题变样。
+
 **`NeedSource` 的 `title` 参数**（`src/features/library/LibraryPage.tsx`）：
 
 ```ts

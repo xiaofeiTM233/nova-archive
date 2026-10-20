@@ -30,7 +30,7 @@ export interface DataPackageManifest {
 
 export interface PackageCapabilities {
   stories: boolean
-  /** 是否含 pm 短信剧情（Heartlink 可用） */
+  /** 是否含 pm 短信剧情（心链可用） */
   phone: boolean
   /** 说话人名字表（无则台词只能显示原始 id） */
   speakers: boolean

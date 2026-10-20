@@ -4,7 +4,7 @@
 > 视觉与素材见 [`ui-spec.md`](./ui-spec.md)；项目状态见 [`progress.md`](./progress.md)；
 > 立项计划书与提案原文在 [`archive/`](./archive/)（仅留档，不代表现状）。
 
-> 状态：按你确认的四点收敛完毕（schema 非数据 / Heartlink=pm / 只做剧情 / 不涉及 CBT2）。
+> 状态：按你确认的四点收敛完毕（schema 非数据 / 心链=pm / 只做剧情 / 不涉及 CBT2）。
 > 设计依据：原始 Lua（`AvgCmdDefine` 指令 schema、`AvgContacts` 手机联系人、`avgcharacter` 说话人名字、`data/language/zh_cn` 文本表）
 > 参考项目：`419bw/stellasora-archive`（9 大类、分支拓扑、编译管线 IR 思想）、`stella-sora/heartlibrary`（pm 的手机视图）
 
@@ -17,7 +17,7 @@
    > 注：schema 是**结构定义、不是游戏内容数据**，因此随包携带合规且必要。
 3. **内容与软件彻底解耦**：软件不内置任何游戏文本/角色/目录/联系人；连指令字典与文字表都由数据包提供。
 4. **只做剧情相关**：范围 = 一切含文本的剧情（主线/特别篇/角色个人/活动/秘闻/故事集/NPC 羁绊/序章/战斗气泡/委托对话）+ 其必需的展示元数据（说话人、联系人、章节名、资源映射）。**不做**图鉴/数值/养成类（CG 图鉴、秘纹唱片、词典、成就、怪物、物品、命运卡、好感奖励等）。
-5. **Heartlink 是 pm 的一种播放形态，不是独立数据集**：`pm*` 剧本本身就是手机聊天命令流，Heartlink 视图直接消费它；手机 UI 的姓名/签名/地标/头像来自 `AvgContacts`。
+5. **心链是 pm 的一种播放形态，不是独立数据集**：`pm*` 剧本本身就是手机聊天命令流，心链视图直接消费它；手机 UI 的姓名/签名/地标/头像来自 `AvgContacts`。
 6. **数据格式与数据来源解耦**：模型只描述「包长什么样」，不绑定任何具体版本（正式版 / CBT2 / 未来版本都只是不同的包）。
 7. **多语言预留**：可展示文本按 `locale` 键控，当前只填 `zh-CN`。
 8. **资源用不透明 ID**：背景/BGM/立绘/语音/表情存 ID，配可插拔 `assetMap`，有则渲染、无则优雅降级。
@@ -41,7 +41,7 @@
 | 委托对话 `commission` | 111 | 结算演出类型 `settlement-type` |
 
 **借鉴**：`lua→命令IR→语义passes→多端渲染` 的 IR 思想 → 我们的「派生层」；DAG 拓扑纯函数布局 → 分支图；诊断登记 → 导入诊断；检索索引内嵌 → 本地检索。
-**超越**：交互式阅读器（打字机/回放/逐句 seek）、可点击回放的分支拓扑、Heartlink 手机还原、多数据源/远程源、PWA 离线。
+**超越**：交互式阅读器（打字机/回放/逐句 seek）、可点击回放的分支拓扑、心链手机还原、多数据源/远程源、PWA 离线。
 
 ### 1.2 heartlibrary（= pm 的手机视图）
 - 其 `data/{charId}_{name}/chat_XX.json` 内容与本地 `剧本JSON/pm{char}{seq}.lua.json` **逐字段一致**（同为 `SetGroupId` + `SetPhoneMsg` + `SetPhoneMsgChoice*`）。
@@ -199,7 +199,7 @@ export interface DataPackageManifest {
 
 export interface PackageCapabilities {
   stories: boolean;
-  phone: boolean;                        // 是否含 pm 短信剧情（Heartlink 可用）
+  phone: boolean;                        // 是否含 pm 短信剧情（心链可用）
   speakers: boolean;                     // 说话人名字表（无则台词只能显示原始 id）
   contacts: boolean;                     // 手机联系人/群聊文本
   commandSchema: boolean;                // schema 非数据，推荐随包
@@ -217,7 +217,7 @@ export type Collections = Collection[];
 /** 与 stellasora-archive 的 9 大类一一对应 */
 export type CollectionKind =
   | 'mainline'        // 主线（含特别篇）
-  | 'character'       // 角色个人剧情（好感等级解锁；含 Heartlink 短信篇目）
+  | 'character'       // 角色个人剧情（好感等级解锁；含心链短信篇目）
   | 'activity'        // 活动剧情
   | 'secret'          // 秘闻
   | 'sidestory'       // 故事集支线
@@ -282,7 +282,7 @@ export type StoryCategory =
 /** 呈现形态：决定用哪个视图播放 */
 export type StoryEntryKind =
   | 'avg'       // 标准 AVG 对话（阅读器）
-  | 'phone'     // 手机短信（Heartlink 视图）
+  | 'phone'     // 手机短信（心链视图）
   | 'bubble'    // 气泡小剧场
   | 'battle'    // 战斗气泡
   | 'caption'   // 字幕/旁白为主
@@ -472,9 +472,9 @@ export interface Contact {
 
 **多语言说明**：`speakers.json` / `contacts.json` 当前只存简中文本（`string`），后续扩展多语言时改为按 `locale` 分文件或字段包裹即可，结构不变。
 
-### 4.6 Heartlink（pm 的视图，无独立数据）
+### 4.6 心链（pm 的视图，无独立数据）
 
-Heartlink **不引入新数据结构**：它是 `stories/{pmId}.json` 在 `entry === 'phone'` 时的播放模式。
+心链 **不引入新数据结构**：它是 `stories/{pmId}.json` 在 `entry === 'phone'` 时的播放模式。
 
 ```ts
 /** 由 篇目 + contacts 派生，用于手机界面导航（运行时计算，不落盘） */
@@ -665,7 +665,7 @@ flowchart LR
 | `bin/chat.bytes`（protobuf，§2.5） | pm 篇目 `meta.contactId` | pm → 手机联系人权威映射 |
 | `story.json` / `storychapter.json` / `storyset*` | `catalog/collections.json` | 章节/话/集标题 |
 | 游戏安装目录资源 | `assets/asset-map.json` | 用户自备，id 不透明 |
-| `pm*` 剧本 | `stories/pm*.json`（`entry:"phone"`） | Heartlink 视图即其播放形态 |
+| `pm*` 剧本 | `stories/pm*.json`（`entry:"phone"`） | 心链视图即其播放形态 |
 
 ---
 
@@ -674,10 +674,10 @@ flowchart LR
 | # | 事项 | 结论 |
 |---|---|---|
 | 1 | 指令 schema 位置 | **随数据包携带**（schema 是结构定义、非游戏内容数据，合规） |
-| 2 | Heartlink 数据来源 | **就是 pm 剧本**；不设独立数据集，Heartlink 为 `entry:"phone"` 的播放视图；姓名/签名/地标取自 `AvgContacts` |
+| 2 | 心链数据来源 | **就是 pm 剧本**；不设独立数据集，心链为 `entry:"phone"` 的播放视图；姓名/签名/地标取自 `AvgContacts` |
 | 3 | 数据范围 | **只做剧情相关**；不做图鉴/数值/养成类（CG 图鉴、秘纹、词典、成就、怪物、物品、命运卡、好感奖励等一律不纳入） |
 | 4 | 数值类 protobuf 表 | 不纳入 |
 | 5 | 多版本数据（CBT2 等） | 属数据不属模型；模型与来源解耦，任意版本只是另一个数据包 |
 | 6 | 说话人 | **纯文本站 → 无注册表、无角色实体**；只保留一张扁平 **说话人名字表** `speakers.json`（`id → name`）+ 主角名占位配置。名牌色/立绘/头像/表情/皮肤一律不要 |
 
-**仍需你提供**：游戏原始 UI 截图（主菜单 / 剧情播放含选项 / 章节选单 / **手机 Heartlink 界面**）+ 游戏字体。其余无阻塞。
+**仍需你提供**：游戏原始 UI 截图（主菜单 / 剧情播放含选项 / 章节选单 / **手机心链界面**）+ 游戏字体。其余无阻塞。

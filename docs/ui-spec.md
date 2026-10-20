@@ -370,14 +370,14 @@ PageBanner({
 | `/` 首页 | `HomePage.tsx` | 无早返回；hero 面板标题降为 `<h2>`，全页仅一个 `<h1>` |
 | `/library` 档案库 | `LibraryPage.tsx` | `NeedSource` 传 `title="档案库"` |
 | `/reader` 阅读器 | `ReaderPage.tsx` | 三条早返回全部包 `<div class="space-y-4">` + `PageBanner`；标题优先用篇目名 |
-| `/heartlink` 心链 | `HeartlinkPage.tsx` | 空会话分支带 banner；电源键挪进 `actions` 槽 |
+| 心链 | `HeartlinkPage.tsx` | 空会话分支带 banner；电源键挪进 `actions` 槽 |
 | `/mainline` 主线 | `MainlinePage.tsx` | 本就始终渲染（`chapters.length === 0` 分支在 banner 之后），未改 |
 | `/graph` 线路图 | `GraphPage.tsx` | 同上，未改 |
 | `/search` 检索 | `SearchPage.tsx` | `NeedSource` 传 `title="全文检索"` |
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
 | `/settings` 设置 | `SettingsPage.tsx` | 无早返回 |
 
-**页面标题文案不用英文代号**：`/heartlink` 的 banner 标题为「心链」，不写「Heartlink 心链」。英文名是数据的来源标识（`entry=phone` 的 pm 剧本、`useHeartlinkCatalog` 这类内部命名），不是给读者看的页名；顶栏导航项同期也已简化为「心链」（`src/app/nav-items.ts:36`）。同一页的三条 return 分支必须用同一份文案，否则早返回时会看到标题变样。
+**全项目只有「心链」一个叫法**：界面、导航、页头、首页功能卡、`index.html` 与 PWA manifest 的元描述统一写「心链」，不出现英文 Heartlink。`HeartlinkPage` / `useHeartlinkCatalog` / `/heartlink` 这些是代码标识符与路由，不是给读者看的文案，保持不变。同一页的三条 return 分支必须用同一份文案，否则早返回时会看到标题变样。
 
 **`NeedSource` 的 `title` 参数**（`src/features/library/LibraryPage.tsx`）：
 

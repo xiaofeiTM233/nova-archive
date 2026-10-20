@@ -19,7 +19,7 @@ export default defineConfig({
         name: '星塔旅人 剧情档案',
         short_name: '星塔档案',
         description:
-          '星塔旅人（Stella Sora）粉丝剧情阅读器与 Heartlink 短信模拟器。软件不内置任何游戏数据，数据完全外置。',
+          '星塔旅人（Stella Sora）粉丝剧情阅读器与心链短信模拟器。软件不内置任何游戏数据，数据完全外置。',
         lang: 'zh-CN',
         dir: 'ltr',
         theme_color: '#0b0e1a',

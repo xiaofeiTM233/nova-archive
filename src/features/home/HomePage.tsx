@@ -7,7 +7,7 @@ import { useDataSourceStore } from '@/core/store/dataSourceStore'
 const FEATURES = [
   { to: '/library', title: '剧情档案库', desc: '主线 / 角色个人剧情 / 活动 / 秘闻 / 委托对话等 9 大类目录浏览。', phase: 'Phase 1' },
   { to: '/reader', title: '剧情阅读器', desc: '打字机台词、标题卡、场景卡、选项分支与回放。', phase: 'Phase 1' },
-  { to: '/heartlink', title: 'Heartlink 短信', desc: '高度还原游戏内手机心链界面，pm 剧本的短信视图。', phase: 'Phase 2' },
+  { to: '/heartlink', title: '心链', desc: '高度还原游戏内手机短信界面，pm 剧本的短信视图。', phase: 'Phase 2' },
   { to: '/search', title: '全文检索', desc: '句级检索，命中任意台词可直接跳转回放。', phase: 'Phase 3' },
 ] as const
 
@@ -17,7 +17,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
-      <PageBanner title="首页" description="纯文本剧情站：主线全章节拓扑、分支抉择回放与 Heartlink 短信模拟。" />
+      <PageBanner title="首页" description="纯文本剧情站：主线全章节拓扑、分支抉择回放与心链短信模拟。" />
 
       <GamePanel className="p-6">
         <h2 className="text-2xl font-semibold tracking-wide text-ss-ink">

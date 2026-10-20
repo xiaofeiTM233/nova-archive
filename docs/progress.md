@@ -45,6 +45,13 @@
   ⚠️ Service Worker 必须由 `src/main.tsx` **调用** `registerSW({ immediate: true })` 才会注册；早先只写了 `import 'virtual:pwa-register'`（空引用），被 tree-shaking 删掉，导致 `dist/sw.js` 生成了却从未注册、所有运行时缓存静默失效。
 - 文档六件套（见 [`README.md`](./README.md)）。
 
+### 设置页重写（推翻旧双列卡片）
+- 结构改为「分区导航 + 单面板」：五分区 `source / reading / font / storage / about`，`≥lg` 左侧竖排斜切旗标、`<lg` 顶部横排胶囊（规格见 [`ui-spec.md`](./ui-spec.md) §12.12）。旧实现把六件事塞进一张「数据源」卡、窄屏堆叠无边界，已整体重写，不复用旧 `SettingsCard` / `ListBox` / `InfoRow`。
+- 私有原语 `src/features/settings/ui.tsx`（`Set` 前缀 16 个）+ `hooks.ts`（`useTransientNotice`，success/info 3.2s 自动消失、error 常驻；独立成文件避开 `react-refresh/only-export-components`）。
+- 破坏性操作一律行内二次确认（断开 / 移除源 / 三档清理），`Esc` 取消；异步动作统一过 `runTask(label, fn)`，成功失败都有 `SetNotice` 反馈，`busyRef` 同步闸门防连点。
+- 新增能力：数据源「重新加载」（`useDataSourceStore.reconnect()`）、缓存统计与三档清理（`cacheStats()` / `cacheClearSource()` / `cacheClearAll()`，`src/core/data/cache.ts`）、字体加载页内自检（`document.fonts.check` 轮询）、数据包能力与诊断集中展示。
+- 行为变更：`dataSourceStore.activate()` 失败由**静默吞掉**改为置 `status:'error'` 并**抛出**，调用方必须 `.catch()`（`SourceAutoLoader` / `AppShell` 已补）。
+
 ## 3. 风险登记
 
 | # | 风险 | 应对 / 现状 |
@@ -84,6 +91,7 @@
 | P3 | `sp` 是否应从线路图隐藏（A15） |
 | P3 | 检索多语言分词等进阶 |
 | P3 | 游戏字体接入（等待用户提供） |
+| P3 | 设置页在真实浏览器中的视觉终检（本机无 bsk 浏览器，只做了 SSR 文本断言 + tsc/lint/build） |
 
 ---
 
@@ -184,6 +192,7 @@
 | E3 | 数据模型要可见、不混乱（写清楚） | ✅（[`data-model.md`](./data-model.md) §4.11） |
 | E4 | 全量需求提取与归档 | ✅（本文 §6 + [`archive/user-prompts.md`](./archive/user-prompts.md)） |
 | E5 | 严格遵循 plan 与用户指定的参考设计，不得丢上下文乱做 | ✅（归档即为此约束） |
+| E6 | 设置页不合理、难用，需优化重构，不参考原组件全部重写 | ✅（分区导航 + 单面板，见本文 §2「设置页重写」与 [`ui-spec.md`](./ui-spec.md) §12.12） |
 
 ### F. 早期会话（设计定稿阶段，汇总自 archive/plan.md §0-§8 / data-model.md）
 

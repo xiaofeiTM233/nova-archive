@@ -374,7 +374,7 @@ PageBanner({
 | `/graph` 线路图 | `GraphPage.tsx` | 同上，未改；顶部图例说明行已删除（见 §12.9） |
 | `/search` 搜索 | `SearchPage.tsx` | `NeedSource` 传 `title={pageTitle('/search')}` |
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
-| `/settings` 设置 | `SettingsPage.tsx` | 无早返回；双列分组卡片布局（见 §12.12） |
+| `/settings` 设置 | `SettingsPage.tsx` | 无早返回；分区导航 + 单面板布局（见 §12.12） |
 
 **全项目只有「心链」一个叫法**：界面、导航、页头、首页功能卡、`index.html` 与 PWA manifest 的元描述统一写「心链」，不出现英文 Heartlink。`HeartlinkPage` / `useHeartlinkCatalog` / `/heartlink` 这些是代码标识符与路由，不是给读者看的文案，保持不变。同一页的三条 return 分支必须用同一份文案，否则早返回时会看到标题变样。
 
@@ -456,102 +456,93 @@ export function pageTitle(to: NavRoute): string
 
 **验证方式（可复用）**：用 esbuild 把 9 个页面 SSR 成静态 HTML（`--bundle --platform=node --format=cjs --alias:@=./src`，必须带 alias，esbuild 不认 tsconfig 的 `@/*`），断言每页**第一个 `<h1>` 的文本 === `pageTitle(route)`**。取「第一个」而不是「唯一一个」，是因为风格页的组件样例本身也会渲染成 `<h1>`。
 
+### 12.12 设置页：分区导航 + 单面板
 
-### 12.12 设置页：双列分组卡片
+**旧方案（双列分组卡片）已被推翻**，理由记在下面「为什么换」。现行结构：
 
-**布局**：`PageBanner` 之下是一个两列栅格 —— `<div className="grid items-start gap-4 lg:grid-cols-2">`。
-窄屏单列堆叠，`lg`（1024px）以上分两列；`items-start` 让两列各自按内容高度收尾，
-不互相拉伸成等高（否则右列内容少时会被拉出大片空白）。
+```
+PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「未连接数据包」）
+└─ flex flex-col gap-4 lg:flex-row lg:items-start
+   ├─ 分区导航（aside）
+   └─ 单分区面板（唯一可见）
+```
 
-| 列 | 卡片 | 内容 |
-|---|---|---|
-| 左 | 数据源 | 内置数据源列表 / 远程数据源表单与已保存列表 / 本地数据包 / 加载与错误提示 / 断开当前数据源 |
-| 右 | 阅读偏好 | 主角名、主角性别、魔术字开关（字号 / 去换行）、MiSans 镜像源 |
-| 右 | 数据包信息 | 名称与版本、包 ID、能力列表、来源声明（仅 `manifest !== null` 时出现） |
+#### 分区
 
-**为什么把三种接入方式并进一张「数据源」卡**：旧版把它们拆成「内置数据源」「远程数据源」「本地数据包」
-三张卡，中间还夹着阅读偏好与字体，于是「添一个数据源」这件事被切成三段、隔着两屏，
-而三张卡的视觉权重完全相同——看不出它们其实是同一件事的三种入口。合并后左列就是「数据源」一件事，
-右列是「阅读体验」一组，页面被切成左右两个语义区。
+五个分区，一次只显示一个。图标 + 名称，顺序固定：
 
-**为什么把字体并进「阅读偏好」卡**：MiSans 镜像源是**阅读体验**的一个子项（它只影响粗体字形），
-单独成卡会让那张卡里只有一个下拉框、四周全是留白。现在它是「阅读偏好」卡里最后一个
-`Field orientation="horizontal"`，用 `FieldSeparator` 与上面的开关隔开。
+| id | 名称 | 图标（lucide） | 内容 |
+| --- | --- | --- | --- |
+| `source` | 数据源 | `Database` | 当前连接、内置数据源、远程数据源、本地数据包 |
+| `reading` | 阅读偏好 | `SlidersHorizontal` | 主角名 / 主角性别、台词渲染开关 |
+| `font` | 字体 | `Type` | MiSans 镜像源、加载状态、CSS 地址 |
+| `storage` | 存储 | `HardDrive` | 缓存占用统计、三档清理 |
+| `about` | 数据包 | `Info` | 包身份、内容规模、能力、诊断 |
 
-**为什么是双列而不是左侧竖导航**：设置项总共只有 4 组，用竖导航（`SideTabs`）会为 4 个入口各开一屏，
-每屏只剩两三行，反而要来回点。双列让全部设置在一屏内同时可见，符合「设置页要一眼看全」的预期。
+**导航形态随断点变**（`lg` = 1024px）：
 
-**组件映射**（全部走 `src/components/ui/`，配色仍是游戏配色，遵循 D25 先例）：
+- `≥ lg`：左侧竖排，斜切旗标——外层 `[transform:skewX(-8deg)]`，内部文字反向 `skewX(8deg)` 摆正；选中项实心 `bg-ss-primary` 白字，未选中透明底 + `text-ss-ink-soft`，悬停 `bg-white/70`。
+- `< lg`：变为顶部横排胶囊，`overflow-x-auto` + `scrollbar-none`，`rounded-pill` 圆角，**不再斜切**。
 
-| 用途 | 组件 |
-|---|---|
-| 分组卡 | 私有 `SettingsCard` = `Card` + 卡头（图标色块 + `<h2>` + 右侧徽章）+ `CardContent className="px-4 py-4"` |
-| 卡头图标 | `lucide-react` 的 `Database` / `SlidersHorizontal` / `Package`，装在 `size-6 rounded-[7px] bg-white` 的方框里 |
-| 卡内小节标题 | 私有 `SectionLabel`（`text-xs font-semibold text-ss-ink-soft` + 前置 `h-3 w-0.5 rounded-pill bg-ss-primary/50` 小色条） |
-| 数据源列表 | 私有 `ListBox` = `<ul className="divide-y divide-ss-row-line overflow-hidden rounded-game border border-ss-card-border bg-ss-tint/40">`，行 `px-3 py-2.5` + `hover:bg-white/55` |
-| 文本输入 | `Input`（新增，规格对齐 `SelectTrigger`） |
-| 开关 | `Switch`（新增，Radix） |
-| 表单行 | `Field` / `FieldLabel` / `FieldContent` / `FieldSeparator` / `FieldError`（新增） |
-| 状态徽章 | `Badge variant="cyan"`（已连接、当前源名）/ `variant="outline"`（未连接、版本号、能力项） |
-| 性别选择 | `ToggleGroup`（沿用旧版） |
-| 镜像源 | `Select`（沿用旧版） |
+**为什么换**：旧的双列卡片把「当前连接 / 内置源 / 远程 URL 表单 / 已保存列表 / 本地文件夹 / 断开」六件事全塞进一张卡，读者要在一列里从上找到下才知道自己在哪一步；窄屏两列堆叠后「数据源」和「阅读偏好」的边界直接消失。分区导航把每个时刻可见的面积压到一屏以内，且窄屏只需横滑一条胶囊就能切区，语义不丢。
 
-**不再使用 `GamePanel` / `GamePanelHeader`**：旧版 6 个面板都用 `GamePanelHeader`，
-但其中 4 个的表头里只有一个标题，白白吃掉 `py-2.5` + `border-b` 共约 41px；
-现在卡头只有一行、且带图标与右对齐徽章，同样高度装下了更多信息。
+#### 面板内容约定
 
-**开关一律用 `Switch`，不用原生 checkbox**：旧版两个魔术字开关是 `<input type="checkbox" className="size-4 accent-ss-primary">`，
-与同一张卡里的 `ToggleGroup` 性别选择是两套控件语言（一个是浏览器画的方框，一个是游戏风胶囊）。
-现在开关走 `Switch`、单选走 `ToggleGroup`，都是「胶囊 + 品牌色」，一套语言。
+每个面板由若干个 `SetSection` 竖排组成，节与节间距 `gap-3`（内层 `space-y-3`）。**不允许再出现第二层并排卡片**——同一个面板内一律纵向堆叠，理由同上：并排会在窄屏退化成无边界的两坨。
 
-**输入框一律用 `Input`，不要手写 `<input>` class**：旧版远程 URL 输入框是 `bg-ss-deep`（深底），
-与主角名输入框的 `bg-ss-tint`（浅底）是两套底色，同页两种深度的输入框。现在统一为白底 + `border-input`。
+`SetSection` 的结构：顶部一条青色渐变分节条（`from-ss-cyan-soft to-ss-tint`，左侧图标 + 标题，右侧 `aside` 放状态标签），下方白色内容区。`flush` 为真时内容区不带内边距，供表格型列表使用。
 
-**列表行距统一 `px-3 py-2.5`**：旧版内置数据源列表是 `px-4 py-3`、远程数据源列表是 `py-2`，
-两段列表的行高不一致；现在两种列表都走 `ListBox`，行距只有一处定义。
+#### 行内原语（`src/features/settings/ui.tsx`）
 
-**远程数据源表单包 `<form onSubmit>`**：这样在输入框里直接回车就能连接，
-而不必移动鼠标去点「连接」按钮。提交时先 `e.preventDefault()`，再做与按钮 `onClick` 完全相同的动作。
-URL 输入框与「连接」按钮同一行（`flex` + 按钮 `shrink-0`），备注名单独占下面一行——
-旧版把两个输入框上下排、按钮钉在第二行末尾，两个框长短不一反而更乱。
+全部 `Set` 前缀，**只为设置页服务，不放进 `src/components/ui`**：
 
-**不引入 `FieldDescription`**：shadcn 官方 Field 家族带「字段下方一行灰色说明」，
-但本项目 §12.10 已判定「解释性说明文案一律删」，有了这个组件就等于给复活说明文案留了口子。
-`field.tsx` 只导出 `FieldGroup` / `Field` / `FieldLabel` / `FieldContent` / `FieldSeparator` / `FieldError` 六个，
-`FieldError` 是给错误信息用的（属于「功能状态提示」，§12.10 判据里保留），不是说明文案。
+| 组件 | 签名要点 |
+| --- | --- |
+| `SetSection` | `{icon, title, aside?, children, flush?, className?}` |
+| `SetGroupTitle` | `{children, hint?}` |
+| `SetRow` | `{label, hint?, htmlFor?, children, stacked?, divided?}` |
+| `SetSwitch` | `{checked, onCheckedChange, label}`，`role="switch"` |
+| `SetSegmented<T>` | `{value, options, onChange, ariaLabel}`，`role="radiogroup"` |
+| `SetButton` | `{variant: 'solid'|'outline'|'quiet'|'danger', icon?, loading?}` |
+| `SetIconButton` | `{icon, label, tone?}` |
+| `SetStatusPill` | `{status: 'idle'|'loading'|'ready'|'error'}` |
+| `SetTag` | `{tone: 'default'|'on'|'off'}` |
+| `SetListItem` / `SetList` | `{title, subtitle?, current?, actions?, leading?, onClick?}` |
+| `SetInput` | 白底 `h-9`，原生 input |
+| `SetSelect` | 原生 `<select>` + 自绘 `ChevronDown`，保留键盘与滚动选择 |
+| `SetNotice` | `{tone: 'info'|'success'|'warning'|'error', onDismiss?}` |
+| `SetConfirm` | `{question, confirmLabel, icon?, tone?, onConfirm, onCancel}` |
+| `SetMeter` | `{ratio}`，0..1 |
 
-**范围**：本节的改动只在 `src/features/settings/SettingsPage.tsx`，加上新增的四个 `src/components/ui/` 原语。
-不改 `AppShell` / `main` 容器宽度（§12.6 的边界），不改任何 store 字段与持久化 key。
+**新增自定义类必须登记 `src/lib/cn.ts`**（`extendTailwindMerge`）：目前登记了 `rounded:[pill,game,card,bubble,phone]`、`font-size:[10px,bubble]`、`shadow:[game,pop,bubble]`、`border-w:[phone-pad]`。未登记的 `rounded-*` / `text-*` / `shadow-*` 在 `cn()` 合并时不会被识别为同类，覆盖会静默失效。
 
-**第二轮美化（对照实机截图返工）**：第一版双列卡片虽然结构对了，但截图看下来仍「空、散、没重量」，四处返工：
+#### 交互规则
 
-1. **卡头从纯文字改成「图标色块 + 标题 + 右对齐徽章」**：原来 `<h2>` 孤零零悬在卡内容里，
-   四张卡之间只靠文字区分。现在每张卡有一个 `lucide` 图标（数据源 `Database`、阅读偏好 `SlidersHorizontal`、
-   数据包信息 `Package`）装在白底圆角小块里，卡头底色 `bg-ss-tint/70` 与正文区分开，右侧挂当前状态
-   （未连接 / 当前源名 / 版本号）——卡头一眼能答「这是什么、现在什么状态」。
-2. **数据源三种入口改回卡内竖排 + 各自 `ListBox`**：曾试过把内置/远程/本地排成三列横排以便横向比较，
-   但 1280px 下左列宽约 550px，三列每列不到 180px，输入框被压成一条、按钮换行，比竖排更挤。
-   现在竖排，每段用 `SectionLabel`（小色条 + 小字）打头，列表用 `ListBox` 统一盒子。
-3. **「已连接」从按钮变成 `Badge`**：旧版已连接项显示一个禁用态按钮，和右侧「切换 / 移除」长得一样，
-   分不清哪个是状态哪个是操作。现在状态是 `Badge`、操作是 `Button`，形状不同类。
-   「移除」也从 `variant="danger"`（红描边框）降为 `ghost` + `text-ss-danger`——移除是低频危险操作，
-   不该在每一行都抢红框。
-4. **断开数据源从裸按钮改成整行条**：`Unplug` 图标 + `font-mono` 的源 ID + 右侧 `variant="danger"` 按钮，
-   放在 `FieldSeparator` 之下。旧版这个按钮直接吊在「本地数据包」按钮组后面，看起来像是本地包的一部分。
+1. **破坏性操作一律行内二次确认**（`SetConfirm`），不用 `window.confirm`：断开数据源、移除已保存源、三档清理。确认钮自动聚焦，`Esc` 取消。
+2. **操作必须有结果反馈**：每个异步动作经 `runTask(label, fn)` 包装，成功 `setNotice('success', label + '成功')`，失败 `setNotice('error', label + '失败：' + msg)`。`useTransientNotice` 只让 success / info 在 3.2s 后自动消失，**error 常驻**直到用户关掉或下一次操作——失败信息一闪而过等于没提示。
+3. **动作互斥**：`runTask` 用 `busyRef` 同步闸门 + `busy` 状态做按钮 loading，防止连点重复发起。
+4. **表单回车即提交**：远程地址用 `<form onSubmit>` 而不是按钮 `onClick`，成功后清空输入框。
+5. **按钮文案用「动词 + 对象」**：`清理缓存` / `清空缓存` / `清空进度`，而不是三个都叫「清理」——低视力或读屏时，三个「清理」无法区分。
 
-**卡片底色与阴影**：`Card` 本身是 `bg-ss-card/85`（85% 白），叠在深蓝页背景上会透出底色、四张卡看起来"发灰"。
-`SettingsCard` 覆写为 `bg-white/95` + `shadow-[0_6px_24px_rgb(23_52_111_/_0.10)]`：
-卡是实心白、阴影比 `shadow-game` 更软更散，卡片从背景里"浮起来"而不是"贴上去"。
-卡头再叠一层 `bg-ss-tint/70`，与正文形成两级明度差。
+#### 状态展示口径
 
-**验证方式**：`npm run build` + `npx eslint .` 零错误；`dist/assets/index-*.css` 里用 Node `includes()`
-确认 `data-state=checked`、`grid-cols-2`、`border-input`、`divide-ss-row-line`、`bg-ss-tint\/40` 等类已生成（Tailwind v4 对
-`::after` 变体输出单冒号，勿用 PowerShell 转义判定；`bg-ss-tint/40` 在产物里被转义成 `bg-ss-tint\/40`）。
+- **数据源**：未连接显示 `SetStatusPill idle` + 「尚未连接数据包。」；就绪显示包名、数据源名、`v{version} · schema {schemaVersion}`；错误时直接把 store 的 `error` 原文放进 `SetNotice tone="error"`，不二次包装。
+- **缓存统计**：`cacheStats()` 统计 `kv / stories / search / total / approxBytes`；占用条以 256 MiB 为满格（`METER_SCALE_BYTES`）；容量数字用 `grid grid-cols-3` 排，避免数字换位数把下一项挤走。
+- **字体**：用 `document.fonts.check('700 16px MiSans')` 轮询判定（最多 16 次 × 500ms），三态标签 `已加载` / `系统字体` / `检测中`；判定失败给 `SetNotice tone="warning"`，并回显实际请求的 CSS 地址。
+- **数据包**：`capabilities` 九项逐条列出，缺项同时写出「缺了会怎样」（这是**功能状态**，不是解释性说明，按 §12.10 保留）。
 
-**界面实测（Edge `--headless=new`）**：静态截图覆盖 500 / 1024 / 1100 / 1280 / 1600 五个宽度，
-确认 500px 单列堆叠、1024px 起双列、`lg` 断点处无横向滚动、右列短卡不被拉高。
-**需要交互才出现的分支（已连接徽章、数据包信息卡、错误提示）用 CDP 驱动**：
-`msedge --headless=new --remote-debugging-port=9333 --user-data-dir=<临时目录>`，再用 Node 内置 `WebSocket`
-连 `webSocketDebuggerUrl`，`Runtime.evaluate` 点「连接」按钮、`Page.captureScreenshot` 出图。
-**注意**：连接一个不可达 URL（如 `http://127.0.0.1:59999`）会卡在 fetch 上，
-`--virtual-time-budget` 无法打断它，脚本必须自己带超时，否则整条命令会挂到天荒地老。
+#### 与 §12.10 的关系
+
+设置页属于 §12.10 清理最重的一页。重构后**仍然禁止**的：banner 描述、「仅预置地址，数据本身仍完全外置」、「粗体族用游戏同款 MiSans，按需从 CDN 加载」、镜像源底部整段说明、`==SEXn==` / `<size=N>` / `==RT==` 等占位符附注、「主角名（替换 ==PLAYER_NAME== 占位符）」的括号部分。
+
+本轮新增的边界判断：`SetRow` 的 `hint` 只允许写**字段用途**（如「留空则显示默认名」），不允许写**为什么这样设计**。能力缺失时写「缺了会怎样」算功能状态，允许。
+
+#### 验证方式
+
+设置页没有路由级 SSR 断言可借（§12.11 那套只验标题），改为把五个面板分别 SSR 成静态 HTML 检查文本结构：
+
+```bash
+npx esbuild verify-tmp/entry.tsx --bundle --platform=node --format=cjs --alias:@=./src --outfile=verify-tmp/out.cjs
+```
+
+**踩坑**：esbuild 不读 tsconfig 的 `@/*`，必须显式 `--alias:@=./src`；另外 zustand 的 `useStore(selector)` 在 SSR 下拿到的是快照，`getState()` 与订阅结果可能不一致，所以面板断言只看**空态文本**是否齐全，不断言连接成功后的分支。

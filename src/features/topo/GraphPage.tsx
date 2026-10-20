@@ -13,7 +13,6 @@ import type { MainlineTopo } from '@/core/data/types'
 interface GraphMapEntry {
   key: string
   title: string
-  description: string
   load: (source: NonNullable<ReturnType<typeof useDataSourceStore.getState>['activeSource']>) => Promise<MainlineTopo | null>
 }
 
@@ -21,7 +20,6 @@ const GRAPH_MAPS: GraphMapEntry[] = [
   {
     key: 'mainline',
     title: '主线线路图',
-    description: '主线全章的关卡线路，按剧情内时间排布。',
     load: async (source) => (source.getMainlineTopo !== undefined ? ((await source.getMainlineTopo()) ?? null) : null),
   },
 ]
@@ -55,28 +53,21 @@ export function GraphPage() {
       <PageBanner title={entry?.title ?? '线路图'} />
       {entry === undefined ? (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">没有这个线路图（?map={mapKey}）。</GamePanel>
-      ) : (
-        <>
-          <p className="text-xs text-white/70">
-            {entry.description} 白卡 = 剧情，青卡 + 双剑 = 战斗，灰卡 = 无剧本存档；节点悬停看关卡详情。
-          </p>
-          {chapters.length === 0 ? (
-            <GamePanel className="p-6 text-sm text-ss-ink-soft">
-              {status !== 'ready' ? (
-                <NeedSource error={error} status={status} />
-              ) : (
-                '该线路图暂无数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。'
-              )}
-            </GamePanel>
+      ) : chapters.length === 0 ? (
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">
+          {status !== 'ready' ? (
+            <NeedSource error={error} status={status} />
           ) : (
-            chapters.map((c) => (
-              <section key={c.chapter} className="space-y-2">
-                <SectionBar text={c.label + (c.name !== '' ? '《' + c.name + '》' : '')} className="self-start" />
-                <LineCanvas ch={c} onOpen={open} />
-              </section>
-            ))
+            '该线路图暂无数据（catalog/mainline-topo.json，需以 --data/--lang 重新构建）。'
           )}
-        </>
+        </GamePanel>
+      ) : (
+        chapters.map((c) => (
+          <section key={c.chapter} className="space-y-2">
+            <SectionBar text={c.label + (c.name !== '' ? '《' + c.name + '》' : '')} className="self-start" />
+            <LineCanvas ch={c} onOpen={open} />
+          </section>
+        ))
       )}
     </div>
   )

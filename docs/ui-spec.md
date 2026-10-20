@@ -372,7 +372,7 @@ PageBanner({
 | `/reader` 阅读器 | `ReaderPage.tsx` | 三条早返回全部包 `<div class="space-y-4">` + `PageBanner`；标题优先用篇目名 |
 | 心链 | `HeartlinkPage.tsx` | 空会话分支带 banner；电源键挪进 `actions` 槽 |
 | `/mainline` 主线 | `MainlinePage.tsx` | 本就始终渲染（`chapters.length === 0` 分支在 banner 之后），未改 |
-| `/graph` 线路图 | `GraphPage.tsx` | 同上，未改 |
+| `/graph` 线路图 | `GraphPage.tsx` | 同上，未改；顶部图例说明行已删除（见 §12.9） |
 | `/search` 检索 | `SearchPage.tsx` | `NeedSource` 传 `title="全文检索"` |
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
 | `/settings` 设置 | `SettingsPage.tsx` | 无早返回 |
@@ -388,4 +388,12 @@ NeedSource({ error, status, title }: { error: string | null; status: string; tit
 传了 `title` 就在外层包 `space-y-4` 并渲染 `<PageBanner title={title} />`；不传则保持原来的单节点 `GamePanel`。**这个可选性是有意的**：`MainlinePage` / `GraphPage` 自己已经在页面级渲染了 banner，若它们的 `NeedSource` 再画一条就会出现双标题——所以那两处保持不传。
 
 **`PageBanner` 与页面内容的间距由页面自己给**：banner 组件本身不带下外边距，页面统一用 `space-y-4` 容器包裹，避免和页面内已有的 `space-y-*` 叠加。
+
+### 12.9 线路图页不写图例与数据来源说明
+
+`/graph` 顶部原先有一行灰字：「主线全章的关卡线路，按剧情内时间排布。白卡 = 剧情，青卡 + 双剑 = 战斗，灰卡 = 无剧本存档；节点悬停看关卡详情。」**已整行移除**，页面只剩 `PageBanner` + 各章线路。
+
+**为什么删**：卡片配色、战斗双剑图标、悬停出详情这三件事都是图本身的语言，读者看一眼节点就懂，写出来是把视觉信息再翻译成句子。而且「按剧情内时间排布」这类描述在数据变化后容易和实际不符——它描述的是实现方式，不是读者要的结论。
+
+`GraphMapEntry` 随之去掉 `description` 字段（原来只有这一处渲染它，留着就是死字段）；页面分支也从 `entry === undefined ? … : <>…</>` 收成 `entry === undefined ? … : chapters.length === 0 ? … : …` 的三元链，少一层空壳 Fragment。
 

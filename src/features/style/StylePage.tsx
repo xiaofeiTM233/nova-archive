@@ -2,6 +2,7 @@
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { pageTitle } from '@/app/nav-items'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
@@ -25,7 +26,7 @@ export function StylePage() {
   const [picked, setPicked] = useState<number | null>(null)
   return (
     <div className="space-y-6">
-      <PageBanner title="风格预览" />
+      <PageBanner title={pageTitle('/style')} />
       <div className="flex flex-wrap gap-2">
         <PillTabs
           items={[

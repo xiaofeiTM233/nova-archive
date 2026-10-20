@@ -2,6 +2,7 @@
 
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { pageTitle } from '@/app/nav-items'
 import { useCollectionTree } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 
@@ -23,12 +24,12 @@ export function LibraryPage() {
   const { collections, isLoading } = useCollectionTree()
 
   if (status !== 'ready') {
-    return <NeedSource error={error} status={status} title="档案库" />
+    return <NeedSource error={error} status={status} title={pageTitle('/library')} />
   }
 
   return (
     <div className="space-y-4">
-      <PageBanner title="档案库" />
+      <PageBanner title={pageTitle('/library')} />
       {isLoading && <p className="text-sm text-ss-ink-soft">加载中…</p>}
       {collections.map((c) => (
         <GamePanel key={c.id}>

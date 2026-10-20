@@ -368,12 +368,12 @@ PageBanner({
 | 页面 | 位置 | 早返回处理方式 |
 |---|---|---|
 | `/` 首页 | `HomePage.tsx` | 无早返回；hero 面板标题降为 `<h2>`，全页仅一个 `<h1>` |
-| `/library` 档案库 | `LibraryPage.tsx` | `NeedSource` 传 `title="档案库"` |
-| `/reader` 阅读器 | `ReaderPage.tsx` | 三条早返回全部包 `<div class="space-y-4">` + `PageBanner`；标题优先用篇目名 |
+| `/library` 档案库 | `LibraryPage.tsx` | `NeedSource` 传 `title={pageTitle('/library')}` |
+| `/reader` 阅读器 | `ReaderPage.tsx` | 三条早返回全部包 `<div class="space-y-4">` + `PageBanner`；标题固定「阅读器」，篇目名在「剧情信息」卡片内 |
 | 心链 | `HeartlinkPage.tsx` | 空会话分支带 banner；电源键挪进 `actions` 槽 |
 | `/mainline` 主线 | `MainlinePage.tsx` | 本就始终渲染（`chapters.length === 0` 分支在 banner 之后），未改 |
 | `/graph` 线路图 | `GraphPage.tsx` | 同上，未改；顶部图例说明行已删除（见 §12.9） |
-| `/search` 检索 | `SearchPage.tsx` | `NeedSource` 传 `title="全文检索"` |
+| `/search` 搜索 | `SearchPage.tsx` | `NeedSource` 传 `title={pageTitle('/search')}` |
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
 | `/settings` 设置 | `SettingsPage.tsx` | 无早返回 |
 
@@ -423,4 +423,36 @@ NeedSource({ error, status, title }: { error: string | null; status: string; tit
 - `BuiltinSource` 的 `note` 字段删除（`src/core/data/builtin-sources.ts`）——它只用于显示「npm run serve:data 提供的 story-data（596 篇剧本）」，唯一消费者消失后成死字段。
 
 **唯一保留的异常**：`src/core/data/sources/index.ts:162` 的 `catalog/mainline-topo.json` 是真实请求路径（`fetchJsonCached`），不是文案。
+
+### 12.11 页首标题必须等于顶栏 tab 标签
+
+**规则**：`PageBanner` 的 `title` 就是这个页面在顶栏那个 tab 的文字，**一个页面只有一个名字**。不允许各页面自拟（此前出现过的「设置 · 数据源」「全文检索」「剧情阅读器」「主线剧情」「风格预览」「主线线路图」全部废弃）。
+
+**实现：不手抄字符串，从导航表派生**（`src/app/nav-items.ts`）：
+
+```ts
+export const NAV_ITEMS = [ … ] as const satisfies readonly NavItemDef[]
+export type NavRoute = (typeof NAV_ITEMS)[number]['to']
+export function pageTitle(to: NavRoute): string
+```
+
+页面写 `<PageBanner title={pageTitle('/settings')} />`。这样有三个好处：
+
+1. **单一真源**——改顶栏标签，页首自动跟着改，不会脱钩；
+2. **编译期校验**——参数是 `NavRoute` 联合，写错路由（如 `'/setting'`）直接报 TS 错误；
+3. **9 页天然一致**——不需要靠人记住"今天 tab 到底叫搜索还是检索"。
+
+`NAV_ITEMS` 加了 `as const` 后有个陷阱：`as const` 让**缺省键**的成员（如 `keepOnTablet` 未写的 `mainline`）变成没有该属性的字面量类型，直接 `NAV_ITEMS.filter(i => i.keepOnTablet === true)` 会报「属性不存在」。解法是先收宽：`const ALL_ITEMS: readonly NavItemDef[] = NAV_ITEMS`，再用 `ALL_ITEMS` 切 `LG_SLOT` / `MD_SLOT`。
+
+**阅读器页的例外处理**：标题固定「阅读器」（不能显示篇目名，否则同一页的标题会随所读篇目变），篇目名移到「剧情信息」卡片内的 `<Kv k="篇目名" …/>` 单独一行。
+
+**`pageTitle` 不是「标题装饰」**：`StylePage` 里还有一处 `<PageBanner title="主线剧情" />`，那是**组件样例展示**（演示 banner 长什么样），不是页面 banner，不能改成 `pageTitle('/mainline')`。
+
+**首页功能卡也走同一真源**：`FEATURES` 原来各写一份标题（`剧情档案库` / `剧情阅读器` / `全文检索`），与顶栏「档案库 / 阅读器 / 搜索」不一致。现在数组只留 `to` 与 `phase`，卡片标题渲染 `pageTitle(f.to)`；`to` 的类型是 `NavRoute`，写了不存在的路由会编译失败。
+
+保留在其它位置、**不算违规**的三处：
+
+- `src/features/library/LibraryPage.tsx` 的 `COLLECTION_KIND` 标签表里有 `mainline: '主线剧情'`——那是**档案分类名**（主线/角色个人剧情/活动剧情…），不是页面标题；
+- `StylePage` 里 `<PageBanner title="主线剧情" />` 是组件样例；
+- `index.html` 与 PWA manifest 的 `description` 里「星塔旅人粉丝剧情阅读器与心链短信模拟器」是**软件自述**，把软件称作"剧情阅读器"，与页面标题无关。
 

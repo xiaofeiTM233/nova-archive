@@ -4,6 +4,7 @@ import { useQueries } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { pageTitle } from '@/app/nav-items'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble, ChatAvatar } from '@/core/ui/primitives/chat-bubble'
@@ -114,12 +115,12 @@ export function HeartlinkPage() {
     return allTopics[cur + 1] ?? null
   }, [allTopics, topic, chapter])
 
-  if (status !== 'ready') return <NeedSource error={error} status={status} title="心链" />
+  if (status !== 'ready') return <NeedSource error={error} status={status} title={pageTitle('/heartlink')} />
 
   if (conversations.length === 0) {
     return (
       <div className="space-y-4">
-        <PageBanner title="心链" />
+        <PageBanner title={pageTitle('/heartlink')} />
         <GamePanel className="p-6 text-sm text-ss-ink-soft">
           当前数据包中没有短信篇目。
         </GamePanel>
@@ -132,7 +133,7 @@ export function HeartlinkPage() {
   return (
     <div className="space-y-4">
       <PageBanner
-        title="心链"
+        title={pageTitle('/heartlink')}
         actions={
           /* 手机界面旁的电源键（实机样式）：点击关闭手机、返回首页 */
           <button

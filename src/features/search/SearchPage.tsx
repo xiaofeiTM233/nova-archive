@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { pageTitle } from '@/app/nav-items'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -147,11 +148,11 @@ export function SearchPage() {
     [index, query, filters],
   )
 
-  if (status !== 'ready') return <NeedSource error={error} status={status} title="全文检索" />
+  if (status !== 'ready') return <NeedSource error={error} status={status} title={pageTitle('/search')} />
 
   return (
     <div className="space-y-4">
-      <PageBanner title="全文检索" />
+      <PageBanner title={pageTitle('/search')} />
       <GamePanel className="p-4">
         {/* 查询输入 */}
         <div className="flex items-center gap-2">

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { pageTitle } from '@/app/nav-items'
 import { SectionBar } from '@/core/ui/primitives/story-card'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
@@ -12,14 +13,12 @@ import type { MainlineTopo } from '@/core/data/types'
 /** 线路图注册表：每个图一个独立页面（?map=key）。主线是其中一图，将来活动图在此登记。 */
 interface GraphMapEntry {
   key: string
-  title: string
   load: (source: NonNullable<ReturnType<typeof useDataSourceStore.getState>['activeSource']>) => Promise<MainlineTopo | null>
 }
 
 const GRAPH_MAPS: GraphMapEntry[] = [
   {
     key: 'mainline',
-    title: '主线线路图',
     load: async (source) => (source.getMainlineTopo !== undefined ? ((await source.getMainlineTopo()) ?? null) : null),
   },
 ]
@@ -50,7 +49,7 @@ export function GraphPage() {
 
   return (
     <div className="space-y-5">
-      <PageBanner title={entry?.title ?? '线路图'} />
+      <PageBanner title={pageTitle('/graph')} />
       {entry === undefined ? (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">没有这个线路图（?map={mapKey}）。</GamePanel>
       ) : chapters.length === 0 ? (

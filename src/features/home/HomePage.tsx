@@ -2,14 +2,20 @@
 
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { pageTitle, type NavRoute } from '@/app/nav-items'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 
-const FEATURES = [
-  { to: '/library', title: '剧情档案库', phase: 'Phase 1' },
-  { to: '/reader', title: '剧情阅读器', phase: 'Phase 1' },
-  { to: '/heartlink', title: '心链', phase: 'Phase 2' },
-  { to: '/search', title: '全文检索', phase: 'Phase 3' },
-] as const
+/**
+ * 首页功能入口卡。标题不在这里写死——直接取该路由在顶栏的 tab 标签：
+ * 否则会出现首页叫「剧情阅读器」、顶栏与页首叫「阅读器」的一页两名
+ * （见 docs/ui-spec.md §12.11）。
+ */
+const FEATURES: readonly { to: NavRoute; phase: string }[] = [
+  { to: '/library', phase: 'Phase 1' },
+  { to: '/reader', phase: 'Phase 1' },
+  { to: '/heartlink', phase: 'Phase 2' },
+  { to: '/search', phase: 'Phase 3' },
+]
 
 export function HomePage() {
   const manifest = useDataSourceStore((s) => s.manifest)
@@ -17,7 +23,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
-      <PageBanner title="首页" />
+      <PageBanner title={pageTitle('/')} />
 
       <GamePanel className="p-6">
         <h2 className="text-2xl font-semibold tracking-wide text-ss-ink">
@@ -55,7 +61,7 @@ export function HomePage() {
           <Link key={f.to} to={f.to} className="group">
             <GamePanel className="h-full p-4 transition-colors group-hover:border-ss-primary">
               <div className="flex items-baseline justify-between">
-                <h3 className="text-sm font-medium text-ss-ink">{f.title}</h3>
+                <h3 className="text-sm font-medium text-ss-ink">{pageTitle(f.to)}</h3>
                 <span className="text-xs text-ss-ink-faint">{f.phase}</span>
               </div>
             </GamePanel>

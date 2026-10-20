@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
+import { pageTitle } from '@/app/nav-items'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useSexWordsSync, useSpeakers, useStory, useStoryIndex } from '@/features/library/useLibrary'
@@ -180,11 +181,11 @@ export function ReaderPage() {
     [ft, jumpToBeat],
   )
 
-  if (status !== 'ready') return <NeedSource error={error} status={status} title="剧情阅读器" />
+  if (status !== 'ready') return <NeedSource error={error} status={status} title={pageTitle('/reader')} />
   if (storyQuery.error !== null) {
     return (
       <div className="space-y-4">
-        <PageBanner title={story?.title || ref?.title || '剧情阅读器'} />
+        <PageBanner title={pageTitle('/reader')} />
         <GamePanel className="p-6">
           <p className="text-sm font-bold text-ss-danger">篇目加载失败</p>
           <pre className="mt-2 whitespace-pre-wrap rounded-card bg-ss-tint p-3 font-mono text-xs text-ss-ink">
@@ -197,14 +198,14 @@ export function ReaderPage() {
   if (ref === null) {
     return (
       <div className="space-y-4">
-        <PageBanner title="剧情阅读器" />
+        <PageBanner title={pageTitle('/reader')} />
         <GamePanel className="p-6 text-sm text-ss-ink-soft">未选择篇目，请从档案库进入。</GamePanel>
       </div>
     )
   }
   return (
     <div className="space-y-4">
-      <PageBanner title={story?.title || ref.title} />
+      <PageBanner title={pageTitle('/reader')} />
 
       {/* 卡片一：剧情信息（基本信息 + 官方概要） */}
       <Card className="overflow-hidden shadow-game">
@@ -212,6 +213,7 @@ export function ReaderPage() {
           <h2 className="text-sm font-bold text-ss-ink-strong">剧情信息</h2>
         </header>
         <div className="space-y-2 px-5 py-4 text-sm">
+          <Kv k="篇目名" v={story?.title || ref.title} />
           <div className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-3">
             <Kv k="剧本 ID" v={story?.id ?? ref.id} mono />
             {story?.meta?.episodeId !== undefined && <Kv k="集数代号" v={story.meta.episodeId} mono />}

@@ -258,3 +258,58 @@
 5. **`vite-plugin-pwa` 的 `urlPattern` 不能用引用外层变量的函数**：插件对函数做 `toString()` 后
    原样写进 `sw.js`，任何闭包变量在 SW 里都不存在（`ReferenceError` 被 workbox 吞掉，规则静默失效）。
    需要动态域名清单时用 `new RegExp(...)` 在构建期拼好。
+
+## 12. 全站外壳（产品自定，非游戏还原）
+
+前 11 节都是「跟游戏截图对齐」的还原规格；**外壳（顶栏 / 页脚）是产品自定件**，游戏里没有对应界面，
+故不受"不近似自创"约束，但要遵守 §1 的配色令牌与本文的通用密度原则。
+
+### 12.1 为什么改成外壳
+
+原顶栏把 9 个入口平铺成一行白底胶囊，问题有二：
+1. **视觉噪音**：9 个实心高亮块并排，主次不分，选中态被淹没。
+2. **窄屏失效**：`flex` 不换行，1024px 以下挤成一条，768px 以下溢出。
+
+### 12.2 断点分档（三档）
+
+| 档位 | 宽度 | 一级可见 | 收进 `⋯` | 收进 `☰` |
+|---|---|---|---|---|
+| lg | ≥1024px | 7 项全展开 | 风格 / 设置 | — |
+| md | 768–1023px | 4 项（首页/档案库/阅读器/心链） | 主线/线路图/搜索/风格/设置 | — |
+| sm | <768px | — | — | 全部 9 项 |
+
+- 槽位由 `src/app/nav-items.ts` 的 `LG_SLOT` / `MD_SLOT` 派生，**不是两份手写列表**：
+  `MD_SLOT.primary` 取 `tier === 'primary' && keepOnTablet === true`，两档并集都恰好等于全部 9 项。
+- 新增页面只需往 `NAV_ITEMS` 加一条并标 `tier`（平板是否常驻再加 `keepOnTablet`），两档自动跟随。
+
+### 12.3 选中态：底部青色下划线
+
+`after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-pill after:bg-ss-cyan`
+
+不用实心胶囊的理由：9 项并排时每块都是高饱和底，眼睛无法定位"我在哪"；细下划线只占色不占地，
+与顶栏 `border-b` 形成同一条视觉基线。`inset-x-2` 让线比文字略窄，避免与相邻项粘成一条。
+
+### 12.4 三段式顶栏
+
+```
+[品牌区 border-r] [导航带 flex-1] [状态点 + ⋯]
+```
+
+- 品牌区 `Sparkle` + 「星塔档案 / NOVA ARCHIVE」，`border-r border-white/10` 与导航分组。
+- 导航带 `flex-1`，溢出菜单贴右，保证窄屏时先压缩导航间距而非顶破容器。
+- 状态点四态（`ready` 绿 / `loading` 琥珀 / `error` 红 / `idle` 灰），点击跳 `/settings`；
+  只作状态指示，不做数据源切换入口（切换在设置页）。
+- 顶栏 `sticky top-0 z-30`；溢出面板 `z-40`；移动抽屉 `z-40` —— **层级必须保持该次序**，
+  否则下拉面板会被 `main` 内的定位元素盖住。
+
+### 12.5 页脚
+
+`border-t border-white/10 px-4 py-3 text-center text-10px leading-relaxed text-white/45`
+
+非官方声明 + 版权归属，`sm` 以下自动隐藏中间的 `·` 分隔符避免折行成两截。
+
+### 12.6 边界
+
+本节的改动范围**只有 `src/app/AppShell.tsx`、`src/app/SiteNav.tsx`、`src/app/nav-items.ts`**。
+`main` 的 `mx-auto w-full max-w-6xl flex-1 px-4 py-6` 是页面内容的既定容器宽度
+（`GraphPage` 全宽画布依赖它），**不随外壳改版调整**；页面内部布局一律不在此节范围。

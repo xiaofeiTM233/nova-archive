@@ -29,8 +29,12 @@ interface DataSourceState {
 
   addRemote(url: string, name?: string): void
   removeRemote(url: string): void
+  /** 连接远程源；失败时抛出错误（同时写入 `error`/`status`，两处都可感知） */
   activateRemote(url: string, name?: string): Promise<void>
+  /** 激活任意数据源；成功返回 void，失败抛错——调用方据此给出操作反馈 */
   activate(source: DataSource): Promise<void>
+  /** 重拉当前数据源的 manifest（数据包更新后用），不清空已加载内容直到成功 */
+  reconnect(): Promise<void>
   deactivate(): void
   clearError(): void
   pushDiagnostics(items: Diagnostic[]): void
@@ -90,11 +94,23 @@ export const useDataSourceStore = create<DataSourceState>()(
           const manifest = await source.getManifest()
           set({ status: 'ready', manifest })
         } catch (err) {
-          set({
-            status: 'error',
-            error: err instanceof Error ? err.message : String(err),
-            activeSource: null,
-          })
+          const message = err instanceof Error ? err.message : String(err)
+          set({ status: 'error', error: message, activeSource: null })
+          // 向上抛：设置页等调用方要能给出「连接失败」的反馈，而不是只留一行静态错误
+          throw new Error(message, { cause: err })
+        }
+      },
+
+      async reconnect() {
+        const current = get().activeSource
+        if (current === null) throw new Error('当前没有已连接的数据源')
+        try {
+          const manifest = await current.getManifest()
+          set({ status: 'ready', manifest, error: null })
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          set({ status: 'error', error: message })
+          throw new Error(message, { cause: err })
         }
       },
 

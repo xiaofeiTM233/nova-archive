@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react'
+import { useEffect } from 'react'
 
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 
@@ -11,7 +11,10 @@ export function SourceAutoLoader() {
   useEffect(() => {
     if (activeSource !== null) return
     const last = remoteSources[remoteSources.length - 1]
-    if (last !== undefined) void activateRemote(last.url, last.name)
+    if (last !== undefined) {
+      // 失败静默：错误已写入 store，各页面会渲染具体原因；这里不能留未处理的 rejection
+      void activateRemote(last.url, last.name).catch(() => {})
+    }
   }, [remoteSources, activeSource, activateRemote])
 
   return null

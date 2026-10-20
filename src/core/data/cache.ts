@@ -91,3 +91,91 @@ export async function cacheClearSource(sourceId: string): Promise<void> {
   await search.delete(sourceId)
   await tx.done
 }
+
+/* ------------------------------------------------------------------ */
+/* 缓存统计与清理（设置页「存储」分区使用）                              */
+/* ------------------------------------------------------------------ */
+
+export interface CacheStats {
+  /** 键值区条目数（manifest / collections / speakers…） */
+  kv: number
+  /** 已缓存篇目数 */
+  stories: number
+  /** 已缓存检索索引数（每数据源一份） */
+  search: number
+  /** 合计条目数 */
+  total: number
+  /** 粗估字节数（`JSON.stringify` 计，结构化克隆的大小无法精确获取） */
+  approxBytes: number
+}
+
+function approxBytesOf(value: unknown): number {
+  try {
+    const text = JSON.stringify(value)
+    // 中文字符按 UTF-8 3 字节算，比 `text.length`（UTF-16 码元）更接近实际
+    if (text === undefined) return 0
+    let bytes = 0
+    for (const ch of text) {
+      const code = ch.codePointAt(0) ?? 0
+      bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+    }
+    return bytes
+  } catch {
+    return 0
+  }
+}
+
+/** 统计 IndexedDB 里已缓存的数据量；数据库打不开（隐私模式等）时返回 null。 */
+export async function cacheStats(): Promise<CacheStats | null> {
+  try {
+    const db = await getDB()
+    const tx = db.transaction(['kv', 'stories', 'search'], 'readonly')
+    const kv = tx.objectStore('kv')
+    const stories = tx.objectStore('stories')
+    const search = tx.objectStore('search')
+    let bytes = 0
+    let kvCount = 0
+    let storyCount = 0
+    let searchCount = 0
+    let cursor = await kv.openCursor()
+    while (cursor) {
+      kvCount += 1
+      bytes += approxBytesOf(cursor.value)
+      cursor = await cursor.continue()
+    }
+    let sCursor = await stories.openCursor()
+    while (sCursor) {
+      storyCount += 1
+      bytes += approxBytesOf(sCursor.value)
+      sCursor = await sCursor.continue()
+    }
+    let qCursor = await search.openCursor()
+    while (qCursor) {
+      searchCount += 1
+      bytes += approxBytesOf(qCursor.value)
+      qCursor = await qCursor.continue()
+    }
+    await tx.done
+    return {
+      kv: kvCount,
+      stories: storyCount,
+      search: searchCount,
+      total: kvCount + storyCount + searchCount,
+      approxBytes: bytes,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** 清空全部缓存（三个 object store 一次事务）。不可逆。 */
+export async function cacheClearAll(): Promise<void> {
+  const db = await getDB()
+  const tx = db.transaction(['kv', 'stories', 'search'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('kv').clear(),
+    tx.objectStore('stories').clear(),
+    tx.objectStore('search').clear(),
+  ])
+  await tx.done
+}

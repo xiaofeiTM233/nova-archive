@@ -1,21 +1,72 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
-import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { pageTitle } from '@/app/nav-items'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  Field,
+  FieldContent,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+} from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
-import { MISANS_MIRRORS, type MiSansMirror } from '@/core/fonts/mirrors'
-import { useFontStore } from '@/core/store/fontStore'
-import { useReaderStore } from '@/core/store/readerStore'
 import {
   createFileMapSource,
   pickLocalDirectory,
   supportsDirectoryPicker,
 } from '@/core/data/sources'
+import { MISANS_MIRRORS, type MiSansMirror } from '@/core/fonts/mirrors'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { useFontStore } from '@/core/store/fontStore'
+import { useReaderStore } from '@/core/store/readerStore'
+import { PageBanner } from '@/core/ui/primitives/page-banner'
+
+/** 设置页的一张分组卡：标题行（可挂状态徽章）+ 紧凑正文，不再额外画一条表头分隔线。 */
+function SettingsCard(props: { title: string; badge?: ReactNode; children: ReactNode }) {
+  return (
+    <Card>
+      <CardContent className="px-5 py-4">
+        <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold tracking-wide text-ss-primary">{props.title}</h2>
+          {props.badge}
+        </div>
+        {props.children}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** 卡内小节标题（数据源卡里区分内置 / 远程 / 本地）。 */
+function SectionLabel(props: { children: ReactNode }) {
+  return (
+    <div className="text-xs font-semibold tracking-wide text-ss-ink-faint">{props.children}</div>
+  )
+}
+
+/** 数据包信息的键值行。 */
+function InfoRow(props: { k: string; v: string; mono?: boolean }) {
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className="w-14 shrink-0 text-xs text-ss-ink-faint">{props.k}</span>
+      <span
+        className={
+          props.mono === true
+            ? 'min-w-0 truncate font-mono text-xs text-ss-ink'
+            : 'min-w-0 text-sm text-ss-ink-soft'
+        }
+      >
+        {props.v}
+      </span>
+    </div>
+  )
+}
 
 export function SettingsPage() {
   const {
@@ -44,273 +95,291 @@ export function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const canDirectory = supportsDirectoryPicker()
+  const loading = status === 'loading'
 
   return (
     <div className="space-y-4">
       <PageBanner title={pageTitle('/settings')} />
 
-      <GamePanel>
-        <GamePanelHeader>
-          <GamePanelTitle>内置数据源</GamePanelTitle>
-        </GamePanelHeader>
-        <ul className="divide-y divide-ss-row-line">
-          {BUILTIN_SOURCES.map((b) => {
-            const active = activeSource?.id === `remote:${b.url}`
-            const saved = remoteSources.some((r) => r.url === b.url)
-            return (
-              <li key={b.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-ss-ink-strong">{b.name}</div>
-                  <div className="truncate text-xs text-ss-ink-faint">
-                    <span className="font-mono">{b.url}</span>
-                  </div>
-                </div>
-                {active ? (
-                  <span className="shrink-0 rounded-pill bg-ss-cyan-soft px-3 py-1 text-xs font-bold text-ss-cyan-deep">
-                    已连接
-                  </span>
-                ) : (
-                  <Button
-                    size="sm"
-                    disabled={status === 'loading'}
-                    onClick={() => void activateRemote(b.url, b.name)}
-                  >
-                    {saved ? '切换' : '连接'}
-                  </Button>
-                )}
-              </li>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {/* 左列：数据源（接入方式 + 当前连接状态 + 断开） */}
+        <SettingsCard
+          title="数据源"
+          badge={
+            activeSource === null ? (
+              <Badge variant="outline">未连接</Badge>
+            ) : (
+              <Badge variant="cyan" className="max-w-40 truncate">
+                {activeSource.name}
+              </Badge>
             )
-          })}
-        </ul>
-      </GamePanel>
-
-      <GamePanel>
-        <GamePanelHeader>
-          <GamePanelTitle>远程数据源</GamePanelTitle>
-        </GamePanelHeader>
-        <div className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              className="min-w-64 flex-1 rounded-game border border-ss-card-border bg-ss-deep px-3 py-2 text-sm text-ss-ink placeholder:text-ss-ink-faint"
-              placeholder="数据包根目录 URL（manifest.json 所在目录）"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-            <input
-              className="w-36 rounded-game border border-ss-card-border bg-ss-deep px-3 py-2 text-sm text-ss-ink placeholder:text-ss-ink-faint"
-              placeholder="备注名（可选）"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <Button
-              size="sm"
-              disabled={url.trim() === '' || status === 'loading'}
-              onClick={() => {
-                void activateRemote(url, name || undefined)
-                setUrl('')
-                setName('')
-              }}
-            >
-              连接
-            </Button>
-          </div>
-          {remoteSources.length > 0 && (
-            <ul className="divide-y divide-ss-card-border/60">
-              {remoteSources.map((r) => {
-                const active = activeSource?.id === `remote:${r.url}`
-                return (
-                  <li key={r.url} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <div className="min-w-0">
-                      <div className={active ? 'text-ss-primary' : 'text-ss-ink'}>
-                        {r.name ?? r.url}
+          }
+        >
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <SectionLabel>内置数据源</SectionLabel>
+              <ul className="divide-y divide-ss-row-line rounded-game border border-ss-card-border">
+                {BUILTIN_SOURCES.map((b) => {
+                  const active = activeSource?.id === `remote:${b.url}`
+                  const saved = remoteSources.some((r) => r.url === b.url)
+                  return (
+                    <li
+                      key={b.id}
+                      className="flex items-center justify-between gap-3 px-3 py-3 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium text-ss-ink-strong">{b.name}</div>
+                        <div className="truncate font-mono text-xs text-ss-ink-faint">{b.url}</div>
                       </div>
-                      <div className="truncate text-xs text-ss-ink-faint">{r.url}</div>
-                    </div>
-                    <div className="flex shrink-0 gap-2">
-                      {!active && (
-                        <Button size="sm" variant="ghost" onClick={() => void activateRemote(r.url, r.name)}>
-                          切换
+                      {active ? (
+                        <Badge variant="cyan">已连接</Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          disabled={loading}
+                          onClick={() => void activateRemote(b.url, b.name)}
+                        >
+                          {saved ? '切换' : '连接'}
                         </Button>
                       )}
-                      <Button size="sm" variant="danger" onClick={() => removeRemote(r.url)}>
-                        移除
-                      </Button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      </GamePanel>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
 
-      <GamePanel>
-        <GamePanelHeader>
-          <GamePanelTitle>阅读偏好</GamePanelTitle>
-        </GamePanelHeader>
-        <div className="space-y-3 p-4 text-sm">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="text-ss-ink">主角名</label>
-            <input
-              className="w-40 rounded-game border border-ss-card-border bg-ss-tint px-3 py-1.5 text-ss-ink placeholder:text-ss-ink-faint"
-              placeholder="默认取数据包设置"
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-            />
-            {playerName !== '' && (
-              <Button size="sm" variant="ghost" onClick={() => setPlayerName('')}>
-                恢复默认
-              </Button>
+            <div className="space-y-2">
+              <SectionLabel>远程数据源</SectionLabel>
+              <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (url.trim() === '' || loading) return
+                  void activateRemote(url, name === '' ? undefined : name)
+                  setUrl('')
+                  setName('')
+                }}
+              >
+                <Input
+                  aria-label="数据包根目录 URL"
+                  className="min-w-48 flex-1 font-mono text-xs"
+                  placeholder="数据包根目录 URL"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+                <Input
+                  aria-label="备注名"
+                  className="w-32 text-xs"
+                  placeholder="备注名（可选）"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <Button type="submit" size="sm" disabled={url.trim() === '' || loading}>
+                  连接
+                </Button>
+              </form>
+              {remoteSources.length > 0 && (
+                <ul className="divide-y divide-ss-row-line">
+                  {remoteSources.map((r) => {
+                    const active = activeSource?.id === `remote:${r.url}`
+                    return (
+                      <li key={r.url} className="flex items-center justify-between gap-3 py-3 text-sm">
+                        <div className="min-w-0">
+                          <div className={active ? 'text-ss-primary' : 'text-ss-ink'}>
+                            {r.name ?? r.url}
+                          </div>
+                          <div className="truncate font-mono text-xs text-ss-ink-faint">
+                            {r.url}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 gap-2">
+                          {!active && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void activateRemote(r.url, r.name)}
+                            >
+                              切换
+                            </Button>
+                          )}
+                          <Button size="sm" variant="danger" onClick={() => removeRemote(r.url)}>
+                            移除
+                          </Button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <FieldSeparator />
+
+            <div className="space-y-2">
+              <SectionLabel>本地数据包</SectionLabel>
+              <div className="flex flex-wrap items-center gap-2">
+                {canDirectory ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      void pickLocalDirectory().then((src) => {
+                        if (src !== null) void activate(src)
+                      })
+                    }}
+                  >
+                    选择文件夹（目录授权）
+                  </Button>
+                ) : (
+                  <span className="text-xs text-ss-ink-faint">浏览器不支持目录授权</span>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()}>
+                  选择文件夹（兜底）
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  multiple
+                  // @ts-expect-error 非标准属性，全平台兜底选择目录
+                  webkitdirectory="true"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? [])
+                    if (files.length > 0) {
+                      void activate(createFileMapSource(files, files[0]?.name ?? '本地导入'))
+                    }
+                    e.target.value = ''
+                  }}
+                />
+              </div>
+            </div>
+
+            {loading && <p className="text-xs text-ss-ink-soft">正在读取数据包…</p>}
+            {status === 'error' && <FieldError>{error}</FieldError>}
+
+            {activeSource !== null && (
+              <>
+                <FieldSeparator />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 truncate font-mono text-xs text-ss-ink-faint">
+                    {activeSource.id}
+                  </span>
+                  <Button size="sm" variant="ghost" onClick={deactivate}>
+                    断开当前数据源
+                  </Button>
+                </div>
+              </>
             )}
           </div>
-          <label className="flex cursor-pointer items-center gap-2.5">
-            <input
-              type="checkbox"
-              className="size-4 accent-ss-primary"
-              checked={honorSize}
-              onChange={(e) => setHonorSize(e.target.checked)}
-            />
-            <span className="text-ss-ink">允许魔术字改变字号</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-2.5">
-            <input
-              type="checkbox"
-              className="size-4 accent-ss-primary"
-              checked={stripBreaks}
-              onChange={(e) => setStripBreaks(e.target.checked)}
-            />
-            <span className="text-ss-ink">移除换行</span>
-          </label>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-ss-ink">主角性别</span>
-            <ToggleGroup
-              type="single"
-              value={playerGender}
-              onValueChange={(v) => {
-                if (v === 'female' || v === 'male') setPlayerGender(v)
-              }}
-              className="rounded-pill border border-ss-card-border bg-ss-tint p-0.5"
+        </SettingsCard>
+
+        {/* 右列：阅读偏好 / 字体 / 数据包信息 */}
+        <div className="space-y-4">
+          <SettingsCard title="阅读偏好">
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="player-name">主角名</FieldLabel>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="player-name"
+                    className="w-40"
+                    placeholder="默认取数据包设置"
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                  />
+                  {playerName !== '' && (
+                    <Button size="sm" variant="ghost" onClick={() => setPlayerName('')}>
+                      恢复默认
+                    </Button>
+                  )}
+                </div>
+              </Field>
+
+              <Field>
+                <FieldLabel>主角性别</FieldLabel>
+                <ToggleGroup
+                  type="single"
+                  value={playerGender}
+                  onValueChange={(v) => {
+                    if (v === 'female' || v === 'male') setPlayerGender(v)
+                  }}
+                  className="w-fit rounded-pill border border-ss-card-border bg-ss-tint p-0.5"
+                >
+                  <ToggleGroupItem value="female" size="sm" className="px-3 py-0">
+                    女（她）
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="male" size="sm" className="px-3 py-0">
+                    男（他）
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </Field>
+
+              <FieldSeparator />
+
+              <Field orientation="horizontal">
+                <FieldContent>
+                  <FieldLabel htmlFor="honor-size">允许魔术字改变字号</FieldLabel>
+                </FieldContent>
+                <Switch id="honor-size" checked={honorSize} onCheckedChange={setHonorSize} />
+              </Field>
+
+              <Field orientation="horizontal">
+                <FieldContent>
+                  <FieldLabel htmlFor="strip-breaks">移除换行</FieldLabel>
+                </FieldContent>
+                <Switch id="strip-breaks" checked={stripBreaks} onCheckedChange={setStripBreaks} />
+              </Field>
+            </FieldGroup>
+          </SettingsCard>
+
+          <SettingsCard title="字体">
+            <Field orientation="horizontal">
+              <FieldLabel htmlFor="misans-mirror">MiSans 镜像源</FieldLabel>
+              <Select
+                value={miSansMirror}
+                onValueChange={(v) => setMiSansMirror(v as MiSansMirror)}
+              >
+                <SelectTrigger
+                  id="misans-mirror"
+                  className="w-52 font-mono text-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MISANS_MIRRORS.map((m) => (
+                    <SelectItem key={m} value={m} className="font-mono text-xs">
+                      {m}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </SettingsCard>
+
+          {manifest !== null && (
+            <SettingsCard
+              title="数据包信息"
+              badge={<Badge variant="outline">v{manifest.version}</Badge>}
             >
-              <ToggleGroupItem value="female" size="sm" className="px-3 py-0">
-                女（她）
-              </ToggleGroupItem>
-              <ToggleGroupItem value="male" size="sm" className="px-3 py-0">
-                男（他）
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-        </div>
-      </GamePanel>
-
-      <GamePanel>
-        <GamePanelHeader>
-          <GamePanelTitle>字体</GamePanelTitle>
-        </GamePanelHeader>
-        <div className="space-y-3 p-4 text-sm">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="text-ss-ink" htmlFor="misans-mirror">
-              MiSans 镜像源
-            </label>
-            <Select value={miSansMirror} onValueChange={(v) => setMiSansMirror(v as MiSansMirror)}>
-              <SelectTrigger id="misans-mirror" className="h-8 min-w-52 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MISANS_MIRRORS.map((m) => (
-                  <SelectItem key={m} value={m} className="font-mono text-xs">
-                    {m}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </GamePanel>
-
-      <GamePanel>
-        <GamePanelHeader>
-          <GamePanelTitle>本地数据包</GamePanelTitle>
-        </GamePanelHeader>
-        <div className="flex flex-wrap items-center gap-3 p-4 text-sm">
-          {canDirectory ? (
-            <Button
-              onClick={() => {
-                void pickLocalDirectory().then((src) => {
-                  if (src !== null) void activate(src)
-                })
-              }}
-            >
-              选择文件夹（目录授权）
-            </Button>
-          ) : (
-            <span className="text-xs text-ss-ink-faint">
-              当前浏览器不支持目录授权，请使用下方「选择文件夹」兜底。
-            </span>
-          )}
-          <Button variant="ghost" onClick={() => fileInputRef.current?.click()}>
-            选择文件夹（兜底）
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            className="hidden"
-            multiple
-            // @ts-expect-error 非标准属性，全平台兜底选择目录
-            webkitdirectory="true"
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? [])
-              if (files.length > 0) {
-                void activate(createFileMapSource(files, files[0]?.name ?? '本地导入'))
-              }
-              e.target.value = ''
-            }}
-          />
-          {activeSource !== null && (
-            <Button variant="ghost" onClick={deactivate}>
-              断开当前数据源
-            </Button>
+              <div className="space-y-2">
+                <InfoRow k="名称" v={manifest.name} />
+                <InfoRow k="包 ID" v={manifest.packageId} mono />
+                <InfoRow
+                  k="能力"
+                  v={Object.entries(manifest.capabilities)
+                    .filter(([, v]) => v)
+                    .map(([k]) => k)
+                    .join(' / ')}
+                />
+                {manifest.attribution?.notice !== undefined && (
+                  <p className="border-t border-ss-row-line pt-2 text-xs text-ss-ink-faint">
+                    {manifest.attribution.notice}
+                  </p>
+                )}
+              </div>
+            </SettingsCard>
           )}
         </div>
-      </GamePanel>
-
-      {status === 'loading' && (
-        <GamePanel className="p-4 text-sm text-ss-ink-soft">正在读取数据包…</GamePanel>
-      )}
-      {status === 'error' && (
-        <GamePanel className="p-4">
-          <p className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ss-danger">
-            {error}
-          </p>
-        </GamePanel>
-      )}
-      {manifest !== null && (
-        <GamePanel>
-          <GamePanelHeader>
-            <GamePanelTitle>数据包信息</GamePanelTitle>
-            <span className="text-xs text-ss-ink-faint">{activeSource?.id}</span>
-          </GamePanelHeader>
-          <div className="space-y-1 p-4 text-sm text-ss-ink-soft">
-            <p>
-              <span className="text-ss-ink-faint">名称：</span>
-              {manifest.name} <span className="text-xs">v{manifest.version}</span>
-            </p>
-            <p>
-              <span className="text-ss-ink-faint">包 ID：</span>
-              <span className="font-mono text-xs">{manifest.packageId}</span>
-            </p>
-            <p>
-              <span className="text-ss-ink-faint">能力：</span>
-              {Object.entries(manifest.capabilities)
-                .filter(([, v]) => v)
-                .map(([k]) => k)
-                .join(' / ')}
-            </p>
-            {manifest.attribution?.notice !== undefined && (
-              <p className="text-xs text-ss-ink-faint">{manifest.attribution.notice}</p>
-            )}
-          </div>
-        </GamePanel>
-      )}
+      </div>
     </div>
   )
 }

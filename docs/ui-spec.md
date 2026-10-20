@@ -351,7 +351,6 @@
 PageBanner({
   title: string            // 必填，渲染为 <h1 class="truncate">
   actions?: ReactNode      // 靠右操作槽，窄屏随 flex-wrap 换行
-  description?: string     // 标题下方一行说明，空串不渲染
   back?: boolean           // 默认 true
   className?: string
 })
@@ -375,7 +374,7 @@ PageBanner({
 | `/graph` 线路图 | `GraphPage.tsx` | 同上，未改；顶部图例说明行已删除（见 §12.9） |
 | `/search` 搜索 | `SearchPage.tsx` | `NeedSource` 传 `title={pageTitle('/search')}` |
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
-| `/settings` 设置 | `SettingsPage.tsx` | 无早返回 |
+| `/settings` 设置 | `SettingsPage.tsx` | 无早返回；双列分组卡片布局（见 §12.12） |
 
 **全项目只有「心链」一个叫法**：界面、导航、页头、首页功能卡、`index.html` 与 PWA manifest 的元描述统一写「心链」，不出现英文 Heartlink。`HeartlinkPage` / `useHeartlinkCatalog` / `/heartlink` 这些是代码标识符与路由，不是给读者看的文案，保持不变。同一页的三条 return 分支必须用同一份文案，否则早返回时会看到标题变样。
 
@@ -457,3 +456,61 @@ export function pageTitle(to: NavRoute): string
 
 **验证方式（可复用）**：用 esbuild 把 9 个页面 SSR 成静态 HTML（`--bundle --platform=node --format=cjs --alias:@=./src`，必须带 alias，esbuild 不认 tsconfig 的 `@/*`），断言每页**第一个 `<h1>` 的文本 === `pageTitle(route)`**。取「第一个」而不是「唯一一个」，是因为风格页的组件样例本身也会渲染成 `<h1>`。
 
+
+### 12.12 设置页：双列分组卡片
+
+**布局**：`PageBanner` 之下是一个两列栅格 —— `<div className="grid items-start gap-4 lg:grid-cols-2">`。
+窄屏单列堆叠，`lg`（1024px）以上分两列；`items-start` 让两列各自按内容高度收尾，
+不互相拉伸成等高（否则右列内容少时会被拉出大片空白）。
+
+| 列 | 卡片 | 内容 |
+|---|---|---|
+| 左 | 数据源 | 内置数据源列表 / 远程数据源表单与已保存列表 / 本地数据包 / 加载与错误提示 / 断开当前数据源 |
+| 右 | 阅读偏好 | 主角名、主角性别、魔术字开关（字号 / 去换行） |
+| 右 | 字体 | MiSans 镜像源下拉 |
+| 右 | 数据包信息 | 名称与版本、包 ID、能力列表、来源声明（仅 `manifest !== null` 时出现） |
+
+**为什么把三种接入方式并进一张「数据源」卡**：旧版把它们拆成「内置数据源」「远程数据源」「本地数据包」
+三张卡，中间还夹着阅读偏好与字体，于是「添一个数据源」这件事被切成三段、隔着两屏，
+而三张卡的视觉权重完全相同——看不出它们其实是同一件事的三种入口。合并后左列就是「数据源」一件事，
+右列是「阅读体验」一组，页面被切成左右两个语义区。
+
+**为什么是双列而不是左侧竖导航**：设置项总共只有 4 组，用竖导航（`SideTabs`）会为 4 个入口各开一屏，
+每屏只剩两三行，反而要来回点。双列让全部设置在一屏内同时可见，符合「设置页要一眼看全」的预期。
+
+**组件映射**（全部走 `src/components/ui/`，配色仍是游戏配色，遵循 D25 先例）：
+
+| 用途 | 组件 |
+|---|---|
+| 分组卡 | `Card` + `CardContent className="px-5 py-4"`，标题是自己写的 `<h2>` |
+| 卡内小节标题 | 私有 `SectionLabel`（`text-xs font-semibold text-ss-ink-faint`） |
+| 文本输入 | `Input`（新增，规格对齐 `SelectTrigger`） |
+| 开关 | `Switch`（新增，Radix） |
+| 表单行 | `Field` / `FieldLabel` / `FieldContent` / `FieldSeparator` / `FieldError`（新增） |
+| 状态徽章 | `Badge variant="cyan"`（已连接）/ `variant="outline"`（未连接、版本号） |
+| 性别选择 | `ToggleGroup`（沿用旧版） |
+| 镜像源 | `Select`（沿用旧版） |
+
+**不再使用 `GamePanel` / `GamePanelHeader`**：旧版 6 个面板都用 `GamePanelHeader`，
+但其中 4 个的表头里只有一个标题，白白吃掉 `py-2.5` + `border-b` 共约 41px；
+`Card` 的标题直接写进内容区，没有表头横线，更紧凑。
+
+**开关一律用 `Switch`，不用原生 checkbox**：旧版两个魔术字开关是 `<input type="checkbox" className="size-4 accent-ss-primary">`，
+与同一张卡里的 `ToggleGroup` 性别选择是两套控件语言（一个是浏览器画的方框，一个是游戏风胶囊）。
+现在开关走 `Switch`、单选走 `ToggleGroup`，都是「胶囊 + 品牌色」，一套语言。
+
+**输入框一律用 `Input`，不要手写 `<input>` class**：旧版远程 URL 输入框是 `bg-ss-deep`（深底），
+与主角名输入框的 `bg-ss-tint`（浅底）是两套底色，同页两种深度的输入框。现在统一为白底 + `border-input`。
+
+**行距统一 `py-3`**：旧版内置数据源列表是 `px-4 py-3`、远程数据源列表是 `py-2`，两段列表的行高不一致。
+
+**远程数据源表单包 `<form onSubmit>`**：这样在输入框里直接回车就能连接，
+而不必移动鼠标去点「连接」按钮。提交时先 `e.preventDefault()`，再做与按钮 `onClick` 完全相同的动作。
+
+**不引入 `FieldDescription`**：shadcn 官方 Field 家族带「字段下方一行灰色说明」，
+但本项目 §12.10 已判定「解释性说明文案一律删」，有了这个组件就等于给复活说明文案留了口子。
+`field.tsx` 只导出 `FieldGroup` / `Field` / `FieldLabel` / `FieldContent` / `FieldSeparator` / `FieldError` 六个，
+`FieldError` 是给错误信息用的（属于「功能状态提示」，§12.10 判据里保留），不是说明文案。
+
+**范围**：本节的改动只在 `src/features/settings/SettingsPage.tsx`，加上新增的四个 `src/components/ui/` 原语。
+不改 `AppShell` / `main` 容器宽度（§12.6 的边界），不改任何 store 字段与持久化 key。

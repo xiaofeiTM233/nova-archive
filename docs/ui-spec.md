@@ -473,7 +473,7 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
 | id | 名称 | 图标（lucide） | 内容 |
 | --- | --- | --- | --- |
-| `source` | 数据源 | `Database` | 当前连接、内置数据源、远程数据源、本地数据包 |
+| `source` | 数据源 | `Database` | 当前连接、数据源表格（内置 + 远程同表）、本地数据包 |
 | `reading` | 阅读偏好 | `SlidersHorizontal` | 主角名 / 主角性别、台词渲染开关 |
 | `font` | 字体 | `Type` | MiSans 镜像源、加载状态、CSS 地址 |
 | `storage` | 存储 | `HardDrive` | 缓存占用统计、三档清理 |
@@ -481,10 +481,36 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
 **导航形态随断点变**（`lg` = 1024px）：
 
-- `≥ lg`：左侧竖排，斜切旗标——外层 `[transform:skewX(-8deg)]`，内部文字反向 `skewX(8deg)` 摆正；选中项实心 `bg-ss-primary` 白字，未选中透明底 + `text-ss-ink-soft`，悬停 `bg-white/70`。
-- `< lg`：变为顶部横排胶囊，`overflow-x-auto` + `scrollbar-none`，`rounded-pill` 圆角，**不再斜切**。
+- `≥ lg`：左侧竖排定宽 `w-44`，斜切旗标——外层 `[transform:skewX(-8deg)]` + 只圆右侧两角（`rounded-r-pill rounded-l-none`），内部内容反向 `skewX(8deg)` 摆正；选中项实心 `bg-ss-primary-deep` 白字加粗 + `shadow-game`，未选中 `bg-white/12` + `text-white/70`，悬停 `bg-white/20`。
+- `< lg`：变为顶部横排胶囊，`-mx-4` 出血 + `px-4` 补回内边距（让胶囊能滑到贴边），`snap-x` 吸附 + `overflow-x-auto`，`rounded-pill` 全圆角，**不再斜切**。
+
+选中态在两种断点下都带 `aria-current="true"`，键盘可达（`focus-visible:outline-ss-cyan`）。
 
 **为什么换**：旧的双列卡片把「当前连接 / 内置源 / 远程 URL 表单 / 已保存列表 / 本地文件夹 / 断开」六件事全塞进一张卡，读者要在一列里从上找到下才知道自己在哪一步；窄屏两列堆叠后「数据源」和「阅读偏好」的边界直接消失。分区导航把每个时刻可见的面积压到一屏以内，且窄屏只需横滑一条胶囊就能切区，语义不丢。
+
+#### 数据源 = 一张可编辑表格
+
+「数据源」分区的核心是一张表，**内置源与远程源同一张表**——内置源只是「地址可改、不可删」的行。三种接入方式（内置 / 远程 / 本地文件夹）不再各占一块，本地文件夹单独留在「本地数据包」节（它不是 URL，进不了表）。
+
+表头固定三列 + 操作列：`名称` / `地址`（`wide`）/ `状态`，轨道 `minmax(7rem,0.7fr) minmax(0,2.4fr) 4.5rem 7.5rem`（末段留给操作）。
+
+- **桌面端**（≥ `md`）：CSS Grid 一行四项，走 `--dt-track` 变量。
+- **窄屏**：退化成两列卡片式（`grid-cols-[minmax(0,1fr)_auto]`），`wide` 列 `col-span-2` 占满整行。**不横向滚动**——地址是最长的字段，横滑会把它一直切掉。
+
+行状态与动作（顺序固定，读屏与视觉都稳定）：
+
+| 位置 | 内容 |
+| --- | --- |
+| 状态列 | 当前行 `SetTag tone="on">使用中`；非当前行 `—`（同高度占位，避免行高跳动） |
+| 操作 · 当前行 | `—` 占位，不给按钮 |
+| 操作 · 非当前行 | `连接`（`SetButton`）→ `Pencil` 编辑 → 内置行「已修改」时 `RotateCcw` 还原出厂 → 远程行 `Trash2` 删除 |
+
+**行内编辑**：点铅笔进入该行编辑态，整行只读格换成 `EditField`，操作格换成「保存 / 取消」。回车保存、`Esc` 取消。编辑键：远程源用 `url`，内置源用 `builtinId`，新增行用字面量 `'new'`。
+
+- 地址为空时不弹全局错误，只把输入框标红（`aria-invalid` + `border-ss-danger`）+ 框下字段提示「地址不能为空」；保存按钮仍可点，点了才标红。
+- **内置源保存后与出厂值完全一致时删除覆盖**（`setBuiltinOverride(id, undefined)`），不留「看起来一样但存了一份」的脏数据。已偏离出厂值的行在名称旁挂 `已修改` 标签，可用 `RotateCcw` 一键还原。
+- 远程源改地址依次走 `updateRemoteUrl` → `renameRemote`；若新地址与已有条目重复，store 会合并掉旧键，页面用 warning `SetNotice` 说明「已合并为一条」。
+- **保存只改 store，不自动重连**。地址变了需要用户再点「连接」——静默重连会在用户还没确认新地址可用时先把当前连接弄断。
 
 #### 面板内容约定
 
@@ -507,29 +533,41 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 | `SetIconButton` | `{icon, label, tone?}` |
 | `SetStatusPill` | `{status: 'idle'|'loading'|'ready'|'error'}` |
 | `SetTag` | `{tone: 'default'|'on'|'off'}` |
-| `SetListItem` / `SetList` | `{title, subtitle?, current?, actions?, leading?, onClick?}` |
 | `SetInput` | 白底 `h-9`，原生 input |
 | `SetSelect` | 原生 `<select>` + 自绘 `ChevronDown`，保留键盘与滚动选择 |
 | `SetNotice` | `{tone: 'info'|'success'|'warning'|'error', onDismiss?}` |
 | `SetConfirm` | `{question, confirmLabel, icon?, tone?, onConfirm, onCancel}` |
-| `SetMeter` | `{ratio}`，0..1 |
+| `SetMeter` | `{segments: {value, tone: 'kv'|'stories'|'search'}[]}`，按构成比例画 |
+
+表格专用原语在 `src/features/settings/data-table.tsx`，与 `ui.tsx` 分开（一个是容器一个是单元格）：
+
+| 组件 | 签名要点 |
+| --- | --- |
+| `DataTable` | `{columns, trackTemplate, label, children}`，`role="table"`；表头 `hidden md:grid` |
+| `DataRow` | `{columns, cells, editor?, editing?, actions, onSave?, onCancel?, current?, saveDisabled?, invalid?, formId?}` |
+| `CurrentBadge` | `{current}`，见上表「状态列」 |
+| `EditField` | `{label, value, onChange, placeholder?, mono?, autoFocus?, onSubmit?, onCancel?, invalid?, invalidHint?}`，回车提交 / `Esc` 取消 |
+| `RowActions` | `{children, editing?}`，行尾动作容器 |
+
+`DataRow` 的单元格数量取 `max(cells.length, editor.length)`：新增行没有只读内容（`cells` 为空），但编辑态输入框必须照常铺满各列；用 `cells.length` 驱动会让新增行整行空白。
 
 **新增自定义类必须登记 `src/lib/cn.ts`**（`extendTailwindMerge`）：目前登记了 `rounded:[pill,game,card,bubble,phone]`、`font-size:[10px,bubble]`、`shadow:[game,pop,bubble]`、`border-w:[phone-pad]`。未登记的 `rounded-*` / `text-*` / `shadow-*` 在 `cn()` 合并时不会被识别为同类，覆盖会静默失效。
 
 #### 交互规则
 
-1. **破坏性操作一律行内二次确认**（`SetConfirm`），不用 `window.confirm`：断开数据源、移除已保存源、三档清理。确认钮自动聚焦，`Esc` 取消。
-2. **操作必须有结果反馈**：每个异步动作经 `runTask(label, fn)` 包装，成功 `setNotice('success', label + '成功')`，失败 `setNotice('error', label + '失败：' + msg)`。`useTransientNotice` 只让 success / info 在 3.2s 后自动消失，**error 常驻**直到用户关掉或下一次操作——失败信息一闪而过等于没提示。
-3. **动作互斥**：`runTask` 用 `busyRef` 同步闸门 + `busy` 状态做按钮 loading，防止连点重复发起。
-4. **表单回车即提交**：远程地址用 `<form onSubmit>` 而不是按钮 `onClick`，成功后清空输入框。
+1. **破坏性操作一律行内二次确认**（`SetConfirm`），不用 `window.confirm`：断开数据源、删除数据源、三档清理。确认钮自动聚焦，`Esc` 取消。
+2. **操作必须有结果反馈**：每个异步动作经 `runTask(label, fn)` 包装，成功 `show('success', label + '成功')`，失败 `show('error', label + '失败：' + msg)`。`useTransientNotice` 只让 success / info 在 3.2s 后自动消失，**error 常驻**直到用户关掉或下一次操作——失败信息一闪而过等于没提示。
+3. **动作互斥**：`useSingleFlight` 用 `busyRef` 同步闸门 + `busy` 状态做按钮 loading，防止连点重复发起。闸门挡下时返回 `BLOCKED` 哨兵，调用方据此区分「成功」与「没轮到」，不要把哨兵当成失败弹提示。
+4. **表单回车即提交**：行内编辑与技术输入用 `EditField` / `SetInput` 的 `onKeyDown` 捕 `Enter`，`Esc` 取消。
 5. **按钮文案用「动词 + 对象」**：`清理缓存` / `清空缓存` / `清空进度`，而不是三个都叫「清理」——低视力或读屏时，三个「清理」无法区分。
+6. **本地文件夹入口不唯一**：支持 File System Access 时给「选择文件夹」（`showDirectoryPicker`），不支持（Safari/Firefox）时退化为 `webkitdirectory` 的「选择文件夹（兼容模式）」。后者只能一次性读全部文件进内存，故文案必须区分。
 
 #### 状态展示口径
 
-- **数据源**：未连接显示 `SetStatusPill idle` + 「尚未连接数据包。」；就绪显示包名、数据源名、`v{version} · schema {schemaVersion}`；错误时直接把 store 的 `error` 原文放进 `SetNotice tone="error"`，不二次包装。
-- **缓存统计**：`cacheStats()` 统计 `kv / stories / search / total / approxBytes`；占用条以 256 MiB 为满格（`METER_SCALE_BYTES`）；容量数字用 `grid grid-cols-3` 排，避免数字换位数把下一项挤走。
+- **数据源**：未连接显示 `SetStatusPill idle` + 「尚未连接数据包。」；就绪显示包名、数据源名、`v{version}` / `schema {schemaVersion}` / `远程|本地` 三个 `SetTag`；错误时直接把 store 的 `error` 原文放进 `SetNotice tone="error"`，不二次包装。
+- **缓存统计**：`cacheStats()` 统计 `kv / stories / search / total / approxBytes / bytes{kv,stories,search}`；**占用条按构成比例画，不按容量满格画**——数据包常态几十 KB 到几 MB，按 256 MiB 满格算永远是一条看不出信息的线，构成条至少能读出「谁占得多」；总量另用数字给出。四个分项各带自己的字节数，条数说明不了谁占空间。首次进入是 `0 B` 属正常：目录与索引在首次打开篇目时才落缓存。
 - **字体**：用 `document.fonts.check('700 16px MiSans')` 轮询判定（最多 16 次 × 500ms），三态标签 `已加载` / `系统字体` / `检测中`；判定失败给 `SetNotice tone="warning"`，并回显实际请求的 CSS 地址。
-- **数据包**：`capabilities` 九项逐条列出，缺项同时写出「缺了会怎样」（这是**功能状态**，不是解释性说明，按 §12.10 保留）。
+- **数据包**：`capabilities` 逐项列出，缺项同时写出「缺了会怎样」（这是**功能状态**，不是解释性说明，按 §12.10 保留）。
 
 #### 与 §12.10 的关系
 
@@ -539,10 +577,19 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
 #### 验证方式
 
-设置页没有路由级 SSR 断言可借（§12.11 那套只验标题），改为把五个面板分别 SSR 成静态 HTML 检查文本结构：
+设置页没有路由级 SSR 断言可借（§12.11 那套只验标题），分三层验：
 
-```bash
-npx esbuild verify-tmp/entry.tsx --bundle --platform=node --format=cjs --alias:@=./src --outfile=verify-tmp/out.cjs
-```
+1. **SSR 文本结构**：把五个面板分别 SSR 成静态 HTML 检查空态文本。
 
-**踩坑**：esbuild 不读 tsconfig 的 `@/*`，必须显式 `--alias:@=./src`；另外 zustand 的 `useStore(selector)` 在 SSR 下拿到的是快照，`getState()` 与订阅结果可能不一致，所以面板断言只看**空态文本**是否齐全，不断言连接成功后的分支。
+   ```bash
+   npx esbuild verify-tmp/entry.tsx --bundle --platform=node --format=cjs --alias:@=./src --outfile=verify-tmp/out.cjs
+   ```
+
+   **踩坑一**：esbuild 不读 tsconfig 的 `@/*`，必须显式 `--alias:@=./src`。
+   **踩坑二**：`renderToStaticMarkup` 下**所有 zustand 选择器都拿到初始 state**——`node_modules/zustand/esm/react.mjs` 的 `useSyncExternalStore` 第三参（getServerSnapshot）是 `() => selector(api.getInitialState())`。所以 SSR **永远验不出 ready / error 分支**，切换 store 状态再渲染也只能看到初始态。这部分必须交给第 3 层。
+
+2. **store 行为单测**（`node` 直跑，不进仓库）：用 esbuild 打包成 esm 后跑断言，覆盖 `selectEntries` 入表/排序/判等、`addRemote` 归一化与去重、`updateRemoteUrl` 合并与断开、`setBuiltinOverride` 覆盖与还原、`removeRemote` 删当前行会断开、前缀往返等纯逻辑。
+
+3. **真实浏览器交互**：启动 `npm run dev`（5173）后，用 Chrome DevTools Protocol 驱动——`--remote-debugging-port` 起一个 headless Chrome，`node` 侧用 `Runtime.evaluate` 点按钮、读 `role="table"` 的行文本、`Page.captureScreenshot` 存图。**SSR 验不到的分支只有这一层能碰**（连接成功、错误提示常驻、新增/编辑/删除行、窄屏布局退化）。
+
+截图宽度至少两档：`1280` 验桌面（左侧竖排旗标 + 表格一行四项）、`420` 验窄屏（横排胶囊 + 卡片式行）。

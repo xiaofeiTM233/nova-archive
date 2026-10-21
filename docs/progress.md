@@ -47,10 +47,13 @@
 
 ### 设置页重写（推翻旧双列卡片）
 - 结构改为「分区导航 + 单面板」：五分区 `source / reading / font / storage / about`，`≥lg` 左侧竖排斜切旗标、`<lg` 顶部横排胶囊（规格见 [`ui-spec.md`](./ui-spec.md) §12.12）。旧实现把六件事塞进一张「数据源」卡、窄屏堆叠无边界，已整体重写，不复用旧 `SettingsCard` / `ListBox` / `InfoRow`。
-- 私有原语 `src/features/settings/ui.tsx`（`Set` 前缀 16 个）+ `hooks.ts`（`useTransientNotice`，success/info 3.2s 自动消失、error 常驻；独立成文件避开 `react-refresh/only-export-components`）。
-- 破坏性操作一律行内二次确认（断开 / 移除源 / 三档清理），`Esc` 取消；异步动作统一过 `runTask(label, fn)`，成功失败都有 `SetNotice` 反馈，`busyRef` 同步闸门防连点。
-- 新增能力：数据源「重新加载」（`useDataSourceStore.reconnect()`）、缓存统计与三档清理（`cacheStats()` / `cacheClearSource()` / `cacheClearAll()`，`src/core/data/cache.ts`）、字体加载页内自检（`document.fonts.check` 轮询）、数据包能力与诊断集中展示。
+- **数据源改为一张可编辑表格，内置源与远程源同表**：内置源只是「地址可改、不可删」的行，用 `builtinOverrides` 存覆盖值。行内编辑（回车保存 / `Esc` 取消）、行内二次确认、改地址与已有条目重复时自动合并并提示。表格窄屏退化成卡片式两行，不横向滚动。
+- 私有原语 `src/features/settings/ui.tsx`（`Set` 前缀 15 个）+ `data-table.tsx`（`DataTable` / `DataRow` / `EditField` / `CurrentBadge` / `RowActions`）+ `hooks.ts`（`useTransientNotice`，success/info 3.2s 自动消失、error 常驻；`useSingleFlight` + `BLOCKED` 哨兵；独立成文件避开 `react-refresh/only-export-components`）。
+- 破坏性操作一律行内二次确认（断开 / 删除源 / 三档清理），`Esc` 取消；异步动作统一过 `runTask(label, fn)`，成功失败都有 `SetNotice` 反馈，`busyRef` 同步闸门防连点。
+- 新增能力：数据源「重新加载」（`useDataSourceStore.reconnect()`）、数据源表支持内置源地址覆盖（`builtinOverrides` / `setBuiltinOverride`）、缓存统计与三档清理（`cacheStats()` / `cacheClearSource()` / `cacheClearAll()`，`src/core/data/cache.ts`）、字体加载页内自检（`document.fonts.check` 轮询）、数据包能力与诊断集中展示。
 - 行为变更：`dataSourceStore.activate()` 失败由**静默吞掉**改为置 `status:'error'` 并**抛出**，调用方必须 `.catch()`（`SourceAutoLoader` / `AppShell` 已补）。
+- 删除死代码：`src/components/ui/field.tsx`（随旧设置页一并移除，已无引用）。
+- 验证：`tsc -b` 0 error、`eslint src` 0 problem、`npm run build` 通过；另用 CDP 驱动 headless Chrome 在 1280 / 420 两档宽度实测连接、新增、编辑、还原、删除、清缓存全流程（SSR 只验空态——zustand 的 `useSyncExternalStore` 在 SSR 下恒取 `getInitialState()`，切换状态也验不出 ready 分支）。
 
 ## 3. 风险登记
 
@@ -91,7 +94,6 @@
 | P3 | `sp` 是否应从线路图隐藏（A15） |
 | P3 | 检索多语言分词等进阶 |
 | P3 | 游戏字体接入（等待用户提供） |
-| P3 | 设置页在真实浏览器中的视觉终检（本机无 bsk 浏览器，只做了 SSR 文本断言 + tsc/lint/build） |
 
 ---
 
@@ -193,6 +195,7 @@
 | E4 | 全量需求提取与归档 | ✅（本文 §6 + [`archive/user-prompts.md`](./archive/user-prompts.md)） |
 | E5 | 严格遵循 plan 与用户指定的参考设计，不得丢上下文乱做 | ✅（归档即为此约束） |
 | E6 | 设置页不合理、难用，需优化重构，不参考原组件全部重写 | ✅（分区导航 + 单面板，见本文 §2「设置页重写」与 [`ui-spec.md`](./ui-spec.md) §12.12） |
+| E7 | 内置数据源也是远程数据源，把远程数据源做成可添加列表（类似可编辑表格） | ✅（内置 + 远程同表，行内编辑 / 连接 / 还原 / 删除，见 [`ui-spec.md`](./ui-spec.md) §12.12「数据源 = 一张可编辑表格」） |
 
 ### F. 早期会话（设计定稿阶段，汇总自 archive/plan.md §0-§8 / data-model.md）
 

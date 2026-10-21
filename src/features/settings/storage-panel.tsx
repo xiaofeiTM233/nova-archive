@@ -18,6 +18,7 @@ import { DatabaseZap, HardDrive, Trash2 } from 'lucide-react'
 import { cacheClearAll, cacheClearSource, cacheStats, type CacheStats } from '@/core/data/cache'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
+import { cn } from '@/lib/utils'
 
 import {
   SetButton,
@@ -29,9 +30,6 @@ import {
   SetTag,
   type SetNoticeTone,
 } from './ui'
-
-/** 估算占用按 256 MB 作满格（数据包通常远小于此，留出头部空间）。 */
-const METER_SCALE_BYTES = 256 * 1024 * 1024
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B'
@@ -116,19 +114,35 @@ export function StoragePanel(props: {
             </span>
             <span className="text-10px text-ss-ink-faint">估算占用</span>
           </div>
-          <SetMeter ratio={bytes / METER_SCALE_BYTES} />
-          {/* 3 列网格而不是 flex 换行：数字换了位数也不会把下一项挤下去 */}
-          <div className="grid grid-cols-3 gap-2 text-10px text-ss-ink-soft">
+          <SetMeter
+            segments={[
+              { value: stats?.bytes.kv ?? 0, tone: 'kv' },
+              { value: stats?.bytes.stories ?? 0, tone: 'stories' },
+              { value: stats?.bytes.search ?? 0, tone: 'search' },
+            ]}
+          />
+          {/* 四个分项各带自己的字节数：只说条数看不出「谁占空间」 */}
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-10px text-ss-ink-soft sm:grid-cols-4">
             {[
-              { label: '元数据', value: stats?.kv ?? 0 },
-              { label: '已缓存篇目', value: stats?.stories ?? 0 },
-              { label: '检索索引', value: stats?.search ?? 0 },
-              { label: '阅读进度', value: progressCount },
+              { label: '元数据', count: stats?.kv ?? 0, size: stats?.bytes.kv, dot: 'bg-ss-primary' },
+              { label: '已缓存篇目', count: stats?.stories ?? 0, size: stats?.bytes.stories, dot: 'bg-ss-cyan' },
+              { label: '检索索引', count: stats?.search ?? 0, size: stats?.bytes.search, dot: 'bg-ss-ink-faint' },
+              { label: '阅读进度', count: progressCount, size: undefined, dot: 'bg-ss-tint-deep' },
             ].map((item) => (
               <div key={item.label} className="min-w-0">
-                <div className="truncate">{item.label}</div>
-                <div className="mt-0.5 text-sm font-semibold tabular-nums text-ss-ink-strong">
-                  {item.value}
+                <div className="flex items-center gap-1 truncate">
+                  <span aria-hidden className={cn('size-1.5 shrink-0 rounded-pill', item.dot)} />
+                  {item.label}
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-1">
+                  <span className="text-sm font-semibold tabular-nums text-ss-ink-strong">
+                    {item.count}
+                  </span>
+                  {item.size !== undefined && !scanning && (
+                    <span className="truncate tabular-nums text-ss-ink-faint">
+                      {formatBytes(item.size)}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

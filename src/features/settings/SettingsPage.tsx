@@ -15,7 +15,7 @@
  * 危险操作直接生效、没有操作反馈；本版拆成独立分区，每区只做一件事，
  * 数据源操作全部走 `beginTask`（并发保护 + 结果反馈 + 行内二次确认）。
  */
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Database, HardDrive, Info, SlidersHorizontal, Type } from 'lucide-react'
 
 import { pageTitle } from '@/app/nav-items'
@@ -25,7 +25,7 @@ import { cn } from '@/lib/cn'
 
 import { AboutPanel } from './about-panel'
 import { FontPanel } from './font-panel'
-import { useTransientNotice } from './hooks'
+import { BLOCKED, useSingleFlight, useTransientNotice } from './hooks'
 import { ReadingPanel } from './reading-panel'
 import { SourcePanel } from './source-panel'
 import { StoragePanel } from './storage-panel'
@@ -52,26 +52,23 @@ export function SettingsPage() {
    * 数据源相关任务的统一入口：并发保护 + 统一反馈。
    * 返回 `true/false` 让调用方决定「成功后要不要清空输入框」这类收尾动作。
    */
-  const busyRef = useRef(false)
-  const [busy, setBusy] = useState(false)
+  const { busy, run } = useSingleFlight()
   const runTask = useCallback(
     async (label: string, fn: () => Promise<unknown>): Promise<boolean> => {
-      if (busyRef.current) return false
-      busyRef.current = true
-      setBusy(true)
-      try {
-        await fn()
+      const result = await run(async () => {
+        try {
+          await fn()
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err)
+          show('error', `${label}失败：${message}`)
+          return false
+        }
         show('success', `${label}成功`)
         return true
-      } catch (err) {
-        show('error', `${label}失败：${err instanceof Error ? err.message : String(err)}`)
-        return false
-      } finally {
-        busyRef.current = false
-        setBusy(false)
-      }
+      })
+      return result === BLOCKED ? false : result
     },
-    [show],
+    [run, show],
   )
 
   const sectionNode = useMemo(() => {

@@ -224,10 +224,10 @@ export function SetButton(props: {
   loading?: boolean
   children?: ReactNode
 } & ComponentProps<'button'>) {
-  const { variant = 'outline', icon: Icon, loading = false, children, className, disabled, ...rest } = props
+  const { variant = 'outline', icon: Icon, loading = false, children, className, disabled, type, ...rest } = props
   return (
     <button
-      type="button"
+      type={type ?? 'button'}
       disabled={disabled === true || loading}
       className={cn(
         'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-game px-3 py-1.5 text-xs font-semibold transition-colors',
@@ -325,77 +325,6 @@ export function SetTag(props: { children: ReactNode; tone?: 'default' | 'on' | '
 }
 
 /* ------------------------------------------------------------------ */
-/* 列表行                                                              */
-/* ------------------------------------------------------------------ */
-
-/**
- * 地址列表里的一行。`current` 时左侧亮主色竖条 + 浅底，
- * 让「现在用的是哪一条」不靠读文字也能看出来。
- */
-export function SetListItem(props: {
-  title: ReactNode
-  subtitle?: ReactNode
-  current?: boolean
-  actions?: ReactNode
-  leading?: ReactNode
-  onClick?: () => void
-}) {
-  const interactive = props.onClick !== undefined
-  const Wrapper = interactive ? 'button' : 'div'
-  return (
-    <Wrapper
-      {...(interactive ? { type: 'button' as const, onClick: props.onClick } : {})}
-      className={cn(
-        'flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors',
-        props.current === true ? 'bg-ss-tint/70' : 'hover:bg-ss-tint/40',
-        interactive && 'cursor-pointer',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'h-7 w-0.5 shrink-0 rounded-pill',
-          props.current === true ? 'bg-ss-primary' : 'bg-transparent',
-        )}
-      />
-      {props.leading !== undefined && <span className="shrink-0">{props.leading}</span>}
-      <span className="min-w-0 flex-1">
-        <span
-          className={cn(
-            'block truncate text-sm',
-            props.current === true ? 'font-semibold text-ss-primary' : 'font-medium text-ss-ink-strong',
-          )}
-        >
-          {props.title}
-        </span>
-        {props.subtitle !== undefined && (
-          <span className="mt-0.5 block truncate font-mono text-10px leading-4 text-ss-ink-faint">
-            {props.subtitle}
-          </span>
-        )}
-      </span>
-      {props.actions !== undefined && (
-        <span className="flex shrink-0 items-center gap-1">{props.actions}</span>
-      )}
-    </Wrapper>
-  )
-}
-
-/** 列表盒子：圆角描边 + 分隔线的容器。 */
-export function SetList(props: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        'divide-y divide-ss-row-line overflow-hidden rounded-game border border-ss-card-border bg-white',
-        props.className,
-      )}
-    >
-      {props.children}
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
 /* 输入框                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -485,14 +414,19 @@ export function SetConfirm(props: {
   onCancel: () => void
 }) {
   const ref = useRef<HTMLButtonElement>(null)
+  // 只读最新回调，避免父组件重渲染时重跑副作用抢走焦点。
+  const cancelRef = useRef(props.onCancel)
+  useEffect(() => {
+    cancelRef.current = props.onCancel
+  }, [props.onCancel])
   useEffect(() => {
     ref.current?.focus()
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') props.onCancel()
+      if (e.key === 'Escape') cancelRef.current()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [props])
+  }, [])
 
   const Icon = props.icon ?? AlertTriangle
   return (
@@ -577,18 +511,39 @@ export const SetSelect = forwardRef<
 /* 存储用量条                                                          */
 /* ------------------------------------------------------------------ */
 
-/** 缓存占用条：只画比例，不画刻度——设置页不需要读精确值。 */
-export function SetMeter(props: { ratio: number; tone?: 'primary' | 'warning' }) {
-  const pct = Math.max(0, Math.min(1, props.ratio)) * 100
+/**
+ * 缓存占用条。
+ *
+ * 只按「各分区占已用量」的构成比例画，不按绝对容量画：
+ * 数据包常态是几十 KB 到几 MB，按 256 MB 满格算永远是 0% 宽的一条线，
+ * 看不出任何信息。构成条至少能读出「谁占得多」。总量另外用数字给出。
+ */
+export function SetMeter(props: {
+  segments: { value: number; tone: 'kv' | 'stories' | 'search' }[]
+}) {
+  const total = props.segments.reduce((sum, s) => sum + s.value, 0)
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-pill bg-ss-tint-deep" role="presentation">
-      <div
-        className={cn(
-          'h-full rounded-pill transition-[width] duration-300',
-          props.tone === 'warning' ? 'bg-ss-danger' : 'bg-ss-primary',
+    <div
+      className="flex h-1.5 w-full gap-px overflow-hidden rounded-pill bg-ss-tint-deep"
+      role="presentation"
+    >
+      {total > 0 &&
+        props.segments.map((s, i) =>
+          s.value > 0 ? (
+            <div
+              key={i}
+              className={cn(
+                'h-full transition-[width] duration-300',
+                i === 0 && 'rounded-l-pill',
+                i === props.segments.length - 1 && 'rounded-r-pill',
+                s.tone === 'kv' && 'bg-ss-primary',
+                s.tone === 'stories' && 'bg-ss-cyan',
+                s.tone === 'search' && 'bg-ss-ink-faint',
+              )}
+              style={{ width: `${(s.value / total) * 100}%` }}
+            />
+          ) : null,
         )}
-        style={{ width: `${pct}%` }}
-      />
     </div>
   )
 }

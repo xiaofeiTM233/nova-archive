@@ -39,3 +39,32 @@ export function useTransientNotice(ttlMs = 3200) {
   useEffect(() => clearTimer, [clearTimer])
   return { notice, show, dismiss }
 }
+
+/**
+ * 异步任务的并发闸门。
+ *
+ * `busyRef` 是同步闸门（连点两次时第二次立刻被挡下），`busy` 只负责渲染 loading；
+ * 两者不能合并——state 更新是异步的，拦不住同一帧内的连点。
+ */
+export function useSingleFlight() {
+  const ref = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>): Promise<T | typeof BLOCKED> => {
+      if (ref.current) return BLOCKED
+      ref.current = true
+      setBusy(true)
+      try {
+        return await fn()
+      } finally {
+        ref.current = false
+        setBusy(false)
+      }
+    },
+    [],
+  )
+  return { busy, run }
+}
+
+/** `useSingleFlight` 在被闸门挡下时返回的哨兵，调用方据此区分「成功」与「没轮到」。 */
+export const BLOCKED = Symbol('blocked')

@@ -1,23 +1,26 @@
 /**
  * 设置页 · 数据源分区。
  *
- * 三种接入方式（内置 / 远程 / 本地）是**同一件事的三个入口**，
- * 所以同在一个分区里，按「从省事到灵活」排列：
- *   1. 当前连接卡（状态 + 包信息摘要 + 重连 / 断开）—— 先回答「现在连的是什么」
- *   2. 内置数据源       —— 一点即连，零输入
- *   3. 远程 URL         —— 自备静态托管
- *   4. 本地文件夹       —— File System Access API / webkitdirectory 兜底
+ * 内置源与远程源**在同一张表里**：内置源只是「地址不可改、不可删」的行，
+ * 用户不需要理解「内置 / 远程」这套内部区分就能取消掉重复的账户式列表。
+ *
+ * 版式（从「现在连的是什么」往下走）：
+ *   1. 当前连接（状态 + 包信息摘要 + 重新加载 / 断开）
+ *   2. 数据源表（一行一条，行内编辑名称与地址，行尾连接 / 编辑 / 还原 / 删除）
+ *   3. 本地数据包（目录授权 / webkitdirectory 兜底）
  *
  * 所有会改状态的按钮都走父级传下来的 `runTask`：互斥、有进度、有结果反馈。
- * 「断开」「移除」是破坏性操作，走行内 `SetConfirm` 二次确认。
+ * 「断开」「删除」是破坏性操作，走行内 `SetConfirm` 二次确认。
  */
 import { useRef, useState } from 'react'
 import {
   Database,
   FolderOpen,
   Link2,
-  Plug,
+  Pencil,
+  Plus,
   RefreshCw,
+  RotateCcw,
   Trash2,
   Unplug,
 } from 'lucide-react'
@@ -28,23 +31,50 @@ import {
   pickLocalDirectory,
   supportsDirectoryPicker,
 } from '@/core/data/sources'
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import {
+  isSameEntry,
+  selectEntries,
+  useDataSourceStore,
+  type SourceEntry,
+} from '@/core/store/dataSourceStore'
 
+import {
+  CurrentBadge,
+  DataRow,
+  DataTable,
+  EditField,
+  RowActions,
+  type SourceColumn,
+} from './data-table'
 import {
   SetButton,
   SetConfirm,
-  SetGroupTitle,
   SetIconButton,
-  SetInput,
-  SetList,
-  SetListItem,
   SetNotice,
   SetSection,
   SetStatusPill,
+  SetTag,
   type SetNoticeTone,
 } from './ui'
 
 type RunTask = (label: string, fn: () => Promise<unknown>) => Promise<boolean>
+
+/** 表头与轨道宽度：名称 / 地址 / 当前 / 操作。窄屏不看轨道，退化成两列卡片。 */
+const COLUMNS: readonly SourceColumn[] = [
+  { key: 'name', label: '名称' },
+  { key: 'url', label: '地址', wide: true },
+  { key: 'state', label: '状态' },
+]
+const TRACK = 'minmax(7rem,0.7fr) minmax(0,2.4fr) 4.5rem 7.5rem'
+
+/** 编辑态草稿。`url` 与 `name` 都先存字符串，保存时才归一化。 */
+interface Draft {
+  url: string
+  name: string
+}
+
+/** 空地址时把输入框标红，不弹全局错误。 */
+const EMPTY_URL = '地址不能为空'
 
 export function SourcePanel(props: {
   busy: boolean
@@ -53,48 +83,115 @@ export function SourcePanel(props: {
   dismissNotice: () => void
 }) {
   const remoteSources = useDataSourceStore((s) => s.remoteSources)
+  const builtinOverrides = useDataSourceStore((s) => s.builtinOverrides)
   const activeSource = useDataSourceStore((s) => s.activeSource)
   const manifest = useDataSourceStore((s) => s.manifest)
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
   const activateRemote = useDataSourceStore((s) => s.activateRemote)
+  const activateBuiltin = useDataSourceStore((s) => s.activateBuiltin)
   const activate = useDataSourceStore((s) => s.activate)
   const reconnect = useDataSourceStore((s) => s.reconnect)
+  const addRemote = useDataSourceStore((s) => s.addRemote)
+  const renameRemote = useDataSourceStore((s) => s.renameRemote)
+  const updateRemoteUrl = useDataSourceStore((s) => s.updateRemoteUrl)
   const removeRemote = useDataSourceStore((s) => s.removeRemote)
+  const setBuiltinOverride = useDataSourceStore((s) => s.setBuiltinOverride)
   const deactivate = useDataSourceStore((s) => s.deactivate)
 
-  const [url, setUrl] = useState('')
-  const [name, setName] = useState('')
-  const [confirm, setConfirm] = useState<'disconnect' | string | null>(null)
+  const entries = selectEntries(remoteSources, builtinOverrides)
+  // 编辑态的键：远程源用 url，内置源用 `builtinId`
+  const [editingKey, setEditingKey] = useState<string | null>(null)
+  const [draft, setDraft] = useState<Draft>({ url: '', name: '' })
+  const [editingInvalid, setEditingInvalid] = useState(false)
+  const [dropped, setDropped] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<
+    null | { kind: 'disconnect' } | { kind: 'remove'; entry: SourceEntry }
+  >(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const canDirectory = supportsDirectoryPicker()
 
-  const connectRemote = async (target: string, label?: string): Promise<void> => {
-    const u = target.trim()
-    if (u === '') return
-    const ok = await props.runTask('连接', () => activateRemote(u, label))
-    // 成功才清空输入框；失败保留原文，方便就地改错重试
-    if (ok) {
-      setUrl('')
-      setName('')
+  const keyOf = (e: SourceEntry): string => e.builtinId ?? e.url
+  const presetOf = (e: SourceEntry) => BUILTIN_SOURCES.find((b) => b.id === e.builtinId)
+  const isChanged = (e: SourceEntry): boolean => {
+    if (e.builtinId === undefined) return false
+    const preset = presetOf(e)
+    return preset !== undefined && (e.url !== preset.url || (e.name ?? preset.name) !== preset.name)
+  }
+
+  const connect = (e: SourceEntry): Promise<boolean> =>
+    props.runTask('连接', () =>
+      e.builtinId !== undefined ? activateBuiltin(e.builtinId) : activateRemote(e.url, e.name),
+    )
+
+  const stopEdit = () => {
+    setEditingKey(null)
+    setEditingInvalid(false)
+  }
+
+  const beginEdit = (e: SourceEntry) => {
+    setConfirm(null)
+    setDropped(null)
+    setEditingInvalid(false)
+    setEditingKey(keyOf(e))
+    setDraft({ url: e.url, name: e.name ?? '' })
+  }
+
+  const commitEdit = (e: SourceEntry) => {
+    const url = draft.url.trim()
+    const name = draft.name.trim()
+    if (url === '') {
+      setEditingInvalid(true)
+      return
     }
+    if (e.builtinId !== undefined) {
+      const preset = presetOf(e)
+      // 与出厂值完全一致时删除覆盖，避免留下「看起来一样但存了一份」的脏数据
+      if (preset !== undefined && url === preset.url && (name === '' || name === preset.name)) {
+        setBuiltinOverride(e.builtinId, undefined)
+      } else {
+        setBuiltinOverride(e.builtinId, { url, name: name === '' ? undefined : name })
+      }
+    } else if (url !== e.url) {
+      // 远程源允许改地址；改成另一条已存在的地址时 store 会合并掉旧键
+      updateRemoteUrl(e.url, url)
+      renameRemote(url, name)
+      const stillThere = selectEntries(
+        useDataSourceStore.getState().remoteSources,
+        useDataSourceStore.getState().builtinOverrides,
+      ).some((x) => x.builtinId === undefined && x.url === url)
+      setDropped(stillThere ? null : `地址与已有条目重复，已合并为一条：${name === '' ? url : name}`)
+    } else {
+      renameRemote(url, name)
+    }
+    stopEdit()
+  }
+
+  const addNew = () => {
+    setConfirm(null)
+    setDropped(null)
+    setEditingInvalid(false)
+    setEditingKey('new')
+    setDraft({ url: '', name: '' })
+  }
+
+  const commitNew = () => {
+    const url = draft.url.trim()
+    if (url === '') {
+      setEditingInvalid(true)
+      return
+    }
+    addRemote(url, draft.name.trim() === '' ? undefined : draft.name.trim())
+    stopEdit()
   }
 
   const connected = activeSource !== null && status === 'ready'
 
   return (
     <div className="space-y-4">
-      <SetSection
-        icon={Database}
-        title="当前连接"
-        aside={<SetStatusPill status={status} />}
-      >
+      <SetSection icon={Database} title="当前连接" aside={<SetStatusPill status={status} />}>
         {props.notice !== null && (
-          <SetNotice
-            tone={props.notice.tone}
-            onDismiss={props.dismissNotice}
-            className="mb-3"
-          >
+          <SetNotice tone={props.notice.tone} onDismiss={props.dismissNotice} className="mb-3">
             {props.notice.text}
           </SetNotice>
         )}
@@ -106,16 +203,10 @@ export function SourcePanel(props: {
               <p className="mt-0.5 truncate font-mono text-10px text-ss-ink-faint">
                 {activeSource.name}
               </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-10px text-ss-ink-faint">
-                <span className="rounded-pill bg-ss-tint px-1.5 py-0.5 font-mono">
-                  v{manifest.version}
-                </span>
-                <span className="rounded-pill bg-ss-tint px-1.5 py-0.5 font-mono">
-                  schema {manifest.schemaVersion}
-                </span>
-                <span className="rounded-pill bg-ss-tint px-1.5 py-0.5">
-                  {activeSource.kind === 'local' ? '本地' : '远程'}
-                </span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <SetTag>v{manifest.version}</SetTag>
+                <SetTag>schema {manifest.schemaVersion}</SetTag>
+                <SetTag>{activeSource.kind === 'local' ? '本地' : '远程'}</SetTag>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -131,7 +222,7 @@ export function SourcePanel(props: {
               <SetButton
                 variant="danger"
                 icon={Unplug}
-                onClick={() => setConfirm('disconnect')}
+                onClick={() => setConfirm({ kind: 'disconnect' })}
               >
                 断开
               </SetButton>
@@ -154,10 +245,10 @@ export function SourcePanel(props: {
           </SetNotice>
         )}
 
-        {confirm === 'disconnect' && (
+        {confirm?.kind === 'disconnect' && (
           <div className="mt-3">
             <SetConfirm
-              question="断开后需重新选择数据包才能继续阅读。确定断开？"
+              question="断开后需重新连接数据包才能继续阅读。确定断开？"
               confirmLabel="断开"
               onCancel={() => setConfirm(null)}
               onConfirm={() => {
@@ -170,123 +261,188 @@ export function SourcePanel(props: {
         )}
       </SetSection>
 
-      <SetSection icon={Plug} title="内置数据源">
-        <SetList>
-          {BUILTIN_SOURCES.map((b) => {
-            const current = activeSource?.id === `remote:${b.url}`
+      <SetSection
+        icon={Link2}
+        title="数据源"
+        aside={
+          <span className="flex items-center gap-1.5">
+            <SetTag>{entries.length} 条</SetTag>
+            <SetButton icon={Plus} variant="solid" disabled={props.busy} onClick={addNew}>
+              添加
+            </SetButton>
+          </span>
+        }
+      >
+        {dropped !== null && (
+          <SetNotice tone="warning" onDismiss={() => setDropped(null)} className="mb-3">
+            {dropped}
+          </SetNotice>
+        )}
+
+        <DataTable columns={COLUMNS} trackTemplate={TRACK} label="数据源列表">
+          {entries.map((e) => {
+            const key = keyOf(e)
+            const editing = editingKey === key
+            const current = isSameEntry(e, activeSource)
+            const preset = presetOf(e)
+            const editable = e.readonly !== true
+            const changed = isChanged(e)
             return (
-              <SetListItem
-                key={b.id}
-                title={b.name}
-                subtitle={b.url}
+              <DataRow
+                key={key}
+                columns={COLUMNS}
                 current={current}
-                actions={
-                  current ? undefined : (
-                    <SetButton
-                      variant="outline"
-                      loading={props.busy}
-                      onClick={() => void connectRemote(b.url, b.name)}
+                editing={editing}
+                invalid={editingInvalid}
+                onSave={() => commitEdit(e)}
+                onCancel={stopEdit}
+                cells={[
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      className={
+                        current
+                          ? 'truncate text-sm font-semibold text-ss-primary'
+                          : 'truncate text-sm font-medium text-ss-ink-strong'
+                      }
                     >
-                      连接
-                    </SetButton>
-                  )
+                      {e.name ?? e.url}
+                    </span>
+                    {changed && <SetTag>已修改</SetTag>}
+                  </span>,
+                  <span className="truncate font-mono text-10px text-ss-ink-faint">{e.url}</span>,
+                  <CurrentBadge current={current} />,
+                ]}
+                editor={[
+                  <EditField
+                    key="name"
+                    label="名称"
+                    value={draft.name}
+                    autoFocus
+                    placeholder={preset?.name ?? '备注名（可选）'}
+                    onChange={(v) => setDraft((d) => ({ ...d, name: v }))}
+                    onSubmit={() => commitEdit(e)}
+                    onCancel={stopEdit}
+                  />,
+                  <EditField
+                    key="url"
+                    label="地址"
+                    mono
+                    value={draft.url}
+                    placeholder="https://…/manifest.json 所在目录"
+                    invalid={editingInvalid}
+                    invalidHint={EMPTY_URL}
+                    onChange={(v) => {
+                      setEditingInvalid(false)
+                      setDraft((d) => ({ ...d, url: v }))
+                    }}
+                    onSubmit={() => commitEdit(e)}
+                    onCancel={stopEdit}
+                  />,
+                  <CurrentBadge key="state" current={current} />,
+                ]}
+                actions={
+                  <RowActions>
+                    {current ? (
+                      <span className="w-full px-1 text-right text-10px text-ss-ink-faint">—</span>
+                    ) : (
+                      <SetButton
+                        variant="outline"
+                        loading={props.busy}
+                        onClick={() => void connect(e)}
+                        aria-label={`连接到 ${e.name ?? e.url}`}
+                      >
+                        连接
+                      </SetButton>
+                    )}
+                    <SetIconButton
+                      icon={Pencil}
+                      label={`编辑 ${e.name ?? e.url}`}
+                      onClick={() => beginEdit(e)}
+                    />
+                    {changed ? (
+                      <SetIconButton
+                        icon={RotateCcw}
+                        label={`把 ${e.name ?? e.url} 恢复为出厂地址`}
+                        onClick={() => {
+                          setBuiltinOverride(e.builtinId ?? '', undefined)
+                          if (editing) stopEdit()
+                        }}
+                      />
+                    ) : null}
+                    {editable ? (
+                      <SetIconButton
+                        icon={Trash2}
+                        label={`删除 ${e.name ?? e.url}`}
+                        tone="danger"
+                        onClick={() => setConfirm({ kind: 'remove', entry: e })}
+                      />
+                    ) : null}
+                  </RowActions>
                 }
               />
             )
           })}
-        </SetList>
-      </SetSection>
 
-      <SetSection icon={Link2} title="远程数据源">
-        <div className="space-y-2.5">
-          <form
-            className="flex flex-col gap-2 sm:flex-row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void connectRemote(url, name === '' ? undefined : name)
-            }}
-          >
-            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
-              <SetInput
-                aria-label="数据包根目录 URL"
-                className="font-mono sm:flex-1"
-                placeholder="https://…/manifest.json 所在目录"
-                value={url}
-                disabled={props.busy}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <SetInput
-                aria-label="备注名（可选）"
-                className="sm:w-40"
-                placeholder="备注名（可选）"
-                value={name}
-                disabled={props.busy}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <SetButton
-              type="submit"
-              variant="solid"
-              icon={Plug}
-              loading={props.busy}
-              disabled={url.trim() === ''}
-              className="shrink-0 sm:px-4"
-            >
-              连接
-            </SetButton>
-          </form>
-
-          {remoteSources.length > 0 ? (
-            <div className="space-y-1.5">
-              <SetGroupTitle hint={`${remoteSources.length} 条`}>已保存</SetGroupTitle>
-              <SetList>
-                {remoteSources.map((r) => {
-                  const current = activeSource?.id === `remote:${r.url}`
-                  return (
-                    <SetListItem
-                      key={r.url}
-                      title={r.name ?? r.url}
-                      subtitle={r.url}
-                      current={current}
-                      actions={
-                        <div className="flex items-center gap-0.5">
-                          {current ? undefined : (
-                            <SetButton
-                              variant="outline"
-                              disabled={props.busy}
-                              onClick={() => void connectRemote(r.url, r.name)}
-                            >
-                              切换
-                            </SetButton>
-                          )}
-                          <SetIconButton
-                            icon={Trash2}
-                            label="移除这条数据源"
-                            tone="danger"
-                            onClick={() => setConfirm(r.url)}
-                          />
-                        </div>
-                      }
-                    />
-                  )
-                })}
-              </SetList>
-              {confirm !== null && confirm !== 'disconnect' && (
-                <SetConfirm
-                  question={`从列表移除 ${confirm}？`}
-                  confirmLabel="移除"
-                  tone="warning"
-                  onCancel={() => setConfirm(null)}
-                  onConfirm={() => {
-                    removeRemote(confirm)
-                    setConfirm(null)
-                    props.dismissNotice()
+          {editingKey === 'new' && (
+            <DataRow
+              columns={COLUMNS}
+              editing
+              invalid={editingInvalid}
+              onSave={commitNew}
+              onCancel={stopEdit}
+              cells={[]}
+              editor={[
+                <EditField
+                  key="name"
+                  label="名称"
+                  value={draft.name}
+                  placeholder="备注名（可选）"
+                  onChange={(v) => setDraft((d) => ({ ...d, name: v }))}
+                  onSubmit={commitNew}
+                  onCancel={stopEdit}
+                />,
+                <EditField
+                  key="url"
+                  label="地址"
+                  mono
+                  autoFocus
+                  value={draft.url}
+                  placeholder="https://…/manifest.json 所在目录"
+                  invalid={editingInvalid}
+                  invalidHint={EMPTY_URL}
+                  onChange={(v) => {
+                    setEditingInvalid(false)
+                    setDraft((d) => ({ ...d, url: v }))
                   }}
-                />
-              )}
-            </div>
-          ) : null}
-        </div>
+                  onSubmit={commitNew}
+                  onCancel={stopEdit}
+                />,
+                <span key="state" className="text-10px text-ss-ink-faint">
+                  新条目
+                </span>,
+              ]}
+              actions={null}
+            />
+          )}
+        </DataTable>
+
+        {confirm?.kind === 'remove' && (
+          <div className="mt-2">
+            <SetConfirm
+              question={`删除 ${confirm.entry.name ?? confirm.entry.url}？${
+                isSameEntry(confirm.entry, activeSource) ? '当前正在使用，删除后断开。' : ''
+              }`}
+              confirmLabel="删除"
+              tone="warning"
+              onCancel={() => setConfirm(null)}
+              onConfirm={() => {
+                removeRemote(confirm.entry.url)
+                setConfirm(null)
+                props.dismissNotice()
+              }}
+            />
+          </div>
+        )}
       </SetSection>
 
       <SetSection icon={FolderOpen} title="本地数据包">
@@ -313,7 +469,9 @@ export function SourcePanel(props: {
             选择文件夹（兼容模式）
           </SetButton>
           {!canDirectory && (
-            <span className="text-10px text-ss-ink-faint">当前浏览器不支持目录授权，请用兼容模式</span>
+            <span className="text-10px text-ss-ink-faint">
+              当前浏览器不支持目录授权，请用兼容模式
+            </span>
           )}
           <input
             ref={fileInputRef}

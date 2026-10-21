@@ -107,6 +107,14 @@ export interface CacheStats {
   total: number
   /** 粗估字节数（`JSON.stringify` 计，结构化克隆的大小无法精确获取） */
   approxBytes: number
+  /** 分区字节数：设置页据此画占用构成条 */
+  bytes: CacheStatsBytes
+}
+
+export interface CacheStatsBytes {
+  kv: number
+  stories: number
+  search: number
 }
 
 function approxBytesOf(value: unknown): number {
@@ -133,26 +141,28 @@ export async function cacheStats(): Promise<CacheStats | null> {
     const kv = tx.objectStore('kv')
     const stories = tx.objectStore('stories')
     const search = tx.objectStore('search')
-    let bytes = 0
     let kvCount = 0
     let storyCount = 0
     let searchCount = 0
+    let kvBytes = 0
+    let storyBytes = 0
+    let searchBytes = 0
     let cursor = await kv.openCursor()
     while (cursor) {
       kvCount += 1
-      bytes += approxBytesOf(cursor.value)
+      kvBytes += approxBytesOf(cursor.value)
       cursor = await cursor.continue()
     }
     let sCursor = await stories.openCursor()
     while (sCursor) {
       storyCount += 1
-      bytes += approxBytesOf(sCursor.value)
+      storyBytes += approxBytesOf(sCursor.value)
       sCursor = await sCursor.continue()
     }
     let qCursor = await search.openCursor()
     while (qCursor) {
       searchCount += 1
-      bytes += approxBytesOf(qCursor.value)
+      searchBytes += approxBytesOf(qCursor.value)
       qCursor = await qCursor.continue()
     }
     await tx.done
@@ -161,7 +171,8 @@ export async function cacheStats(): Promise<CacheStats | null> {
       stories: storyCount,
       search: searchCount,
       total: kvCount + storyCount + searchCount,
-      approxBytes: bytes,
+      approxBytes: kvBytes + storyBytes + searchBytes,
+      bytes: { kv: kvBytes, stories: storyBytes, search: searchBytes },
     }
   } catch {
     return null

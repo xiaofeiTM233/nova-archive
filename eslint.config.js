@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // verify-tmp 是本地一次性验证脚本与截图目录（已 gitignore）
+  globalIgnores(['dist', 'verify-tmp']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

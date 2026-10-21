@@ -8,6 +8,7 @@ import { SectionBar } from '@/core/ui/primitives/story-card'
 import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { LineCanvas } from './LineCanvas'
+import { mainlineReaderUrl } from './next-story'
 import type { MainlineTopo } from '@/core/data/types'
 
 /** 线路图注册表：每个图一个独立页面（?map=key）。主线是其中一图，将来活动图在此登记。 */
@@ -43,8 +44,9 @@ export function GraphPage() {
     enabled: ready && entry !== undefined,
   })
   const chapters = topoQ.data?.chapters ?? []
-  const open = (id: string): void => {
-    void navigate('/reader?story=' + encodeURIComponent(id))
+  // 进阅读器带来源（graph）+ 章下标：播完后给「返回线路图（整图）」与「下一话」
+  const open = (id: string, chapterIndex: number): void => {
+    void navigate(mainlineReaderUrl(id, chapterIndex, 'graph'))
   }
 
   return (
@@ -61,10 +63,10 @@ export function GraphPage() {
           )}
         </GamePanel>
       ) : (
-        chapters.map((c) => (
+        chapters.map((c, ci) => (
           <section key={c.chapter} className="space-y-2">
             <SectionBar text={c.label + (c.name !== '' ? '《' + c.name + '》' : '')} className="self-start" />
-            <LineCanvas ch={c} onOpen={open} />
+            <LineCanvas ch={c} onOpen={(id) => open(id, ci)} />
           </section>
         ))
       )}

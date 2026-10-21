@@ -11,6 +11,7 @@ import { NeedSource } from '@/features/library/LibraryPage'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { enneadAssetUrl } from '@/core/assets/cdn'
 import { LineCanvas } from '@/features/topo/LineCanvas'
+import { mainlineReaderUrl } from '@/features/topo/next-story'
 import { useDragScroll } from '@/features/topo/useDragScroll'
 import type { MainlineChapter } from '@/core/data/types'
 
@@ -45,8 +46,9 @@ export function MainlinePage() {
   const [pickMode, setPickMode] = useState<'poster' | 'tabs'>('tabs')
   const posterRef = useRef<HTMLDivElement | null>(null)
   const posterDs = useDragScroll(posterRef)
+  // 进阅读器时带来源与章号：播完才能回本章线路图 / 接下一话（见 features/topo/next-story.ts）
   const open = (id: string): void => {
-    void navigate('/reader?story=' + encodeURIComponent(id))
+    void navigate(mainlineReaderUrl(id, activeIdx, 'mainline'))
   }
 
   return (

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
 import { Badge } from '@/components/ui/badge'
@@ -14,10 +14,18 @@ import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
 import { useAssetResolver } from '@/core/assets/useAssets'
 import { extractBeats } from '@/core/passes/beats'
+import {
+  backToGraphUrl,
+  locateMainlineStory,
+  nextStoryLabel,
+  nextStoryUrl,
+  type MainlineSource,
+} from '@/features/topo/next-story'
 import { PlayMode } from './PlayMode'
 
 export function ReaderPage() {
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const storyId = params.get('story')
   useSexWordsSync()
   const storyIndexData = useStoryIndex().data
@@ -57,6 +65,23 @@ export function ReaderPage() {
     }
     return undefined
   }, [topoQ.data, storyId])
+
+  // ── 主线出口：这一话在主线图里能找到就给出口（从线路图进来时 from 决定「返回」去哪；
+  //    从档案库/搜索直接打开的正文页也属于主线时，同样值得给「下一话」——否则读者无从接续）
+  const fromParam = params.get('from')
+  const from: MainlineSource | null =
+    fromParam === 'mainline' || fromParam === 'graph' ? fromParam : null
+  const chapterParam = params.get('chapter')
+  const chapterIndex =
+    chapterParam !== null && /^\d+$/.test(chapterParam) ? Number(chapterParam) : 0
+  const located = useMemo(
+    () => locateMainlineStory(topoQ.data, storyId),
+    [topoQ.data, storyId],
+  )
+  const next = located?.next ?? null
+  // 返回目标：带 from 用它；否则退回该话所属章的选章页
+  const backSource: MainlineSource | null = from ?? (located !== null ? 'mainline' : null)
+  const backChapter = from !== null ? chapterIndex : (located?.chapterIndex ?? 0)
   const progress = useReaderStore((s) => s.progress)
   const saved = storyId !== null ? progress[storyId] : undefined
   // 阅读模式：全文（Beat 流）或播放（解释器逐句 + 选项交互）；URL ?mode=play 可直入播放
@@ -79,6 +104,16 @@ export function ReaderPage() {
     const a = params.get('at')
     return a !== null && /^\d+$/.test(a) ? Number(a) : null
   }, [params])
+
+  // 换篇目不重挂组件（同路由换 ?story=）：重置滚动恢复闸门，让新篇目重新按自己的进度定位，
+  // 否则「下一话」会停在上一篇的滚动偏移上
+  useEffect(() => {
+    restored.current = false
+    programmatic.current = false
+    lastSave.current = { t: 0, y: -1 }
+    const el = scrollRef.current
+    if (el !== null) el.scrollTop = 0
+  }, [storyId])
 
   // 恢复上次阅读位置
   useEffect(() => {
@@ -279,7 +314,29 @@ export function ReaderPage() {
           </div>
         </header>
         {mode === 'play' && story !== undefined ? (
-          <PlayMode story={story} speakers={speakers} playerName={playerName} storyId={story?.id ?? ref?.id ?? ''} />
+          <PlayMode
+            /* key 必须有：点「下一话」是同一路由换 ?story=，不换 key 的话
+               PlayMode 的 useState 初始化不会重跑，会继续用上一话的会话 */
+            key={(story?.id ?? ref.id) + (params.get('fresh') === '1' ? ':fresh' : '')}
+            story={story}
+            speakers={speakers}
+            playerName={playerName}
+            storyId={story?.id ?? ref?.id ?? ''}
+            nextLabel={next !== null ? nextStoryLabel(next) : undefined}
+            /* replace：连播多话时不让历史堆成一串，返回仍直接回到线路图 */
+            onNext={
+              next !== null
+                ? () => void navigate(nextStoryUrl(next, backSource ?? 'mainline'), { replace: true })
+                : undefined
+            }
+            backLabel={from === 'graph' ? '返回线路图（整图）' : '返回本章线路图'}
+            onBack={
+              backSource !== null
+                ? () => void navigate(backToGraphUrl(backSource, backChapter))
+                : undefined
+            }
+            fresh={params.get('fresh') === '1'}
+          />
         ) : (
           <>
         <div
@@ -330,6 +387,31 @@ export function ReaderPage() {
             ))}
           {ft !== null && ft.beats.length === 0 && (
             <p className="p-4 text-sm text-ss-ink-soft">本篇没有可读台词。</p>
+          )}
+          {/* 全文模式末尾的主线出口：读完正文同样要能回到线路图 / 接下一话 */}
+          {ft !== null && ft.beats.length > 0 && (next !== null || backSource !== null) && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {backSource !== null && (
+                <button
+                  type="button"
+                  onClick={() => void navigate(backToGraphUrl(backSource, backChapter))}
+                  className="rounded-pill bg-white px-4 py-1.5 text-xs font-semibold text-ss-primary-ink shadow-game transition-[filter] hover:brightness-105"
+                >
+                  {from === 'graph' ? '返回线路图（整图）' : '返回本章线路图'}
+                </button>
+              )}
+              {next !== null && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void navigate(nextStoryUrl(next, backSource ?? 'mainline', 'full'))
+                  }
+                  className="rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-semibold text-white shadow-game transition-[filter] hover:brightness-110"
+                >
+                  {nextStoryLabel(next)} ›
+                </button>
+              )}
+            </div>
           )}
         </div>
           </>

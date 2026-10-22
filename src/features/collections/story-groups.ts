@@ -1,0 +1,647 @@
+/**
+ * 剧情 → 卡片分组（纯函数，无 React、无 IO）。
+ *
+ * 「一张卡片 = 一组相关篇目」：心链按旅人、CG 剧情按故事集、诺瓦异闻按章、
+ * 活动按期、主线按章、委托与战斗气泡一篇一卡。分组规则全部在这里，
+ * 界面只负责画（docs/ui-spec.md §12.14）。
+ *
+ * 数据事实（2026-10-21 实测本仓 `story-data`，596 篇）：
+ * - 主线 171 篇 / 10 组（2–56 篇）：目录章组；组 id 即章号，章名取 `StoryChapter` 文本表。
+ * - 诺瓦异闻 56 篇 / 18 组（3–4 篇）：`stsp_NN_xx` → `stsp_NN`；档名取 `StorySetChapter` 表。
+ * - 心链 63 篇 / 40 组（1–2 篇）：`ownerId`（`pm10301` → `103`），档名由 contacts/speakers 还原。
+ * - CG 剧情 128 篇：`cg_<角色>_xx` 与 `cg_npc<编号>_xx` 按所有者归组（1–3 篇）。
+ * - CG 立绘 24 篇：`cg_discNNNN`，一篇一卡。
+ * - 活动 106 篇 / 12 组（1–13 篇）：篇目 id `stev_01_xx` → `stev_01`。
+ * - 其它：`gd_gacha`（抽卡演示，19 句）——目录树塞在活动目录里但没有期次归属，一篇一卡。
+ * - 委托 17 篇 / 17 组、战斗气泡 31 篇 / 31 组：篇目 id 各自成组。
+ *
+ * 分类归属由 `collection-meta.ts` 的 `idPrefix` 决定（目录树粒度比分类粗：
+ * 诺瓦异闻被塞进主线最后一组、CG 立绘混在 CG 目录里），所以先把篇目按前缀认领，
+ * 再在分类内部成组。
+ *
+ * 分组**不读单篇正文**：id/标题/目录树/统计字段就够，因此卡片列表一次渲染完，不必等 596 篇 IO。
+ * 每篇的「句子数」取 `StoryRef.commandCount`（构建数据包时已预算，非运行时统计）。
+ */
+import type { Collection, StoryRef } from '@/core/data/types'
+
+import { claimsStory, collectionMeta, keyOfCollection, type CollectionKey } from './collection-meta'
+import { previewAssetName } from './preview-assets'
+
+/** 分组只用到 `Collection.groups[].stories[]` 的这几项 —— 用结构子集接收，便于纯函数单测。 */
+export type GroupingStoryRef = Pick<
+  StoryRef,
+  'id' | 'title' | 'ownerId' | 'contactId' | 'commandCount' | 'summary'
+>
+export type GroupingGroup = Pick<Collection['groups'][number], 'id' | 'title' | 'subtitle'> & {
+  stories: GroupingStoryRef[]
+}
+export type GroupingCollection = Pick<Collection, 'kind'> & { groups: GroupingGroup[] }
+
+/** 组内篇目：name 是「组内显示名」（已剥掉公共前后缀），lines 是该篇句子数。 */
+export interface StorySetItem {
+  id: string
+  name: string
+  /** 句子数（来自 commandCount；undefined / 0 不渲染） */
+  lines?: number
+  /** 剧情简介，仅用于给「同名同卡」的篇目补限定语（`disambiguate`） */
+  summary?: string
+  /** hover 预览图名（ennead friendlyName，由 `previewAssetName` 从 id 推导；不认识的前缀不出现该键） */
+  preview?: string
+}
+
+/** 一张卡片 = 一组篇目。 */
+export interface StorySet {
+  /** 组内稳定 id：目录组 id / 所有者 id / 活动期次 … */
+  key: string
+  /** 卡片头名称（旅人名 / 故事集名 / 异闻篇名 / 章名） */
+  title: string
+  /** 卡片头副标（章副题、CG 张数等；留空不渲染） */
+  subtitle?: string
+  items: StorySetItem[]
+}
+
+/** 一个分类页要画的全部卡片 + 头部统计。 */
+export interface CollectionGroups {
+  key: CollectionKey
+  label: string
+  tagline: string
+  tone: string
+  /** 与 `tone` 同值的十六进制（圆点 / 徽章描边走内联 style） */
+  color: string
+  /** 深一档的同色，色带底专用（白字 ≥4.5:1）；见 `collection-meta.ts` 的 `colorInk` */
+  colorInk: string
+  /** 「40 位旅人 · 共 63 篇」里的 40 */
+  groupCount: number
+  /** 「位旅人 / 个故事集 / 期活动 …」 */
+  groupNoun: string
+  /** 共多少篇 */
+  storyCount: number
+  sets: StorySet[]
+}
+
+/* ------------------------------------------------------------------ */
+/* 篇名归一                                                             */
+/* ------------------------------------------------------------------ */
+
+/** 上下中篇 / 其一二三 后缀：`寻猫记 上`、`刀尖之寒 其一`。 */
+const PART_RE = /[\s·・]*(后日谈|前篇|后篇|其[一二三四五六七八九十]+|上|中|下|序|终)$/
+
+/** 分篇后缀 → 组内排序号 + 行内显示名。用一张表而不是两个平行数组，改一处不会错位。 */
+const PART_TABLE: Record<string, { rank: number; label: string }> = {
+  序: { rank: 1, label: '序章' },
+  前篇: { rank: 2, label: '前篇' },
+  上: { rank: 3, label: '其一' },
+  中: { rank: 4, label: '其二' },
+  后篇: { rank: 5, label: '后篇' },
+  下: { rank: 6, label: '其三' },
+  终: { rank: 7, label: '终章' },
+  后日谈: { rank: 8, label: '后日谈' },
+}
+
+/** 剥掉上下中篇后缀；`寻猫记 上` → `寻猫记`。 */
+export function baseTitle(title: string): string {
+  const trimmed = title.trim()
+  return trimmed.replace(PART_RE, '').trim() || trimmed
+}
+
+/** 篇名里的「上/中/下」序号，用于组内排序。 */
+function partRank(title: string): number {
+  const m = title.trim().match(PART_RE)
+  if (m === null) return 0
+  return PART_TABLE[m[1]]?.rank ?? 0
+}
+
+/**
+ * 组内显示名：保留篇名全貌，只把「上下中篇」后缀换成更短的「其一/其二…」。
+ *
+ * 曾经这里把公共前缀剥掉只留「上/中/下」，结果行里只剩一个字，看不出是哪一篇；
+ * 卡片头已经写了合集名，行内再重复一次合集名反而累赘也更长，所以只动后缀：
+ * `寻猫记 上` → `寻猫记 · 其一`。没有分篇后缀的篇名原样返回。
+ */
+function partName(title: string): string {
+  const t = title.trim()
+  const m = t.match(PART_RE)
+  if (m === null) return t
+  const label = PART_TABLE[m[1]]?.label ?? m[1]
+  const head = t.slice(0, t.length - m[0].length).trim()
+  return head === '' ? label : `${head} · ${label}`
+}
+
+/* ------------------------------------------------------------------ */
+/* 入口：整包 → 每个分类的分组                                           */
+/* ------------------------------------------------------------------ */
+
+export interface BuildInput {
+  collections: GroupingCollection[]
+  storyIndex: GroupingStoryRef[]
+  /** 说话人 id → 显示名（`avg1_103` → 琥珀），心链 / CG 卡片档名的兜底来源 */
+  speakerNames: Record<string, string>
+  /** 手机联系人 id → 联系人（档名与签名优先来源） */
+  contactById: Record<string, { name: string; signature?: string }>
+  /** 章名文本表：`StoryChapter.1` → { title: '第一章', subtitle: '没有记忆的生物' } */
+  chapterById: Record<string, { title?: string; subtitle?: string }>
+  /** 诺瓦异闻章表：`StorySetChapter.1001` → { title: '#01', subtitle: '刀尖之寒，掌心之暖' } */
+  novaChapterById?: Record<string, { title?: string; subtitle?: string }>
+}
+
+type DirGroup = { id: string; title: string; subtitle?: string; refs: GroupingStoryRef[] }
+
+/**
+ * 把整个数据包切成「每个分类的卡片列表」。
+ *
+ * 两级归属：先按目录树 `kind` **和** 分类的 `idPrefix` 把篇目认领到分类
+ * （同一篇目录里只出现一次，但目录粒度比分类粗——`cg` 目录里混着立绘、
+ * 主线目录里混着诺瓦异闻）；目录树没覆盖到的篇目再按 `storyIndex` 的 id 前缀兜底认领，
+ * 保证 596 篇不会有任何一篇凭空消失。
+ */
+export function buildAllGroups(input: BuildInput): Map<CollectionKey, CollectionGroups> {
+  const indexById = new Map(input.storyIndex.map((r) => [r.id, r]))
+
+  /** 分类 → 目录组（已过滤成本分类的篇目） */
+  const buckets = new Map<CollectionKey, DirGroup[]>()
+  const claimed = new Set<string>()
+  /** 同分类内按篇目 id 兜底成组时用（无目录分组可用） */
+  const orphans = new Map<CollectionKey, GroupingStoryRef[]>()
+
+  const addTo = (map: Map<CollectionKey, GroupingStoryRef[]>, key: CollectionKey, refs: GroupingStoryRef[]) => {
+    const list = map.get(key) ?? []
+    list.push(...refs)
+    map.set(key, list)
+  }
+
+  for (const c of input.collections) {
+    for (const g of c.groups) {
+      const refs = g.stories.map((s) => indexById.get(s.id) ?? s)
+      // 一个目录 kind 可能服务多个分类（`cg` 目录里混着立绘、主线目录里混着诺瓦异闻），
+      // 所以按「所有声明了该 kind 的分类」逐个用 idPrefix 判定，命中即归入，都不中再按前缀兜底。
+      const candidates = COLLECTION_META_KEYS.map(collectionMeta).filter(
+        (m) => m.collectionKinds.includes(c.kind) && m.idPrefix !== undefined,
+      )
+      const byKey = new Map<CollectionKey, GroupingStoryRef[]>()
+      for (const r of refs) {
+        // 显式排除优先于目录树：目录树会把 `gd_gacha` 这类杂项塞进活动目录
+        const hit = isOtherId(r.id) ? undefined : candidates.find((m) => claimsStory(m, r.id))
+        const key = isOtherId(r.id) ? 'other' : hit !== undefined ? hit.key : directoryKey(c.kind)
+        if (key === null) continue
+        addTo(byKey, key, [r])
+        claimed.add(r.id)
+      }
+      for (const [key, list] of byKey) {
+        const bucket = buckets.get(key) ?? []
+        bucket.push({ id: g.id, title: g.title, subtitle: g.subtitle, refs: list })
+        buckets.set(key, bucket)
+      }
+    }
+  }
+
+  // 目录树完全没提到的篇目：按 id 前缀兜底；认不出来的落在 `other`（「其它」分类）
+  for (const r of input.storyIndex) {
+    if (claimed.has(r.id)) continue
+    const key = isOtherId(r.id) ? 'other' : keyByPrefix(r.id) ?? 'other'
+    addTo(orphans, key, [r])
+    claimed.add(r.id)
+  }
+
+  const out = new Map<CollectionKey, CollectionGroups>()
+  for (const meta of COLLECTION_META_KEYS) {
+    const dirGroups = buckets.get(meta) ?? []
+    const extra = orphans.get(meta) ?? []
+    if (dirGroups.length === 0 && extra.length === 0) continue
+    const sets = buildSetsFor(meta, dirGroups, extra, input)
+      .filter((s) => s.items.length > 0)
+      // 同卡同名的篇目补限定语：数据里真有同名不同篇（见 `disambiguate`）
+      .map(disambiguate)
+      // hover 预览图名：从 id 推导，认不出的前缀不留键（见 `previewAssetName`）
+      .map(withPreview)
+    if (sets.length === 0) continue
+    const m = collectionMeta(meta)
+    out.set(meta, {
+      key: meta,
+      label: m.label,
+      tagline: m.tagline,
+      tone: m.tone,
+      color: m.color,
+      colorInk: m.colorInk,
+      groupCount: sets.length,
+      groupNoun: m.groupNoun,
+      storyCount: sets.reduce((n, s) => n + s.items.length, 0),
+      sets,
+    })
+  }
+  return out
+}
+
+/** 全部已登记分类的稳定顺序（决定分类切换条的次序）。 */
+const COLLECTION_META_KEYS: CollectionKey[] = [
+  'mainline',
+  'nova',
+  'heartlink',
+  'cg',
+  'cg-npc',
+  'cg-standee',
+  'event',
+  'commission',
+  'commission-single',
+  'commission-multi',
+  'battle-bubble',
+  'other',
+]
+
+/**
+ * 「认不出属于哪个分类」的篇目：目录树和 id 前缀都给不出依据时，落到 `other`（「其它」）。
+ *
+ * `gd_gacha`（抽卡演示，19 句，无标题无所有者）虽然目录树把它塞进活动目录的 `all/全部` 组，
+ * 但它既不是活动期次（`stev_NN_xx`）也不属于任何分类的依据，所以显式排除到「其它」，
+ * 避免污染活动剧情的组数与顺序。新增其它这类无标题的杂项 id 时，往这里加即可。
+ */
+const OTHER_IDS: ReadonlySet<string> = new Set(['gd_gacha'])
+
+function isOtherId(id: string): boolean {
+  return OTHER_IDS.has(id)
+}
+
+/** 篇目 id → 分类（目录树没标或标错时的兜底）。前缀越长越优先，`cg_disc`/`cg_npc` 先于 `cg`。 */
+const PREFIX_KEYS: Array<[string, CollectionKey]> = [
+  ['cg_disc', 'cg-standee'],
+  ['cg_npc', 'cg-npc'],
+  ['cg_', 'cg'],
+  ['stm', 'mainline'],
+  ['stsp', 'nova'],
+  ['pm', 'heartlink'],
+  ['stev', 'event'],
+  ['dp_single', 'commission-single'],
+  ['dp_multi', 'commission-multi'],
+  ['dp_', 'commission'],
+  ['bbm', 'battle-bubble'],
+]
+
+function keyByPrefix(id: string): CollectionKey | null {
+  for (const [p, key] of PREFIX_KEYS) if (id.startsWith(p)) return key
+  return null
+}
+
+/**
+ * 目录 kind → 主分类（没有 `idPrefix` 的分类专属的那个）。
+ * `cg` 目录的主分类是 `cg`、主线目录是 `mainline`；写错就等于把篇目塞进错误的分类。
+ */
+function directoryKey(kind: GroupingCollection['kind']): CollectionKey | null {
+  return keyOfCollection(kind)
+}
+
+function buildSetsFor(
+  key: CollectionKey,
+  groups: DirGroup[],
+  extra: GroupingStoryRef[],
+  input: BuildInput,
+): StorySet[] {
+  const meta = collectionMeta(key)
+  if (meta.useCollectionGroups) {
+    // 主线 / 心链：目录树已经切好组，沿用分组与顺序（跨分类认领出来的按前缀补成新组）
+    const sets = groups.map((g) => buildSet(key, g, input))
+    if (extra.length > 0) sets.push(...regroupByStoryFacts(key, extra, input))
+    return sets
+  }
+  // 其余分类：目录树只有一坨「全部」，按篇目特征重新成组
+  return regroupByStoryFacts(key, [...groups.flatMap((g) => g.refs), ...extra], input)
+}
+
+/* ------------------------------------------------------------------ */
+/* 按篇目特征成组                                                        */
+/* ------------------------------------------------------------------ */
+
+/** `stev_01_01` → `stev_01`（活动期次）。 */
+const PREFIX_RE = /^(stev\d*_\d+)_/i
+/** `stsp_01_01` → `stsp_01`（诺瓦异闻篇号）。 */
+const NOVA_PREFIX_RE = /^(stsp\d*_\d+)_/i
+
+function regroupByStoryFacts(
+  key: CollectionKey,
+  refs: GroupingStoryRef[],
+  input: BuildInput,
+): StorySet[] {
+  if (key === 'cg') return groupCG(refs, input, CG_PREFIX_OWNED)
+  if (key === 'cg-npc') return groupCG(refs, input, CG_PREFIX_NPC)
+  if (key === 'cg-standee') return groupCG(refs, input, CG_PREFIX_DISC)
+  if (key === 'nova') return groupByPrefix(refs, NOVA_PREFIX_RE, (id) => novaChapter(input, id))
+  if (key === 'event') return groupByPrefix(refs, PREFIX_RE, (id) => eventEpisode(id))
+  if (key === 'other') return groupOther(refs)
+  if (key === 'commission-single') return groupPerStory(refs, '第', '话')
+  if (key === 'commission-multi') return groupPerStory(refs, '第', '篇')
+  // 委托 / 战斗气泡：一篇一卡。篇名就是数据包的原始 id（索引里没有中文名），照用不编，
+  // 副标留空以免卡头和正文行重复同一串 id。
+  return refs.map((r) => ({
+    key: r.id,
+    title: r.title,
+    items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+  }))
+}
+
+/**
+ * 单篇 = 一条委托（`dp_*` / `bubble_*` / `bbm*`）。
+ *
+ * 数据包里这类短委托**索引标题就是原始 id**（`dp_single01`），直接上屏太生硬；
+ * 于是每组按包内序号补一个「第 N 话 / 篇」副标（`naming` 决定单位），正文行名仍是原始 id（不编造）。
+ * 序号取 id 末尾数字；取不到（如 `bbm00_01`）就退化成数组内的 1-based 顺序。
+ */
+function groupPerStory(refs: GroupingStoryRef[], unit: string, suffix: string): StorySet[] {
+  return [...refs]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((r, i) => {
+      const tail = /(\d+)$/.exec(r.id)
+      const n = tail !== null ? Number(tail[1]) : i + 1
+      return {
+        key: r.id,
+        title: r.title,
+        subtitle: `${unit} ${n} ${suffix}`,
+        items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+      }
+    })
+}
+
+/**
+ * CG 分组（实测 152 篇 = 120 旅人剧情 + 8 NPC 杂谈 + 24 立绘）。
+ *
+ * 三种篇目共用 `cg` 目录 kind，靠 `mode`（前缀正则）拆开：
+ * - `CG_PREFIX_OWNED`（`cg_`，排除 `cg_disc` / `cg_npc`）：`cg_103_01` … `cg_103_03` → 按所有者 `103`
+ *   归一个故事集，档名取组内最长公共标题前缀（「寻猫记」），组内显示名保留篇名本身、
+ *   只把上下中篇换成「其一/其二/其三」，副标为角色名；
+ * - `CG_PREFIX_NPC`（`cg_npc`）：`cg_npc133_01` / `_02` → 按 NPC 编号 `133` 归一个故事集；
+ * - `CG_PREFIX_DISC`（`cg_disc`）：`cg_disc4004` 等 24 张立绘 CG，一篇一卡、标题即画名。
+ * 所有者名字由 `contactById`（103 → 琥珀）或 `speakerNames`（`avg1_133` → 夏花）还原，
+ * 还原不到就用「CG 133」兜底，绝不编造名字。
+ */
+const CG_PREFIX_OWNED = /^cg_(?!disc|npc)(\d+)_/
+const CG_PREFIX_NPC = /^cg_npc(\d+)_/
+const CG_PREFIX_DISC = /^cg_disc/
+
+function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): StorySet[] {
+  if (mode === CG_PREFIX_DISC) {
+    return refs.map((r) => ({
+      key: r.id,
+      title: r.title,
+      items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+    }))
+  }
+
+  const owned = new Map<string, GroupingStoryRef[]>()
+  const loose: GroupingStoryRef[] = []
+  const order: string[] = []
+  for (const r of refs) {
+    const m = mode.exec(r.id)
+    if (m === null) {
+      loose.push(r)
+      continue
+    }
+    const owner = m[1]
+    if (!owned.has(owner)) {
+      owned.set(owner, [])
+      order.push(owner)
+    }
+    owned.get(owner)!.push(r)
+  }
+
+  const sets: StorySet[] = order.map((owner) => {
+    const list = owned.get(owner)!
+    list.sort((a, b) => partRank(a.title) - partRank(b.title) || a.id.localeCompare(b.id))
+    const base = commonBase(list.map((r) => r.title))
+    const numericId = owner.replace(/^npc/, '')
+    const ownerName =
+      input.contactById[numericId]?.name ??
+      input.speakerNames[`avg1_${numericId}`] ??
+      input.speakerNames[numericId]
+    const multi = list.length > 1
+    const title = base !== '' ? base : (ownerName ?? `CG ${numericId}`)
+    // 副标只在「档名不是角色名本身」时补角色名，避免 `琥珀 / 琥珀` 这种同字重复
+    const subtitle = multi && ownerName !== undefined && ownerName !== title ? ownerName : undefined
+    return {
+      key: `cg_${owner}`,
+      title,
+      subtitle,
+      items: list.map((r) => ({
+        id: r.id,
+        name: partName(r.title),
+        lines: r.commandCount,
+        summary: r.summary,
+      })),
+    }
+  })
+
+  // 剩下的（万一有没归类的）一篇一卡，绝不吞篇
+  for (const r of loose) {
+    sets.push({
+      key: r.id,
+      title: r.title,
+      items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+    })
+  }
+  return sets
+}
+
+/**
+ * 「其它」分类：目录树和 id 前缀都认不出来的篇目；没有篇目时它就不会出现在分类条里。
+ *
+ * 单开一类的理由（而不是硬塞进某个已有分类）：数据包升级后可能出现新前缀、或目录树漏条目，
+ * 这类内容没有任何分组依据，塞进主线 / 活动会污染那些分类的统计与顺序。
+ * 这里一篇一卡、原样显示标题——**不猜名字**（README 硬约束：视觉还原优先，不发明内容）。
+ */
+function groupOther(refs: GroupingStoryRef[]): StorySet[] {
+  return [...refs]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((r) => ({
+      key: r.id,
+      title: r.title,
+      items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+    }))
+}
+
+/** 一组标题的最长公共前缀（剥上下中篇后缀后再比）；太短（<2 字）判无意义返回空。 */
+function commonBase(titles: string[]): string {
+  const bases = titles.map(baseTitle)
+  if (bases.length === 0) return ''
+  let prefix = bases[0]
+  for (const b of bases.slice(1)) {
+    let i = 0
+    while (i < prefix.length && i < b.length && prefix[i] === b[i]) i += 1
+    prefix = prefix.slice(0, i)
+    if (prefix === '') break
+  }
+  const p = prefix.trim()
+  return p.length >= 2 ? p : ''
+}
+
+/** 诺瓦异闻：`stsp_01` 的章名。`StorySetChapter.1001` ↔ `stsp_01`。 */
+function novaChapter(input: BuildInput, groupKey: string): { title?: string; subtitle?: string } | undefined {
+  const m = /^stsp_(\d+)$/i.exec(groupKey)
+  if (m === null) return undefined
+  return input.novaChapterById?.[`StorySetChapter.${1000 + Number(m[1])}`]
+}
+
+/** 活动期次号（`stev_03` → 第 3 期），只在编号组显示。 */
+function eventEpisode(groupKey: string): { title?: string; subtitle?: string } | undefined {
+  if (!/^stev\d*_\d+$/i.test(groupKey)) return undefined
+  const tail = /\d+$/.exec(groupKey)
+  return tail !== null ? { subtitle: `第 ${Number(tail[0])} 期` } : undefined
+}
+
+/** 按 `PREFIX_RE` 提出的组前缀归组；无前缀的各自成组。 */
+function groupByPrefix(
+  refs: GroupingStoryRef[],
+  re: RegExp,
+  naming: (key: string) => { title?: string; subtitle?: string } | undefined,
+): StorySet[] {
+  const order: string[] = []
+  const groups = new Map<string, GroupingStoryRef[]>()
+  for (const r of refs) {
+    const m = re.exec(r.id)
+    const k = m?.[1] ?? r.id
+    if (!groups.has(k)) {
+      groups.set(k, [])
+      order.push(k)
+    }
+    groups.get(k)!.push(r)
+  }
+  return order.map((k) => {
+    const list = groups.get(k)!
+    list.sort((a, b) => a.id.localeCompare(b.id))
+    const named = naming(k)
+    return {
+      key: k,
+      title: named?.title ?? list[0].title,
+      subtitle: named?.subtitle,
+      items: list.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
+    }
+  })
+}
+
+/* ------------------------------------------------------------------ */
+/* 单组构造（主线 / 心链：沿用目录分组）                                 */
+/* ------------------------------------------------------------------ */
+
+function buildSet(key: CollectionKey, group: DirGroup, input: BuildInput): StorySet {
+  if (key === 'heartlink') return heartlinkSet(group, input)
+  if (key === 'mainline') return mainlineSet(group, input)
+  return {
+    key: group.id,
+    title: group.title,
+    items: group.refs.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
+  }
+}
+
+/** 心链：档名 = 联系人名 ＞ 说话人名 ＞ 编号；副标 = 联系人签名。 */
+function heartlinkSet(group: DirGroup, input: BuildInput): StorySet {
+  const first = group.refs[0]
+  const ownerId = first.ownerId ?? first.contactId ?? group.id
+  const contact = input.contactById[ownerId]
+  const title = contact?.name ?? input.speakerNames[`avg1_${ownerId}`] ?? ownerId
+  return {
+    key: ownerId,
+    title,
+    subtitle: contact?.signature,
+    items: group.refs.map((r) => ({
+      id: r.id,
+      name: stripOwner(r.title, [title, ownerId]) || r.title,
+      lines: r.commandCount,
+      summary: r.summary,
+    })),
+  }
+}
+
+/**
+ * 剥掉篇名前的所有者前缀：`琥珀 · 第01话` → `第01话`，`116 · 第01话` → `第01话`。
+ *
+ * 前缀不一定是名字：没有联系人名（`contacts.json` 只有 28 位，`speakers.json` 有 586 位）时，
+ * 数据包里的标题前缀写的就是**原始编号**（`116 · 第01话`，见 `stories/index.json`）。
+ * 所以名字和编号都要试，否则这一类记录会原样露出内部 id。
+ */
+function stripOwner(title: string, prefixes: Array<string | undefined>): string {
+  const t = title.trim()
+  for (const p of prefixes) {
+    if (p === undefined || p === '') continue
+    if (t.startsWith(p)) {
+      const rest = t.slice(p.length).replace(/^[\s·・]+/, '')
+      if (rest !== '') return rest
+    }
+  }
+  return t
+}
+
+/**
+ * 主线：目录组 id 是章号（`00`…`09`）。
+ * 章名取自 `StoryChapter` 文本表（`第一章` / 副题 `没有记忆的生物`）；拿不到就退回「第 N 章」。
+ * 篇名之间没有公共前缀（实测同章是「梦醒时分 / 过去的痕迹 / …」），所以行内保持完整篇名。
+ */
+function mainlineSet(group: DirGroup, input: BuildInput): StorySet {
+  const numbered = /^\d+$/.test(group.id)
+  const chapterId = numbered ? `StoryChapter.${Number(group.id) + 1}` : undefined
+  const chap = chapterId !== undefined ? input.chapterById[chapterId] : undefined
+  return {
+    key: group.id,
+    title: chap?.title ?? (numbered ? `第 ${Number(group.id) + 1} 章` : '主线剧情'),
+    subtitle: chap?.subtitle,
+    items: group.refs.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
+  }
+}
+
+/**
+ * 同一张卡里重名的篇目：用摘要首句把行区分开。
+ *
+ * 数据里确实有同名不同篇的正文 —— 例如主线 `stm00_01` / `stm00_02` 都叫「最初的起点」，
+ * 但 `SetIntro` 的 episode id 是 `ep_mainline_001` / `_002`，简介也完全不同
+ * （一个讲许愿箱里睡着的人，一个是空白旅团爬另一座塔）。列表里两行一模一样，
+ * 用户没法选，所以给**后者**补一句摘要限定，不动第一行的原文。
+ * 没有摘要可用时退一步补篇目序号（`01` / `02`），绝不编造名字。
+ */
+function disambiguate(set: StorySet): StorySet {
+  const seen = new Map<string, number>()
+  let dup = false
+  for (const it of set.items) {
+    const n = (seen.get(it.name) ?? 0) + 1
+    seen.set(it.name, n)
+    if (n > 1) dup = true
+  }
+  if (!dup) return set
+
+  const counts = new Map<string, number>()
+  return {
+    ...set,
+    items: set.items.map((it) => {
+      const n = (counts.get(it.name) ?? 0) + 1
+      counts.set(it.name, n)
+      if (n === 1) return it
+      const hint = excerpt(it.summary)
+      return { ...it, name: hint !== '' ? `${it.name} · ${hint}` : `${it.name} · ${seq(it.id)}` }
+    }),
+  }
+}
+
+/**
+ * 给一张卡里每个篇目补 hover 预览图名（认不出前缀的篇目保持原样，不写 `preview` 键）。
+ *
+ * 放在 `buildAllGroups` 的统一出口而不是各个 `buildSet*` 里：预览图只跟篇目 id 有关，
+ * 与「这组是按章节、按所有者还是按活动期分出来的」无关，散在各处就得写十几遍。
+ */
+function withPreview(set: StorySet): StorySet {
+  return {
+    ...set,
+    items: set.items.map((it) => {
+      const name = previewAssetName(it.id)
+      return name !== null ? { ...it, preview: name } : it
+    }),
+  }
+}
+
+/** 摘要首句（去掉换行，最多 12 字），用于同名篇目的限定语。 */
+function excerpt(summary: string | undefined): string {
+  if (summary === undefined) return ''
+  const s = summary.replace(/\s+/g, ' ').trim()
+  if (s === '') return ''
+  const first = s.split(/[。！？!?]/)[0]?.trim() ?? s
+  const body = first !== '' ? first : s
+  return body.length > 12 ? `${body.slice(0, 12)}…` : body
+}
+
+/** 篇目 id 尾号（`stm00_02` → `02`），作最后的同名区分手段。 */
+function seq(id: string): string {
+  const m = /(\d+)$/.exec(id)
+  return m !== null ? m[1] : id
+}

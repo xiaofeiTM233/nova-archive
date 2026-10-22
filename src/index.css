@@ -114,6 +114,19 @@
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
   }
+
+  /*
+   * ---- 合集卡片专属色（`/collections`）----
+   * 卡片头**不复用**主线选章那一族语言（深蓝斜切条 + ✦ 青色前缀，见 `StoryCard` 的章名条
+   * 与 `SectionBar`）：那套造型的语义是「一章主线」，套在「一个篇目集合」上会被误读。
+   * 这里单独开一套——中性浅蓝灰底 + 左侧家族色竖条 + 主色深蓝标题，
+   * 识别靠**家族色**而不是斜切造型。
+   *
+   * 浅底是硬要求：家族色里粉 `#f26d9d`、青 `#27cfe2` 铺白字只有 1.8–2.6:1，
+   * 所以标题固定用 `ss-primary-deep`，家族色只出现在竖条、圆点这些不承载文字的位置。
+   */
+  --color-ss-set-head: #e9f0fa;
+  --color-ss-set-head-edge: #cfe0f4;
 }
 
 /*

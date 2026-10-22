@@ -31,7 +31,7 @@
 | 分类（= 我们的 CollectionKind） | 篇数 | 组织方式（= GroupingKind） |
 |---|---|---|
 | 主线剧情 `mainline` | 194 | 章节 `chapter`（章节→话/幕） |
-| 角色个人剧情 `character` | 120 | 好感等级 `affinity` |
+| 心链 `character` | 120 | 好感等级 `affinity` |
 | 活动剧情 `activity` | 105 | 活动期 → 阶段 `activity-period` |
 | 秘闻 `secret` | 24 | 扁平/故事集 |
 | 故事集支线 `sidestory` | 53 | 集 → 话 `storyset` |
@@ -214,11 +214,13 @@ export interface PackageCapabilities {
 ```ts
 export type Collections = Collection[];
 
-/** 与 stellasora-archive 的 9 大类一一对应 */
+/** 与 stellasora-archive 的 9 大类一一对应（`cg` / `event` 是 story-data 实际输出的写法） */
 export type CollectionKind =
-  | 'mainline'        // 主线（含特别篇）
-  | 'character'       // 角色个人剧情（好感等级解锁；含心链短信篇目）
+  | 'mainline'        // 主线（目录里还混着诺瓦异闻 stsp*，见 §12.14 的 idPrefix 认领）
+  | 'character'       // 心链（好感等级解锁；篇目 id `pm*`，原名「角色个人剧情」）
   | 'activity'        // 活动剧情
+  | 'event'           // 活动剧情（story-data 实际写法，与 activity 同类）
+  | 'cg'              // CG（目录里混着有剧情的 cg_xxx 与无剧情的 cg_disc 立绘）
   | 'secret'          // 秘闻
   | 'sidestory'       // 故事集支线
   | 'npc-bond'        // 星塔 NPC 好感

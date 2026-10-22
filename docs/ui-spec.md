@@ -367,7 +367,7 @@ PageBanner({
 | 页面 | 位置 | 早返回处理方式 |
 |---|---|---|
 | `/` 首页 | `HomePage.tsx` | 无早返回；hero 面板标题降为 `<h2>`，全页仅一个 `<h1>` |
-| `/library` 档案库 | `LibraryPage.tsx` | `NeedSource` 传 `title={pageTitle('/library')}` |
+| `/library` 档案库（卡片墙） | `CollectionsPage.tsx` | `NeedSource` 传 `title={pageTitle('/library')}` |
 | `/reader` 阅读器 | `ReaderPage.tsx` | 三条早返回全部包 `<div class="space-y-4">` + `PageBanner`；标题固定「阅读器」，篇目名在「剧情信息」卡片内 |
 | 心链 | `HeartlinkPage.tsx` | 空会话分支带 banner；电源键挪进 `actions` 槽 |
 | `/mainline` 主线 | `MainlinePage.tsx` | 本就始终渲染（`chapters.length === 0` 分支在 banner 之后），未改 |
@@ -451,7 +451,7 @@ export function pageTitle(to: NavRoute): string
 
 保留在其它位置、**不算违规**的两处：
 
-- `src/features/library/LibraryPage.tsx` 的 `KIND_LABEL` 标签表里有 `mainline: '主线剧情'`——那是**档案分类名**（主线/角色个人剧情/活动剧情…），不是页面标题；
+- `src/features/library/LibraryPage.tsx` 的 `KIND_LABEL` 标签表里有 `mainline: '主线剧情'`——那是**档案分类名**（主线/心链/活动剧情…），不是页面标题；
 - `index.html` 与 PWA manifest 的 `description` 里「星塔旅人粉丝剧情阅读器与心链短信模拟器」是**软件自述**，把软件称作"剧情阅读器"，与页面标题无关。
 
 **验证方式（可复用）**：用 esbuild 把 9 个页面 SSR 成静态 HTML（`--bundle --platform=node --format=cjs --alias:@=./src`，必须带 alias，esbuild 不认 tsconfig 的 `@/*`），断言每页**第一个 `<h1>` 的文本 === `pageTitle(route)`**。取「第一个」而不是「唯一一个」，是因为风格页的组件样例本身也会渲染成 `<h1>`。
@@ -614,3 +614,81 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 **支线不自动接**：主链只走车道最近的一条出边；08B / 02B / 02C 这类同列分叉支线要读者自己在线路图上点。这是有意的——游戏内也是玩家选线，自动串成一条会把分支剧情演成唯一剧情。
 
 **连播不堆历史**：`replace` 导航 + `fresh=1`（跳过该篇进度恢复，从头播）；`PlayMode` 以 storyId 作 `key` 重新挂载，否则同一路由换 `?story=` 会继续用上一篇的会话状态。
+
+### 12.14 档案库页：一卡一组的策展视图
+
+`/library`（`src/features/collections/`）把数据包目录树摊成**卡片墙**：一张卡 = 一组有内在关联的篇目，而不是一篇一张卡。
+
+**与主线页的分工**：本页把数据包目录树摊成**卡片墙**（策展视图），主线页只收 `stm*` 主线篇目。两者读同一份 `catalog/collections.json`，区别只在呈现。
+
+**分组规则全部在 `story-groups.ts`（纯函数，无 React、无 IO）+ 分类元数据在 `collection-meta.ts`**，界面只负责画：
+
+| 分类（`CollectionKey`） | 卡片单位 | 档名来源 | 组内行名 |
+|---|---|---|---|
+| 主线剧情 `mainline` | 一章 | `StoryChapter` 文本表章名 + 副题 | 完整篇名（同章篇名无公共前缀） |
+| 诺瓦异闻 `nova` | 一篇异闻（3–4 话） | `StorySetChapter` 文本表：`#01` + 异闻名 | 完整篇名（`… 其一/其二`） |
+| 心链 `heartlink` | 一位旅人 | 联系人名 ＞ 说话人名 ＞ 编号，副标为联系人签名 | 剥掉所有者前缀后的「第01话」 |
+| CG 剧情 `cg` | 一个 CG 故事集 | 组内最长公共标题前缀（≥2 字），否则所有者名 | 「篇名 · 其一/其二/其三」 |
+| CG 杂谈 `cg-npc` | 一位 NPC | 说话人名 ＞ `CG <编号>` 兜底 | 完整篇名 |
+| CG 立绘 `cg-standee` | 一张立绘 | 画名 | 画名 |
+| 活动剧情 `event` | 一期 | 组内首篇标题 + `第 N 期` | 完整篇名 |
+| 单人委托 `commission-single` | 一篇 | 数据包原始 id（索引里无中文名，不编）+ `第 N 话` 副标 | 同篇名 |
+| 多人委托 `commission-multi` | 一篇 | 数据包原始 id + `第 N 篇` 副标 | 同篇名 |
+| 战斗气泡 `battle-bubble` | 一篇 | 数据包原始 id（索引里无中文名，不编） | 同篇名 |
+| 其它 `other` | 一篇 | 数据包原始标题 | 同篇名 |
+
+**组内行名的两条细则**（都是数据实测出来的，别"优化"掉）：
+
+- **心链 / CG 的前缀剥除要同时试名字和编号**。`contacts.json` 只有 28 位联系人、`speakers.json` 有 586 位，没有联系人名的旅人，标题前缀写的是**原始编号**（`116 · 第01话`）。只按名字剥会把这串内部 id 直接印到界面上。
+- **上下中篇换成序号，篇名保留**。CG 组内只留「上/中/下」等于让用户看三个光秃秃的字；`story-groups.ts` 的 `partName` 保留完整篇名，只把后缀改成 `其一/其二/其三`（`寻猫记 · 其二`）。
+- **同卡同名的篇目要区分**。数据里真有同名不同篇（主线 `stm00_01`/`stm00_02` 都叫「最初的起点」，简介完全不同），`disambiguate` 给**后出现的**那一行补摘要首句限定，第一行的原文不动；没有摘要就补篇目序号，绝不编名字。
+
+**其它 `other`（兜底分类）**：目录树和 `idPrefix` 都认不出来的篇目落这里，一篇一卡、原样显示标题。当前有 1 篇固定在「其它」：`gd_gacha`（抽卡演示，19 句，无标题、无所有者）——目录树把它塞进活动目录的 `all/全部` 组，但它既不是活动期次也不属于任何分类的依据，因此 `story-groups.ts` 用 `OTHER_IDS` 显式排除到「其它」，不污染活动剧情的组数与顺序。除此之外，数据包升级带来新前缀时也会冒出来；它不硬塞进主线/活动。`claimsStory` 对**没有 `idPrefix` 的分类返回 false**——若按"未声明即全认"，`other` 会把每一篇都抢走。
+
+
+**分类 ≠ 目录树**：数据包的目录粒度比分类粗，所以归属由 `collection-meta.ts` 的 `idPrefix` 决定，而不是靠 `Collection.kind` 一对一映射：
+
+- 诺瓦异闻（`stsp*`）在目录树里被并进**主线**最后一组 `sp`——但它是独立的故事集体系（`StorySetChapter`/`StorySetSection` 表 vs 主线章节表），所以单开一页，主线页只收 `stm*`。
+- `cg` 目录里混着**三类**：`cg_<旅人>_<序号>` 是**有剧情的 CG 故事**（`cg`），`cg_npc<编号>_<序号>` 是 **NPC 向的 CG 短篇**（`cg-npc`，如 `cg_npc133_01 孤独的店员`），`cg_disc<N>` 是没有剧情分支的**立绘 CG**（`cg-standee`）——三者性质不同，共用一个目录 kind、靠各自 `idPrefix` 认领。
+- `commission` 目录混着**两类**：`dp_single<编号>` 单人委托（`commission-single`）与 `dp_multi<编号>` 多人委托（`commission-multi`），拆开更清楚。
+- 多个分类可共享同一目录 kind，`buildAllGroups` 对每篇篇目按「声明了该 kind 且带 `idPrefix` 的分类」逐个判定，命中即归入，都不中才按 `directoryKey` 兜底；目录树完全没提到的篇目再按 `PREFIX_KEYS` 兜底，**仍认不出来的落 `other`**。四档兜底保证 596 篇一篇不丢（`scripts/verify-groups.ts` 校验重复与遗漏）。例外先于目录树：`OTHER_IDS`（当前只有 `gd_gacha`）里的 id 无论目录树怎么标都强制归 `other`。
+- **`idPrefix` 支持正则**：`cg` 用 `/^cg_(?!npc|disc)\d+_/` 排除 `cg_npc*` / `cg_disc*`，否则裸前缀 `cg_` 会把另外两类也抢过来（实测 bug：拆完后 CG 剧情仍是 152 篇、杂谈/立绘为 0）。
+
+**为什么按这些字段分组而不读正文**：id、标题、目录树、`commandCount` 就够，所以卡片列表一次渲染完，不必等 596 篇正文 IO。实测 596 篇的分布（主线 171/10 组、诺瓦异闻 56/18 组、心链 63/40 组、CG 剧情 120/40 组、CG 杂谈 8/4 组、CG 立绘 24/24 组、活动 105/11 组、单人委托 14、多人委托 3、战斗气泡 31、其它 1）写在该文件头注释里，改规则时对照着看。
+
+**视觉四条**：
+
+1. **卡片头是合集专属的，不复用章节标题族**。主线选章那一族——`StoryCard` 的章名条（深蓝渐变右端淡出 + `✦` 青色前缀，位于海报卡内）与 `SectionBar` 的分节条（斜切 `skewX(-10deg)` 的青色渐变胶囊）——语义是「一章主线 / 一个游戏分节」，套到「一个篇目集合」上会被读成主线章节。
+
+   合集卡头改用：**中性浅蓝灰底**（`--color-ss-set-head` `#e9f0fa`，下边 `--color-ss-set-head-edge` `#cfe0f4`）+ **左侧 3px 家族色竖条**（`collection-meta.ts` 的 `colorInk`，内联 `style`）+ 主色深蓝标题 `text-ss-primary-deep` + 白底描边的 `N 篇` 胶囊。识别靠**家族色**而不是斜切造型，一眼就能和章节卡区分开；标题、卡壳、行样式仍走全站令牌（`bg-ss-card` / `border-ss-card-border` / `rounded-game` / `shadow-game` / `ss-row-line` / `ss-tint`）。
+   - 同样避开 `SectionBar` 的还有**统计条**：改成深蓝实心胶囊 + 家族色小圆点，不画分节条。**不挂英文代号**（`MAIN STORY` / `CG ART` 之类）——中文分类名切换条上已经写清，中文介面里全大写英文只是装饰噪音；`CollectionMeta.en` 字段因此整体删除，不留死数据。
+   - **浅底是硬要求**：家族色里粉 `#f26d9d`、青 `#27cfe2` 铺白字只有 **1.8–2.6:1**，所以家族色只出现在竖条、圆点这些不承载文字的位置，标题一律主色深蓝。
+
+   > 两次踩坑都记在这里：v1 给每个分类配一个**铺满卡头的色相**，整页像调色板且对比不达标；v2 改用主线那族的深蓝斜切条，虽然"有既有语言"，但把合集读成了主线。结论是**复用令牌可以，复用带语义的造型不行**。
+2. **卡片全摊开，不做折叠**。卡片头是纯展示的静态块（标题 + 副标 + `N 篇` 徽章）：合集页的价值是一眼扫完全部篇目，折叠会把内容藏起来，也让徽章失去对照意义。
+3. **瀑布流分列，不用等高 grid**。CSS multi-column（`columns-1 / sm:columns-2 / xl:columns-3` + `break-inside-avoid`）：一张 2 篇的卡和一张 29 篇的卡若用 grid 同行会被拉成同高，下面空出一大片（主线第一章 vs 特别篇就是这种情况）。
+4. **点整行进阅读器**，行右侧显示句子数（`commandCount`），静态白底 + `ss-row-line` 分隔，hover 才上 `ss-tint` 底色；行首圆点用家族色。
+
+**hover 预览图**（`HoverPreview.tsx` + `preview-assets.ts` + `useHoverAnchor.ts`）：
+
+只有三族由篇目 id 推导出素材名，其余一律不弹（宁可没有反馈，也不要破图）：
+
+| 篇目 id | 素材名 | 例 |
+| --- | --- | --- |
+| `cg_{owner}_{n}` | `ep_character_{owner}{nn}` | `cg_103_01` → `ep_character_10301` |
+| `stsp_{set}_{n}` | `banner_StorySet_{set}` | `stsp_11_02` → `banner_StorySet_11` |
+| `cg_disc{id}` | `outfit_{id}_d` | `cg_disc4004` → `outfit_4004_d` |
+
+- `cg_npc{owner}_{n}` 同属第一族，但**只放行实测有素材的所有者**（`NPC_OWNERS_WITH_EP = {'133'}`）。`npc172/173/174` 实测 404，是 NPC 路人 CG。新增所有者前先 HEAD 一把 URL。
+- 实测分布：596 篇里 202 篇有预览 —— CG 剧情 120/120（含 `npc133` 2 篇）、CG 立绘 24/24、诺瓦异闻 56/56；主线 / 心链 / 活动 / 委托 / 气泡 / 其它全部不提供。主线章节卡另有一套（`ChapterInfo.image` → `chapter_stage_XX`），与本模块无关。
+- 浮层是 `fixed`：卡片有 `overflow-hidden`，`absolute` 会被裁掉；卡片墙是 CSS multi-column，向文档流插元素会挤变形。`pointer-events-none` 保证不抢点击。
+- 尺寸只由**宽度**决定（`width` 属性 380px + `w-full` + `h-auto`），**不设 `max-h`**。踩坑：同时给固定宽度和 `max-h` 时，竖图会被 `object-contain` 缩进与盒子不等高的区域，外层 `overflow-hidden` 再按盒子裁，结果是「图被切一半、底下标签压到下一行」。
+- 图下标注篇目名：浮层会压住旁边的卡头，不写字分不清图属于哪一行。
+- 用 `onMouseEnter` 而非 CSS `:hover`（要在卡片外渲染 `<img>`）；触摸设备不触发 `mouseenter`，窄屏天然没有浮层。滚动（`onWheel`）即收起，避免浮层停在旧坐标。
+
+
+
+**分类切换条**八个分类（含兜底的「其它」）全部平铺、**不做「更多」折叠**——总数固定，塞进下拉框只多一次点击；窄屏整条横向滚动。`?kind=` 寻址可直接分享某个分类。
+
+
+**与 §12.10 的边界**：合集页同样不写解释性文案。页脚的「数据来自本地目录/远程数据包」属于**数据溯源**而非实现说明——本项目不内置任何游戏数据，策展页把篇目重新编排后更像「我们提供的内容」，所以必须点明来源。这条豁免仅限溯源，不要推广成可以在别处写说明文字。

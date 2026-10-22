@@ -66,11 +66,13 @@ export interface DataPackagePaths {
 /* 目录树                                                              */
 /* ------------------------------------------------------------------ */
 
-/** 与 stellasora-archive 的 9 大类一一对应 */
+/** 与 stellasora-archive 的 9 大类一一对应（`cg` / `event` 是 story-data 实际输出的写法） */
 export type CollectionKind =
   | 'mainline'
   | 'character'
   | 'activity'
+  | 'event'
+  | 'cg'
   | 'secret'
   | 'sidestory'
   | 'npc-bond'

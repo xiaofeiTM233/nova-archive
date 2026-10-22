@@ -65,8 +65,8 @@
 nova-archive/
 ├─ src/
 │  ├─ app/                  # 应用壳：路由 / Provider / 布局 / 启动重连
-│  ├─ features/             # UI 层页面（home library reader heartlink mainline
-│  │                        #  topo search settings style）
+│  ├─ features/             # UI 层页面（home library collections reader heartlink
+│  │                        #  mainline topo search settings style）
 │  ├─ core/
 │  │  ├─ data/              # schema(zod) + sources(远程/本地) + cache + 内置源
 │  │  ├─ parse/             # lua-lexer / lua-parser / command-ir / markup / text-rules

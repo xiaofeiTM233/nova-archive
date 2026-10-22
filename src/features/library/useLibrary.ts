@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
-import type { Collection, Story, StoryRef } from '@/core/data/types'
+import type { Collection, MainlineChapter, MainlineNode, Story, StoryRef } from '@/core/data/types'
 
 function useSourceReady(): boolean {
   return useDataSourceStore((s) => s.status === 'ready' && s.activeSource !== null)
@@ -81,6 +81,65 @@ export function useContacts() {
  */
 export function useStoryChapterText(): Record<string, { title?: string; subtitle?: string }> {
   return useChapterTable('StoryChapter')
+}
+
+/** 主线节点身上的旁证信息（tooltip 用）：同线路图那一份 `catalog/mainline-topo.json`。 */
+export interface MainlineNodeInfo {
+  /** 编号（`01` / `终局` / `幕间 上`）；线路图里才有，篇目表里没有 */
+  code?: string
+  /** 关卡介绍（story 表 .2） */
+  desc?: string
+  /** 关卡预览横幅名（该章 `banner_avg_chapterX`） */
+  banner?: string
+  time?: string
+}
+
+/**
+ * 主线篇目 id → 节点旁证（编号 / 简介 / 横幅 / 时间）+ 章号 → 章横幅。
+ * 供卡片墙的 hover 浮层使用，两个返回值一起给，免得页面再拉一次同一份 JSON。
+ *
+ * 为什么不塞进 `story-groups.ts`：那里是纯函数分组（`verify-groups.ts` 用桩数据测），
+ * 让它依赖线路图 JSON 会把「分组」和「素材元数据」两条线缠死；
+ * 这里取到后由页面直接交给卡片墙。数据包不含线路图 / 取失败时给空表，浮层退化成「只有标题」。
+ */
+export function useMainlineNodeInfo(): {
+  nodeById: Readonly<Record<string, MainlineNodeInfo>>
+  /** 章号（`00`…`09`）→ 该章在篇目表里的横幅名 */
+  bannerByChapter: Readonly<Record<string, string>>
+} {
+  const ready = useSourceReady()
+  const source = useDataSourceStore((s) => s.activeSource)
+  const q = useQuery({
+    queryKey: ['mainline-topo', source?.id ?? 'none'],
+    queryFn: () => source!.getMainlineTopo!(),
+    enabled: ready && source?.getMainlineTopo !== undefined,
+  })
+
+  return useMemo(() => {
+    const nodeById: Record<string, MainlineNodeInfo> = {}
+    const bannerByChapter: Record<string, string> = {}
+    for (const ch of q.data?.chapters ?? []) {
+      const info = walkChapter(ch, nodeById)
+      // 目录组 id 就是章号（`00`…`09`），见 `story-groups.ts` 的 `mainlineSet`
+      if (info !== null) bannerByChapter[String(ch.chapter - 1).padStart(2, '0')] = info
+    }
+    return { nodeById, bannerByChapter }
+  }, [q.data])
+}
+
+/** 递归摊平一章的节点（含 `be` 里嵌的分支小卡），返回该章第一条带横幅的节点横幅名。 */
+function walkChapter(ch: MainlineChapter, out: Record<string, MainlineNodeInfo>): string | null {
+  let chapterBanner: string | null = null
+  const walk = (n: MainlineNode): void => {
+    if (n.storyId !== undefined && out[n.storyId] === undefined) {
+      const info: MainlineNodeInfo = { code: n.code, desc: n.desc, banner: n.banner, time: n.time }
+      out[n.storyId] = info
+    }
+    if (chapterBanner === null && n.banner !== undefined) chapterBanner = n.banner
+    for (const b of n.be ?? []) walk(b)
+  }
+  for (const n of ch.nodes) walk(n)
+  return chapterBanner
 }
 
 /**

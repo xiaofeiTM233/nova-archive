@@ -1,79 +1,105 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { enneadAssetUrl } from '@/core/assets/cdn'
 import { cn } from '@/lib/cn'
 
 /**
- * 卡片行的 hover 预览浮层。
+ * 卡片行的 hover 浮层（篇目详情卡）。
  *
- * 三条约束决定了这个实现形态：
+ * 造型**照抄主线线路图的 `NodeTooltip`**（`src/features/topo/LineCanvas.tsx`）：
+ * 深蓝半透明卡 `bg-ss-deep/95` + 白 20% 描边环 + `backdrop-blur-sm`，
+ * 顶部 16:9 横幅、下面编号（青）/ 关卡名、时间胶囊、简介。
+ * 之前这里是一张白色实心卡贴在行右侧，跟全站浮层不是一家，用户明确要求参考线路图。
  *
- * 1. **不改变布局**：浮层是 `fixed` 定位，用 `getBoundingClientRect` + `translate` 贴着触发元素摆。
- *    卡片墙是 CSS multi-column（`columns-*`），向文档流里插一个 `absolute` 浮层会被列宽参与计算、
- *    把瀑布流挤变形，所以只能脱离文档流。
- * 2. **不穿透容器**：卡片有 `overflow-hidden`（圆角壳），浮层要是被渲染在卡片内部会被裁掉。
- *    这里靠 `fixed` 逃出裁剪，不依赖任何祖先的 `overflow`。
- * 3. **不抢点击**：`pointer-events-none`——浮层盖在别的行上时仍然能点到下面那一行。
+ * 四条约束决定了实现形态：
  *
- * 图片按自然尺寸显示（`max-w`/`max-h` 封顶），不做 `object-cover` 裁切：
- * 主线竖版海报（416×616）、CG 立绘、故事集横幅三种比例差得很远，裁切会切掉人物。
- * 三者自然尺寸差得也多（`ep_character_10301` 只有 254×132，`outfit_4004_d` 502×222），
- * 所以再给一个 `min-w`：小图放大到统一视宽，大图封顶，视觉重量才一致。
+ * 1. **不改变布局**：浮层 `fixed` 定位 + `getBoundingClientRect` 摆位。
+ *    卡片墙是分列布局，往文档流里插 `absolute` 会被列宽参与计算、把瀑布流挤变形。
+ * 2. **不穿透容器**：卡片壳有 `overflow-hidden`，`Portal` 到 `document.body` 才不会被裁。
+ * 3. **不抢点击**：`pointer-events-none`，浮层盖住邻行时仍然点得到下面那一行。
+ * 4. **不放不下也不顶出屏幕**：横向把中心夹在 `[EDGE, innerWidth - EDGE]` 之间，
+ *    纵向按触发点离视口顶部的距离决定弹上还是弹下。
  */
-export function HoverPreview(props: { asset: string | null; anchor: DOMRect | null; label?: string }) {
-  const { asset, anchor, label } = props
-  if (asset === null || anchor === null) return null
 
-  // 贴右侧：预览图放在行的右边，纵向与行居中对齐；靠近视口右缘时翻到左边
-  const GAP = 12
-  const BOX_W = 380
-  const flip = anchor.right + GAP + BOX_W > window.innerWidth
-  const left = flip ? anchor.left - GAP - BOX_W : anchor.right + GAP
-  const top = anchor.top + anchor.height / 2
+/** 卡片宽度，与线路图浮层一致（`w-48`） */
+const BOX_W = 192
+/** 横向夹取边界：半个卡宽 + 一点余量，保证整卡不出视口 */
+const EDGE_X = BOX_W / 2 + 8
+/** 线路上方空间不足这个高度就改往下弹 */
+const FLIP_MIN_TOP = 240
+const GAP = 4
 
-  return (
+export function HoverPreview(props: {
+  asset: string | null
+  anchor: DOMRect | null
+  /** 篇目编号（主线有，其余分类为空） */
+  code?: string
+  /** 篇目名（卡片墙的行名，已剥掉公共前缀） */
+  label?: string
+  /** 一句话简介 */
+  desc?: string
+  /** 时间胶囊文本 */
+  time?: string
+}) {
+  const { asset, anchor, code, label, desc, time } = props
+  if (anchor === null) return null
+
+  const placeAbove = anchor.top > FLIP_MIN_TOP
+  const left = Math.min(Math.max(anchor.left + anchor.width / 2, EDGE_X), window.innerWidth - EDGE_X)
+  const style: React.CSSProperties = placeAbove
+    ? { left, bottom: window.innerHeight - anchor.top + GAP }
+    : { left, top: anchor.bottom + GAP }
+
+  return createPortal(
     <div
-      className="pointer-events-none fixed z-50"
-      style={{ left: Math.max(8, left), top, transform: 'translateY(-50%)' }}
-      aria-hidden
+      role="tooltip"
+      className="pointer-events-none fixed z-50 w-48 -translate-x-1/2 rounded-card bg-ss-deep/95 px-2.5 py-2 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
+      style={style}
     >
-      <div className="overflow-hidden rounded-game border border-ss-card-border bg-white shadow-pop">
-        {/* key 换图即重建 <img>：加载态随之归零，不用 effect 去 setState */}
-        <PreviewImage key={asset} asset={asset} boxWidth={BOX_W} />
-        {/* 图下标注篇目名：浮层会压住旁边卡片的卡头，不写字会分不清图属于哪一行 */}
-        {label !== undefined && label !== '' && (
-          <div className="max-w-[380px] truncate border-t border-ss-card-border/70 px-2.5 py-1.5 text-[11px] text-ss-ink-soft">
-            {label}
-          </div>
-        )}
+      {/* key 换图即重建 <img>：加载态随之归零，不用 effect 去 setState */}
+      {asset !== null && <PreviewImage key={asset} asset={asset} />}
+      <div className="flex items-baseline gap-1">
+        {code !== undefined && code !== '' && <span className="shrink-0 text-sm font-black text-ss-cyan">{code}</span>}
+        <span className="min-w-0 flex-1 truncate text-xs font-bold">{label ?? ''}</span>
       </div>
-    </div>
+      {time !== undefined && time !== '' && (
+        <div className="mt-1">
+          <span className="inline-block rounded-pill bg-ss-deep/45 px-3 py-1 text-xs text-white/95">{time}</span>
+        </div>
+      )}
+      {desc !== undefined && desc !== '' && <p className="mt-1 text-[13px] leading-snug text-white/80">{desc}</p>}
+    </div>,
+    document.body,
   )
 }
 
 /**
- * 一张预览图。加载完成前保持透明（避免半张图闪出来），失败则整块不渲染
- * ——hover 没有反馈好过一个破图框。
+ * 浮层里的预览图。固定 16:9 框 + `cover` 裁切，主线路图浮层就是这么做的：
  *
- * 尺寸只由**宽度**决定（`width` 属性 + `w-full` + `h-auto` 等比缩放），不设 `max-h`：
- * 一旦同时有固定宽度和固定最大高度，竖图（主线海报 416×616）会被 `object-contain`
- * 缩进一个与元素盒不等高的区域，外层 `overflow-hidden` 再按盒子裁，就会出现「图被切一半、
- * 底下的标签压到下一行」。宽定高不定，比例永远是对的。
- * `ep_character_*` 原图只有 254px 宽，按 380 显示是整数倍放大，不会糊得难看。
+ * - 横幅素材（`banner_StorySet_*` / `banner_avg_chapter*`）本来就是 16:9 宽图，直接铺满；
+ * - 竖版素材（`ep_character_*` 254×132 的横图、`outfit_*_d` 502×222）比例各异，
+ *   统一进 16:9 框只会在上下留白，用 `object-cover` 裁掉一点点边缘比留白更像「游戏内截图」。
+ *
+ * 加载前保持透明、失败整块不渲染——hover 没有图好过一个破图框。
  */
-function PreviewImage(props: { asset: string; boxWidth: number }) {
+function PreviewImage(props: { asset: string }) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   if (failed) return null
 
   return (
-    <img
-      src={enneadAssetUrl(props.asset)}
-      alt=""
-      width={props.boxWidth}
-      className={cn('block h-auto w-full transition-opacity duration-150', loaded ? 'opacity-100' : 'opacity-0')}
-      onLoad={() => setLoaded(true)}
-      onError={() => setFailed(true)}
-    />
+    <div className="relative mb-1.5 aspect-video w-full overflow-hidden rounded-[5px]">
+      <img
+        src={enneadAssetUrl(props.asset)}
+        alt=""
+        className={cn(
+          'absolute inset-0 h-full w-full object-cover transition-opacity duration-150',
+          loaded ? 'opacity-100' : 'opacity-0',
+        )}
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+      />
+    </div>
   )
 }

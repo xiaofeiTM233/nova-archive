@@ -5,7 +5,7 @@ import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { pageTitle } from '@/app/nav-items'
 import { NeedSource } from '@/core/ui/primitives/need-source'
-import { useCollectionTree, useContacts, useSpeakers, useStoryChapterText, useStoryIndex, useStorySetChapterText } from '@/features/library/useLibrary'
+import { useCollectionTree, useContacts, useMainlineNodeInfo, useSpeakers, useStoryChapterText, useStoryIndex, useStorySetChapterText } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { COLLECTION_META, isCollectionKey, type CollectionKey } from './collection-meta'
 import { CollectionCards, CollectionHeading, CollectionSwitcher } from './CollectionCards'
@@ -33,6 +33,7 @@ export function CollectionsPage() {
   const indexQ = useStoryIndex()
   const chapterById = useStoryChapterText()
   const novaChapterById = useStorySetChapterText()
+  const mainlineInfo = useMainlineNodeInfo()
 
   const kindParam = params.get('kind')
   const activeKey: CollectionKey | null =
@@ -49,8 +50,9 @@ export function CollectionsPage() {
       contactById,
       chapterById,
       novaChapterById,
+      mainlineBannerByChapter: mainlineInfo.bannerByChapter,
     })
-  }, [collections, indexQ.data, speakersQ.data, contactsQ.data, chapterById, novaChapterById])
+  }, [collections, indexQ.data, speakersQ.data, contactsQ.data, chapterById, novaChapterById, mainlineInfo.bannerByChapter])
 
   const available = COLLECTION_META.filter((m) => (groups.get(m.key)?.storyCount ?? 0) > 0)
   const current =
@@ -93,7 +95,7 @@ export function CollectionsPage() {
             <>
               <CollectionHeading groups={current} />
 
-              <CollectionCards groups={current} />
+              <CollectionCards groups={current} hoverById={mainlineInfo.nodeById} />
 
               <SourceFooter groups={current} />
             </>

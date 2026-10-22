@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
@@ -6,8 +6,20 @@ import { cn } from '@/lib/cn'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 
 import type { CollectionGroups, StorySet, StorySetItem } from './story-groups'
+import type { MainlineNodeInfo } from '@/features/library/useLibrary'
 import { HoverPreview } from './HoverPreview'
 import { useHoverAnchor } from './useHoverAnchor'
+
+/**
+ * 浮层要用的篇目旁证。主线有两路来源，所以除了节点信息还要带上级名：
+ * 线路图 `mainline-topo.json` 没有收录全部主线篇目（实测 227 篇里 73 篇不在图里，
+ * 含整个第零章），这些篇目退化成「章名 + 篇名」的文字卡，不出图也不编编号。
+ */
+export interface RowHoverInfo {
+  node?: MainlineNodeInfo
+  /** 上级卡片名（章名 / 旅人名 / 故事集名），兜底当浮层副标 */
+  groupTitle?: string
+}
 
 /**
  * 剧情合集卡片墙（分类页主体）。
@@ -22,25 +34,178 @@ import { useHoverAnchor } from './useHoverAnchor'
  * + `rounded-game` + `shadow-game`）、正文 `text-ss-ink` + `ss-row-line` 细分隔线、
  * hover 上 `bg-ss-tint`、行尾 `commandCount` 句数。
  */
-export function CollectionCards(props: { groups: CollectionGroups; className?: string }) {
+export function CollectionCards(props: {
+  groups: CollectionGroups
+  /** 主线篇目 id → 线路图节点旁证（编号 / 简介 / 横幅 / 时间）；其它分类传空表 */
+  hoverById?: Readonly<Record<string, MainlineNodeInfo>>
+  className?: string
+}) {
   const { groups } = props
+  const hoverById = props.hoverById ?? EMPTY_HOVER
   if (groups.sets.length === 0) {
     return <p className="text-sm text-ss-ink-soft">该分类暂无篇目。</p>
   }
   return (
-    /* 瀑布流分列（CSS multi-column）而不是 grid：
-       grid 按行排、整行等高，一张 2 篇的卡和一张 29 篇的卡同一行会拉出大片空洞
-       （第一章 vs 第二章就是这种情况）。分列后每张卡只占自己需要的高度，向下紧凑堆叠。
-       `break-inside-avoid` 保证一张卡不被切开；`columns-*` 让列数随屏宽变化。 */
-    <div className={cn('columns-1 gap-4 sm:columns-2 xl:columns-3', props.className)}>
-      {groups.sets.map((set) => (
-        <StorySetCard key={set.key} set={set} accent={groups.colorInk} className="mb-4 break-inside-avoid" />
-      ))}
+    <MasonryGrid sets={groups.sets} accent={groups.colorInk} hoverById={hoverById} className={props.className} />
+  )
+}
+
+const EMPTY_HOVER: Readonly<Record<string, MainlineNodeInfo>> = {}
+
+/** 三档断点 → 列数，与 `sm:` / `xl:` 对齐 */
+const COL_CLASS: Record<number, string> = {
+  1: 'grid-cols-1',
+  2: 'sm:grid-cols-2 sm:gap-4',
+  3: 'sm:grid-cols-2 xl:grid-cols-3',
+}
+
+/**
+ * 行优先瀑布流。
+ *
+ * 不能用 CSS multi-column：`columns-*` 是**先填满一列**再排下一列，读起来是竖着走的
+ * （1 2 3 4 / 5 6 7 …），用户明确要求「从上到下、从左到右」。想要行优先又不想回到
+ * grid 的等高空洞，只能自己分列：测量每张卡的高度，按最短列落位（贪心 masonry），
+ * 然后把卡片搬进对应列——**行优先是卡片 DOM 顺序的保证，短列落位是视觉紧凑的保证**。
+ *
+ * 测量细节：
+ * - 列都在文档流里（`max-xl` 靠 grid 真分列，`xl` 靠 `absolute` 逐列绝对定位），
+ *   所以一列的总高度能直接量；
+ * - 列宽由父容器定，卡片用 `ResizeObserver` 量**最外层元素**（`offsetHeight`），
+ *   不量内部节点，免得把 margin 漏掉 —— 列间空隙用列的 `space-y-*` 给；
+ * - 未测量时先塞第 0 列（反正首帧会被立刻纠正），跨断点时只保留已测高度、重新分配即可。
+ */
+function MasonryGrid(props: {
+  sets: StorySet[]
+  accent: string
+  hoverById: Readonly<Record<string, MainlineNodeInfo>>
+  className?: string
+}) {
+  const wrapRef = useRef<HTMLDivElement | null>(null)
+  const [cols, setCols] = useState(1)
+  const [heights, setHeights] = useState<Record<string, number>>({})
+
+  // 断点：innerWidth < 640 → 1 列，< 1280 → 2 列（`sm:`），否则 3 列（`xl:`）
+  useEffect(() => {
+    const read = (): void => {
+      const w = window.innerWidth
+      setCols(w >= 1280 ? 3 : w >= 640 ? 2 : 1)
+    }
+    read()
+    window.addEventListener('resize', read)
+    return () => {
+      window.removeEventListener('resize', read)
+    }
+  }, [])
+
+  // 高度测量：每张卡一个 observer，卡内换分类重挂时自动重连
+  useLayoutEffect(() => {
+    const root = wrapRef.current
+    if (root === null) return
+    const nodes = Array.from(root.querySelectorAll<HTMLElement>('[data-masonry-card]'))
+    if (nodes.length === 0) return
+
+    const measure = (): void => {
+      setHeights((prev) => {
+        let changed = false
+        const next = { ...prev }
+        for (const el of nodes) {
+          const key = el.dataset.masonryCard
+          if (key === undefined) continue
+          const h = el.offsetHeight
+          if (h > 0 && next[key] !== h) {
+            next[key] = h
+            changed = true
+          }
+        }
+        return changed ? next : prev
+      })
+    }
+
+    measure()
+    const ro = new ResizeObserver(measure)
+    for (const el of nodes) ro.observe(el)
+    return () => {
+      ro.disconnect()
+    }
+  }, [props.sets])
+
+  const columns = useMemo(() => {
+    if (cols === 1) return [props.sets]
+    const buckets: StorySet[][] = Array.from({ length: cols }, () => [])
+    const used: number[] = Array.from({ length: cols }, () => 0)
+    for (const set of props.sets) {
+      // 最短列优先；同高取靠左，保证稳定、可预测
+      let target = 0
+      for (let i = 1; i < cols; i++) {
+        if (used[i] < used[target]) target = i
+      }
+      buckets[target].push(set)
+      used[target] += (heights[set.key] ?? 0) + CARD_GAP
+    }
+    return buckets
+  }, [props.sets, cols, heights])
+
+  const renderCard = (set: StorySet): React.ReactElement => (
+    <StorySetCard
+      key={set.key}
+      set={set}
+      accent={props.accent}
+      hoverById={props.hoverById}
+      data-masonry-card={set.key}
+    />
+  )
+
+  if (cols === 1) {
+    return (
+      <div ref={wrapRef} className={cn('space-y-4', props.className)}>
+        {props.sets.map(renderCard)}
+      </div>
+    )
+  }
+
+  return (
+    <div ref={wrapRef} className={props.className}>
+      <div
+        className={cn(
+          'grid gap-4',
+          COL_CLASS[cols],
+          // 三列：外层网格让位给逐列绝对定位（列高互不影响才是真 masonry），
+          // 列宽/列左偏移都在列上算，三层断点各自只用一档尺寸
+          cols === 3 && 'xl:block xl:gap-0',
+        )}
+      >
+        {columns.map((bucket, i) => (
+          <div
+            key={i}
+            className={cn(
+              'flex flex-col gap-4',
+              cols === 3 && COL3_POS[i],
+            )}
+          >
+            {bucket.map(renderCard)}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
 
-function StorySetCard(props: { set: StorySet; accent: string; className?: string }) {
+/** 三列模式下列的位置：等宽三列 + `gap-4`（1rem）`—`calc((100%-2rem)/3)`，第 2/3 列整体右移 */
+const COL3_POS = [
+  'xl:absolute xl:left-0 xl:top-0 xl:w-[calc((100%-2rem)/3)]',
+  'xl:absolute xl:left-[calc((100%-2rem)/3+1rem)] xl:top-0 xl:w-[calc((100%-2rem)/3)]',
+  'xl:absolute xl:left-[calc((100%-2rem)/3*2+2rem)] xl:top-0 xl:w-[calc((100%-2rem)/3)]',
+]
+
+/** 卡片之间的纵向间距（`gap-4` / `space-y-4`），分列估高用 */
+const CARD_GAP = 16
+
+function StorySetCard(props: {
+  set: StorySet
+  accent: string
+  hoverById: Readonly<Record<string, MainlineNodeInfo>>
+  'data-masonry-card'?: string
+}) {
   const { set, accent } = props
   const count = set.items.length
   // 只有一行时不必再在 hover 提示截断的内容，标题本身就是完整信息
@@ -48,10 +213,8 @@ function StorySetCard(props: { set: StorySet; accent: string; className?: string
 
   return (
     <section
-      className={cn(
-        'overflow-hidden rounded-game border border-ss-card-border bg-ss-card shadow-game transition-shadow hover:shadow-pop',
-        props.className,
-      )}
+      data-masonry-card={props['data-masonry-card']}
+      className="overflow-hidden rounded-game border border-ss-card-border bg-ss-card shadow-game transition-shadow hover:shadow-pop"
     >
       {/* 卡头：浅蓝灰底 + 左侧家族色竖条。竖条用内联 style：家族色来自数据/元数据，不是静态类名 */}
       <div className="relative flex items-start gap-2.5 border-b border-ss-set-head-edge bg-ss-set-head py-2.5 pl-4 pr-3">
@@ -77,7 +240,14 @@ function StorySetCard(props: { set: StorySet; accent: string; className?: string
 
       <ul className="py-1">
         {set.items.map((it) => (
-          <StoryRow key={it.id} item={it} accent={accent} showTitle={single} />
+          <StoryRow
+            key={it.id}
+            item={it}
+            accent={accent}
+            showTitle={single}
+            info={{ node: props.hoverById[it.id], groupTitle: set.title }}
+            groupBanner={set.banner}
+          />
         ))}
       </ul>
     </section>
@@ -87,12 +257,22 @@ function StorySetCard(props: { set: StorySet; accent: string; className?: string
 /**
  * 一行篇目。单独成组件是因为 hover 预览要用到 `useHoverAnchor`（hook 不能在 map 里调）。
  *
- * 预览图按篇目 id 推导（`preview-assets.ts`），只有已验证的三族有值：
- * CG 剧情 / 诺瓦异闻 / CG 立绘。其余篇目 hover 时只有背景色变化，不弹浮层。
+ * 浮层内容三路合并：`preview`（按 id 推导的 CG / 异闻素材）+ 主线节点旁证（编号、简介、横幅、时间）
+ * + 兜底（组横幅当预览图、篇目摘要 / 上级组名当简介）。
+ * 主线没有按篇的素材，借该章横幅 `banner_avg_chapterX` 当预览图；
+ * 线路图未收录的篇目（第零章等）没有编号，就用摘要或章名把浮层撑起来，不出图也不编内容。
  */
-function StoryRow(props: { item: StorySetItem; accent: string; showTitle: boolean }) {
-  const { item, accent, showTitle } = props
+function StoryRow(props: {
+  item: StorySetItem
+  accent: string
+  showTitle: boolean
+  info: RowHoverInfo
+  /** 整组共用横幅（主线章横幅）：本行没有自己的素材时兜底 */
+  groupBanner?: string
+}) {
+  const { item, accent, showTitle, info } = props
   const { anchor, triggerProps } = useHoverAnchor()
+  const node = info.node
 
   return (
     <li>
@@ -118,7 +298,14 @@ function StoryRow(props: { item: StorySetItem; accent: string; showTitle: boolea
           aria-hidden
         />
       </Link>
-      <HoverPreview asset={item.preview ?? null} anchor={anchor} label={item.name} />
+      <HoverPreview
+        asset={item.preview ?? props.groupBanner ?? node?.banner ?? null}
+        anchor={anchor}
+        code={node?.code}
+        label={item.name}
+        desc={node?.desc ?? item.summary ?? info.groupTitle}
+        time={node?.time}
+      />
     </li>
   )
 }

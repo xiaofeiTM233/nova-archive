@@ -666,12 +666,20 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
    > 两次踩坑都记在这里：v1 给每个分类配一个**铺满卡头的色相**，整页像调色板且对比不达标；v2 改用主线那族的深蓝斜切条，虽然"有既有语言"，但把合集读成了主线。结论是**复用令牌可以，复用带语义的造型不行**。
 2. **卡片全摊开，不做折叠**。卡片头是纯展示的静态块（标题 + 副标 + `N 篇` 徽章）：合集页的价值是一眼扫完全部篇目，折叠会把内容藏起来，也让徽章失去对照意义。
-3. **瀑布流分列，不用等高 grid**。CSS multi-column（`columns-1 / sm:columns-2 / xl:columns-3` + `break-inside-avoid`）：一张 2 篇的卡和一张 29 篇的卡若用 grid 同行会被拉成同高，下面空出一大片（主线第一章 vs 特别篇就是这种情况）。
+3. **瀑布流分列，但要「行优先」**。一张 2 篇的卡和一张 29 篇的卡若用等高 grid 同行会被拉成同高，下面空出一大片（主线第一章 vs 特别篇就是这种情况），所以要分列；但分列方式必须是**按阅读顺序逐张塞进当前最短的列**，不能是 CSS `columns`。
+   - 踩坑：CSS multi-column 是**列优先**——它把内容平均切给每一列，于是浏览器里读到的顺序是「第 0 列从上到下（00→03→06→09）、再第 1 列（01→04→07）」。卡片本身是有编号的章（第一章…第九章），列优先下用户一眼看到的是 00/03/06 而不是 00/01/02。实测三列断点的 DOM 顺序就是 `0,3,6,9 / 1,4,7 / 2,5,8`。
+   - 现在的做法（`CollectionCards.tsx` 的 `MasonryGrid`）：`useLayoutEffect` 里量出每张卡 `offsetHeight` 并用 `ResizeObserver` 跟踪（展开/字体重排都会变），按 DOM 顺序遍历，把每张卡放进**当前累计高度最小的列**（同高取更左的），再分列渲染。断点仍是 1 / 2 / 3 列（`sm:` 640px、`xl:` 1280px），`cols=net 3` 时三列用 `xl:absolute` + `left: calc(...)` 并排铺开，因为外层宽度已被列间距吃掉。
+   - 实测三列顺序 `0,3,6,9 / 1,4,7 / 2,5,8` 变成按行的 `00 01 02 / 03 04 05 …`（每列仍是"哪列最短放哪列"，所以不是机械的三角形排布，而是既保阅读顺序又少留白）。
 4. **点整行进阅读器**，行右侧显示句子数（`commandCount`），静态白底 + `ss-row-line` 分隔，hover 才上 `ss-tint` 底色；行首圆点用家族色。
 
-**hover 预览图**（`HoverPreview.tsx` + `preview-assets.ts` + `useHoverAnchor.ts`）：
+**hover 浮层**（`HoverPreview.tsx` + `preview-assets.ts` + `useHoverAnchor.ts`）：
 
-只有三族由篇目 id 推导出素材名，其余一律不弹（宁可没有反馈，也不要破图）：
+浮层**直接复用线路图节点卡 `NodeTooltip` 的视觉**：`fixed w-48`、`rounded-card bg-ss-deep/95`、白字、`shadow-pop` + `ring-white/20`、`backdrop-blur-sm`、`pointer-events-none z-50`，内容顺序也是「16:9 图 → 编号 → 标题 → 简介 → 时间胶囊」。先做过白色卡片的版本，比深色卡更像侧栏表单、也更抢主角，所以回退到线路图那一套——**两处浮层长得一样，用户不必学两遍**。
+定位：横向以行中心为基准、左右各留 `EDGE_X = 192/2 + 8` 的边界；纵向**上方空间够（行顶 > 240px）就浮在上方，否则落到下方**（首屏前几行一律往下弹，避免顶出可视区）。
+
+素材两路，优先级 `item.preview`（按 id 推导）→ 组横幅 → 线路图节点横幅：
+
+只有三族由篇目 id 推导出素材名，其余走兜底（宁可没有图，也不要破图）：
 
 | 篇目 id | 素材名 | 例 |
 | --- | --- | --- |
@@ -680,10 +688,12 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 | `cg_disc{id}` | `outfit_{id}_d` | `cg_disc4004` → `outfit_4004_d` |
 
 - `cg_npc{owner}_{n}` 同属第一族，但**只放行实测有素材的所有者**（`NPC_OWNERS_WITH_EP = {'133'}`）。`npc172/173/174` 实测 404，是 NPC 路人 CG。新增所有者前先 HEAD 一把 URL。
-- 实测分布：596 篇里 202 篇有预览 —— CG 剧情 120/120（含 `npc133` 2 篇）、CG 立绘 24/24、诺瓦异闻 56/56；主线 / 心链 / 活动 / 委托 / 气泡 / 其它全部不提供。主线章节卡另有一套（`ChapterInfo.image` → `chapter_stage_XX`），与本模块无关。
-- 浮层是 `fixed`：卡片有 `overflow-hidden`，`absolute` 会被裁掉；卡片墙是 CSS multi-column，向文档流插元素会挤变形。`pointer-events-none` 保证不抢点击。
-- 尺寸只由**宽度**决定（`width` 属性 380px + `w-full` + `h-auto`），**不设 `max-h`**。踩坑：同时给固定宽度和 `max-h` 时，竖图会被 `object-contain` 缩进与盒子不等高的区域，外层 `overflow-hidden` 再按盒子裁，结果是「图被切一半、底下标签压到下一行」。
-- 图下标注篇目名：浮层会压住旁边的卡头，不写字分不清图属于哪一行。
+- 实测分布：596 篇里 202 篇有按 id 推导的预览（CG 剧情 120/120（含 `npc133` 2 篇）、CG 立绘 24/24、诺瓦异闻 56/56）；主线 / 心链 / 活动 / 委托 / 气泡 / 其它没有按 id 的素材。
+- **主线行靠线路图数据补**：`useMainlineNodeInfo()`（`useLibrary.ts`）把 `mainline-topo.json` 的节点摊平成 `nodeById`（含 `n.be` 分支），浮层拿 `code`（编号）、`title`/`desc`、`time`（游戏内时间）和 `banner`；章里第一个有横幅的节点同时记进 `bannerByChapter`，由 `mainlineSet` 挂到该组卡片的 `banner` 上，行浮层用它当预览图。
+- **线路图没收全的主线篇目**：`collections.json` 的主线有 **227** 篇，`mainline-topo.json` 只有 **154** 篇，**73 篇不在图里**（含整个第零章 `stm00_*`，线路图从第一章起；还有 `stm01_08_b`、`stm02_02_c` 这类分支篇）。这些行**不编编号、不编时间**，浮层退化成「篇名 + 摘要（没有就写上级章名）」，图仍借该章横幅。新增章节时若线路图没跟上，表现就是这几行"差点东西"，不是 bug。
+- 浮层是 `fixed`：卡片有 `overflow-hidden`，`absolute` 会被裁掉。
+- 图片在固定的 `aspect-video` 框里 `object-cover`（和 `NodeTooltip` 一致）：浮层宽度固定，图高固定才能保证上/下翻边、左右夹边都在预算内；图没加载完先 `opacity-0`，`onError` 整块不渲染，不留破图占位。
+- 标题是篇目名、编号只在有 `code` 时出现：浮层会压住旁边的卡头，不写名字分不清图属于哪一行。
 - 用 `onMouseEnter` 而非 CSS `:hover`（要在卡片外渲染 `<img>`）；触摸设备不触发 `mouseenter`，窄屏天然没有浮层。滚动（`onWheel`）即收起，避免浮层停在旧坐标。
 
 

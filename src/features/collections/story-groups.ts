@@ -57,6 +57,8 @@ export interface StorySet {
   title: string
   /** 卡片头副标（章副题、CG 张数等；留空不渲染） */
   subtitle?: string
+  /** 整组共用的 hover 预览图（主线章横幅；组内各篇没有自己的素材时用它） */
+  banner?: string
   items: StorySetItem[]
 }
 
@@ -142,6 +144,12 @@ export interface BuildInput {
   chapterById: Record<string, { title?: string; subtitle?: string }>
   /** 诺瓦异闻章表：`StorySetChapter.1001` → { title: '#01', subtitle: '刀尖之寒，掌心之暖' } */
   novaChapterById?: Record<string, { title?: string; subtitle?: string }>
+  /**
+   * 章号（`00`…`09`，即主线目录组 id）→ 该章横幅素材名（`banner_avg_chapterX`）。
+   * 主线没有按篇的素材，同一章共用这张横幅，所以补在**组**上（`StorySet.banner`）而不是每篇重复。
+   * 来源是 `useMainlineNodeInfo()`；缺省时主线行 hover 只有文字、没有图。
+   */
+  mainlineBannerByChapter?: Record<string, string>
 }
 
 type DirGroup = { id: string; title: string; subtitle?: string; refs: GroupingStoryRef[] }
@@ -574,10 +582,13 @@ function mainlineSet(group: DirGroup, input: BuildInput): StorySet {
   const numbered = /^\d+$/.test(group.id)
   const chapterId = numbered ? `StoryChapter.${Number(group.id) + 1}` : undefined
   const chap = chapterId !== undefined ? input.chapterById[chapterId] : undefined
+  // 章横幅：目录组 id 是补零的章号（`00`），线路图里的 chapter 字段从 1 起，键在 hook 里已对齐成补零形式
+  const banner = numbered ? input.mainlineBannerByChapter?.[group.id] : undefined
   return {
     key: group.id,
     title: chap?.title ?? (numbered ? `第 ${Number(group.id) + 1} 章` : '主线剧情'),
     subtitle: chap?.subtitle,
+    banner,
     items: group.refs.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
   }
 }

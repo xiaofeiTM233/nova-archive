@@ -15,6 +15,7 @@ import { NavLink } from 'react-router-dom'
 import { LayoutGrid, Menu, Sparkle, X } from 'lucide-react'
 
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { AssetImage } from '@/core/ui/primitives/asset-image'
 import { cn } from '@/lib/cn'
 import { NAV_ITEMS, type NavItemDef } from './nav-items'
 
@@ -229,7 +230,12 @@ export function SiteBrand() {
       className="flex shrink-0 items-center gap-2 border-r border-white/10 pr-4"
       aria-label="星塔档案首页"
     >
-      <Sparkle className="size-4 text-ss-cyan" aria-hidden />
+      <AssetImage
+        name="zs_soldier_main_techtree"
+        alt=""
+        className="size-6 shrink-0 rounded-card"
+        fallback={<Sparkle className="size-4 text-ss-cyan" aria-hidden />}
+      />
       <span className="text-base font-bold tracking-widest text-ss-gold">星塔档案</span>
       <span className="hidden text-10px tracking-[0.2em] text-white/40 md:inline">NOVA ARCHIVE</span>
     </NavLink>

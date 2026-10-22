@@ -20,16 +20,15 @@ import { PageBanner } from '@/core/ui/primitives/page-banner'
 /** 功能入口：图标素材名已对 ennead 实测存在；缺失时自动回退 Lucide 图标 */
 const FEATURES: readonly {
   to: NavRoute
-  phase: string
   asset: string
   icon: typeof Library
 }[] = [
-  { to: '/library', phase: 'Phase 1', asset: 'zs_sf_encyclopedia', icon: Library },
-  { to: '/reader', phase: 'Phase 1', asset: 'zs_soldier_main_handbook1', icon: BookOpen },
-  { to: '/heartlink', phase: 'Phase 2', asset: 'zs_openfunc_Phone', icon: Smartphone },
-  { to: '/mainline', phase: 'Phase 3', asset: 'zs_openfunc_Mainline', icon: Route },
-  { to: '/graph', phase: 'Phase 3', asset: 'zs_soldier_reward_chess', icon: GitBranch },
-  { to: '/search', phase: 'Phase 3', asset: 'zs_openfunc_TraceHunt', icon: Search },
+  { to: '/library', asset: 'zs_sf_encyclopedia', icon: Library },
+  { to: '/reader', asset: 'zs_soldier_main_handbook1', icon: BookOpen },
+  { to: '/heartlink', asset: 'zs_openfunc_Phone', icon: Smartphone },
+  { to: '/mainline', asset: 'zs_openfunc_Mainline', icon: Route },
+  { to: '/graph', asset: 'zs_soldier_reward_chess', icon: GitBranch },
+  { to: '/search', asset: 'zs_openfunc_TraceHunt', icon: Search },
 ]
 
 const STATUS_TEXT: Record<'idle' | 'loading' | 'ready' | 'error', string> = {
@@ -121,7 +120,7 @@ export function HomePage() {
         </GamePanel>
       )}
 
-      {/* ── 功能 Bento：图标素材（ennead）+ 标题 + Phase 徽标 ── */}
+      {/* ── 功能 Bento：图标素材（ennead）+ 标题 ── */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f) => {
           const Icon = f.icon
@@ -141,9 +140,6 @@ export function HomePage() {
                   <h3 className="min-w-0 truncate text-sm font-medium text-ss-ink">
                     {pageTitle(f.to)}
                   </h3>
-                  <span className="ml-auto shrink-0 rounded-pill bg-ss-primary-deep px-2 py-0.5 text-10px text-white">
-                    {f.phase}
-                  </span>
                 </div>
                 <span className="mt-auto pt-3 text-xs text-ss-ink-faint opacity-0 transition-opacity group-hover:opacity-100">
                   进入 →

@@ -2,7 +2,10 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <!-- 站点图标：与站内其它素材一样，走 ennead 素材 API 按名加载，仓库不内置任何游戏图片。
+         首访后由 Service Worker 的 nova-assets CacheFirst 兜住离线场景。 -->
+    <link rel="icon" type="image/png" href="https://api.ennead.cc/stella/assets/zs_soldier_main_techtree.png" />
+    <link rel="apple-touch-icon" href="https://api.ennead.cc/stella/assets/zs_soldier_main_techtree.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b0e1a" />
     <meta

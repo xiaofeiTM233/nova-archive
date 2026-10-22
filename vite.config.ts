@@ -27,6 +27,9 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/',
         icons: [
+          // 安装到桌面/首屏时用的图标仍是仓库自绘 SVG：Chrome 的可安装性要求至少一张
+          // 144px+ 的图标，而 ennead 的 zs 素材只有 100×100；且本仓库不内置任何游戏图片，
+          // 不能把素材文件落进 public/。浏览器标签页图标另走 index.html 的 ennead 直链。
           { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
           { src: '/icons/icon-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
         ],

@@ -130,10 +130,11 @@ export function HomePage() {
               <GamePanel className="flex h-full flex-col p-4 transition-colors group-hover:border-ss-primary">
                 <div className="flex items-center gap-3">
                   <span className="grid size-11 shrink-0 place-items-center rounded-card bg-ss-tint-deep ring-1 ring-ss-card-border">
+                    {/* 素材原始比例不一（如 60×52），只用 max-* 约束、不强制 1:1，避免压扁 */}
                     <AssetImage
                       name={f.asset}
                       alt=""
-                      className="size-8"
+                      className="max-h-9 max-w-9 object-contain"
                       fallback={<Icon className="size-5 text-ss-primary" aria-hidden />}
                     />
                   </span>

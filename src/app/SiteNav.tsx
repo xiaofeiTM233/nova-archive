@@ -237,7 +237,6 @@ export function SiteBrand() {
         fallback={<Sparkle className="size-4 text-ss-cyan" aria-hidden />}
       />
       <span className="text-base font-bold tracking-widest text-ss-gold">星塔档案</span>
-      <span className="hidden text-10px tracking-[0.2em] text-white/40 md:inline">NOVA ARCHIVE</span>
     </NavLink>
   )
 }

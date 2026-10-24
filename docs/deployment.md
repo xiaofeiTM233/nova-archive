@@ -1,7 +1,7 @@
 # 部署说明（Phase 4）
 
 > 文档索引见 [`README.md`](./README.md)；常用命令见 [`overview.md`](./overview.md) §5；
-> 当前进度状态见 [`progress.md`](./progress.md) §5（部署执行仍是未决项 P1）。
+> 当前进度状态见 [`progress.md`](./progress.md) §5（交付方式已确认为本地使用，公网部署为按需 P3）。
 
 应用为**纯静态 SPA + PWA**，可部署到任意静态托管；游戏数据不进仓库，由用户自备数据包（远程 URL 或本地导入）。
 

@@ -240,7 +240,7 @@
 > 等于在贴图外面又包了一层白卡片，看着像"图片附件"而不是"发了个表情"。
 > 现改为裸 `<img>`，只保留极轻的 `drop-shadow`（贴纸浮在浅蓝聊天底上需要一点分离感）。
 > 无图降级时的 `［表情］` 文字占位仍用气泡样式（它确实是一条文字消息）。
-| 关卡预览图（tooltip） | `storychapter` 表字段 → `banner_avg_chapter*.png`（09-01-d 特用 `chapter9_ed`） | `LineCanvas` 的 `StoryTooltip` |
+| 关卡预览图（tooltip） | `storychapter` 表字段 → `banner_avg_chapter*.png`（09-01-d 特用 `chapter9_ed`） | `LineCanvas` 的 `NodeTooltip` → `StoryTooltip` |
 | 选章海报卡章节图 | 同上（特别篇自动 `6x5`） | `MainlinePage` `StoryCard` |
 
 **两次架构变迁的结论**（详见 `archive/proposal-*.md`）：
@@ -675,10 +675,13 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
 **hover 浮层**（`src/core/ui/primitives/story-tooltip.tsx` 的 `StoryTooltip` + `preview-assets.ts` + `useHoverAnchor.ts`）：
 
-浮层**只有一份实现**，线路图节点卡 `NodeTooltip` 与档案库行预览共用它：`fixed w-48`、`rounded-card bg-ss-deep/95`、白字、`shadow-pop` + `ring-white/20`、`backdrop-blur-sm`、`pointer-events-none z-50`，内容顺序也是「16:9 图 → 编号 → 标题 → 简介 → 时间胶囊」。先做过白色卡片的版本，比深色卡更像侧栏表单、也更抢主角，所以回退到线路图那一套——**两处浮层长得一样，用户不必学两遍**。
+浮层**只有一份实现**，线路图节点卡 `NodeTooltip` 与档案库行预览共用它：`fixed w-48`、`rounded-card bg-ss-deep/95`、白字、`shadow-pop` + `ring-white/20`、`backdrop-blur-sm`，内容顺序也是「16:9 图 → 编号 → 标题 → 简介 → 时间胶囊」。先做过白色卡片的版本，比深色卡更像侧栏表单、也更抢主角，所以回退到线路图那一套——**两处浮层长得一样，用户不必学两遍**。
+
+> **不要给浮层加 `pointer-events-none`**（踩过的坑）：线路图原来那份没有，加了之后浮层不再接收鼠标——能悬停到浮层本身、点里面东西这两件事都没了。浮层盖住邻行是原设计的一部分。
 
 > **不要再各写一份浮层**（踩过的坑）：档案库曾经自己实现过一个「长得像」的浮层，结果图框里的横幅 cropping 算法和 `NodeTooltip` 不一致，四边露出白线，用户第一句话就是「明明有完整的 tooltip 实现你非要重做一个，重做就算了还做的不一样」。改样式一律改 `StoryTooltip`。
-定位：横向以行中心为基准、左右各留 `EDGE_X = 192/2 + 8` 的边界；纵向**上方空间够（行顶 > 240px）就浮在上方，否则落到下方**（首屏前几行一律往下弹，避免顶出可视区）。
+
+定位：横向把中心夹在 `[EDGE_X, innerWidth - EDGE_X]`（`EDGE_X = 192/2 + 44`），整卡不出视口；纵向按触发元素顶部是否超过 `FLIP_MIN_TOP = 280` 决定弹上还是弹下。
 
 素材两路，优先级 `item.preview`（按 id 推导）→ 组横幅 → 线路图节点横幅：
 
@@ -697,8 +700,10 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 - 浮层是 `fixed`：卡片有 `overflow-hidden`，`absolute` 会被裁掉。
 - 图片在固定的 `aspect-video` 框里铺满：浮层宽度固定，图高固定才能保证上/下翻边、左右夹边都在预算内；图没加载完先 `opacity-0`，`onError` 整块不渲染，不留破图占位。
 - **`banner_*` 素材不是纯插图，是带硬边框的「卡面」**（388×164，逐像素实测 `y=0..2` 深蓝、`y=3..4` 白线、`y=5..150` 插图、`y=151..152` 白线、`y=153..155` 深蓝、最底 `y=156..163` 投影留白；左右同理 `x=0..3 / 4..5 / 6..381 / 382..383 / 384..387`，且左右两列 alpha 为 0，往内一两列还是有抗锯齿的半透明）。所以图框里**不能用 `object-fit: cover` + `clip-path`**：`cover` 只把「源图边界」对齐图框，它不知道这 6px 边框要丢，16:9 的账算下来边角必然剩几个像素的白线 + 深蓝描边（实测 `#BEC0C5 → #0C1425`），换多少个百分比只是把误差挪个位置。
-- 现在的做法：把素材**按像素**放大再平移，让插图区（`x 7..380`、`y 5..150` = 374×146）正好铺满图框——`width: calc(100% * 388/374)`、`height: calc(100% * 164/146)`、`margin-left: calc(-100% * 7/374)`、`margin-top: calc(-100% * 5/146)`。插图区 374×146 与 16:9 只差 0.5%，按比例拉伸肉眼看不出，比露一条浅色线划算。
+- 裁法**就是线路图原来那一套，照抄，别重新推导**：`position:absolute; left:50%; top:-4.1%; height:113.5%; max-width:none; transform:translateX(-50%)`。素材 388×164 与图框 16:9（1.875:1）差不到 0.2%，横向本来就不用缩放；纵向放 113.5% 后上下各溢出约 6.2% 框高，恰好把 9px 描边 + 投影留白推到框外，再上提 4.1% 就对齐插图。
+  > **教训（回归事故）**：曾经按上面那份像素实测另推了一套 `width/height: calc(103.7%/112.3%)` + `margin-left/-top` 的写法去"更精确"地裁，结果**线路图本来不露白边的浮层反而露了**，底边多出一条 `#D1D6E1` 冷灰线。上面那行像素实测只用来解释「为什么必须放大裁掉边框」，不是让你据此重算公式。
 - 图框底色是**实心** `--color-ss-deep`（`#1d3a80`）：`rounded-[5px]` 的圆弧处素材盖不满，靠它兜底才不会透出浮层的半透明底。
+- 非 `banner_*` 素材（`ep_character_*` 254×131、`outfit_*_d` 502×222）四边就是画面本身，直接 `object-cover` 铺满。
 - 验收口径：截浮层图后按像素扫图框四周，四条边紧贴图框内侧的第一列/行必须已经是画面像素，不能出现近白（`#F0..`）、冷灰（`#D1D6E1`）或描边蓝；同时不许出现「框内是深蓝底、图只占中间」的情况（那是 `object-contain` 做法的症状）。
 - 标题是篇目名、编号只在有 `code` 时出现：浮层会压住旁边的卡头，不写名字分不清图属于哪一行。
 - 用 `onMouseEnter` 而非 CSS `:hover`（要在卡片外渲染 `<img>`）；触摸设备不触发 `mouseenter`，窄屏天然没有浮层。滚动（`onWheel`）即收起，避免浮层停在旧坐标。

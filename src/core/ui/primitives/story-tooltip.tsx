@@ -15,8 +15,15 @@ import { TimePill } from './topo-node'
  * 摆位约束（以线路图那一份的数值为准）：
  * - `fixed` + `createPortal(document.body)`：不被祖先 `overflow-hidden` 裁掉；
  * - 横向把中心夹在 `[EDGE_X, innerWidth - EDGE_X]`，整卡不出视口；
- * - 纵向按触发点离视口顶部够不够 `FLIP_MIN_TOP` 决定弹上还是弹下；
- * - `pointer-events-none`：浮层盖住邻行时仍然点得到下面那一行。
+ * - 纵向按触发点离视口顶部够不够 `FLIP_MIN_TOP` 决定弹上还是弹下。
+ *
+ * ⚠️ 不要给浮层加 `pointer-events-none`：线路图原来那份没有，加了之后浮层不再接收鼠标，
+ * 想悬停到浮层本身或点里面的东西都不可能。浮层能盖住邻行正是原设计的一部分。
+ *
+ * ⚠️ 预览图的裁法**一律照搬**原 `NodeTooltip`：`top: -4.1%` + `height: 113.5%` 撑高上移。
+ * 这条规则不是风格偏好而是回归事故 —— 换过一版按素材像素算的
+ * `width/height: calc(103.7%/112.3%)` + `margin` 写法，线路图本来不露白边反而坏了。
+ * 素材到底怎么裁属于视觉，别在这里重新推导。
  */
 
 /** 卡片宽度（`w-48` = 12rem），与线路图浮层一致 */
@@ -42,15 +49,17 @@ const GAP = 4
  * ```
  *
  * 边框下面还压着一层「圆角抗锯齿」：素材左右两列 alpha 是 0，再往里一两列 alpha 也不满，
- * 越靠边越透。所以插图区必须往里缩一格（x 7..380、y 5..150）才算真正不透明。
+ * 越靠边越透。
+ *
+ * 这份实测只用来解释「为什么必须放大裁掉边框」，**不要拿去另推一套百分比公式**——
+ * 素材 388×164 与图框 16:9（1.875:1）差不到 0.2%，横向本来就不需要缩放；纵向放 113.5%
+ * 后上下各溢出约 6.2% 框高，恰好盖住 9px 描边 + 投影留白，再把整图往上提 4.1% 就是
+ * 原来那套写法。曾经按像素另算过 `calc(103.7%/112.3%)` + `margin`，结果线路图反而露白边。
  */
-const BANNER_W = 388
-const BANNER_H = 164
-/** 插图区（源像素）：x 7..380 = 374 宽，y 5..150 = 146 高 */
-const BANNER_INSET_X = 7
-const BANNER_INSET_TOP = 5
-const BANNER_CROP_W = 374
-const BANNER_CROP_H = 146
+
+/** 原始 `NodeTooltip` 的纵向裁法：放大到 113.5% 后上移 4.1%，上下边框一起出框 */
+const BANNER_H_FRAC = 113.5
+const BANNER_TOP_FRAC = -4.1
 
 export interface StoryTooltipProps {
   /** 触发元素的视口矩形；`null`（未悬停）时整块不渲染 */
@@ -72,24 +81,26 @@ export interface StoryTooltipProps {
 /**
  * `banner_*`（388×164 章横幅 / 故事集横幅）是带硬边框的「卡面」，不是纯插图。
  *
- * 做法：把素材**按像素**放大后再平移，让插图区（x 7..380、y 5..150）正好铺满整个 16:9
- * 图框。裁掉的是「框」本身，而不是把整张卡硬塞进比例不对的图框里，所以四边都不会露白线。
+ * 做法沿用线路图 `NodeTooltip` 原来那套（实测能把四边描边一起推出框外）：
+ * **只按高度缩放 + 上移**，宽度靠 `left: 50%` 居中对齐。
  *
- * 为什么不再用 `object-fit: cover` + `clip-path`：
- * - `cover` 只负责把「源图边界」对齐图框，它不知道这 6px 边框是要丢的；两边 16:9 的账
- *   算下来，边角必然剩几个像素的框（实测 `#BEC0C5 → #0C1425`，正好是白线 + 深蓝描边），
- *   换多少个百分比的 `clip-path` 只是把这份误差挪个位置；
- * - 插图区 374×146 与 16:9 只差 0.5%，按比例拉伸让四边干净，肉眼看不出来，比露一条
- *   浅色线划算。
+ * ```css
+ * position: absolute;
+ * left: 50%;             // 水平居中
+ * top: -4.1%;
+ * height: 113.5%;        // 撑高后上下边框溢出框外
+ * max-width: none;
+ * transform: translateX(-50%);
+ * ```
  *
- * 图框底色是**实心** `--color-ss-deep`（`#1d3a80`）：`rounded-[5px]` 的圆弧处素材盖不满，
+ * 为什么不用 `object-fit: cover` + `clip-path`：`cover` 只把「源图边界」对齐图框，
+ * 它不知道这 6px 边框是要丢的，16:9 的账算下来边角必然剩几个像素的白线 + 深蓝描边
+ * （实测 `#BEC0C5 → #0C1425`）；换多少个百分比的 `clip-path` 只是把误差挪个位置。
+ *
+ * 图框底色用**实心** `--color-ss-deep`（`#1d3a80`）：`rounded-[5px]` 的圆弧处素材盖不满，
  * 靠它兜底才不会透出浮层的半透明底。
  */
 function BannerPreview(props: { asset: string }) {
-  // 插图区 → 图框的放大倍数
-  const scaleX = BANNER_W / BANNER_CROP_W
-  const scaleY = BANNER_H / BANNER_CROP_H
-
   return (
     <div
       className="relative mb-1.5 aspect-video w-full overflow-hidden rounded-[5px] bg-[#1d3a80]"
@@ -98,14 +109,10 @@ function BannerPreview(props: { asset: string }) {
       <img
         src={enneadAssetUrl(props.asset)}
         alt=""
-        className="absolute left-0 top-0 block max-w-none"
+        className="absolute left-1/2 block max-w-none -translate-x-1/2"
         style={{
-          // 百分比按「图框尺寸」解析：放大后的像素尺寸 = 图框 × scale
-          width: `calc(100% * ${scaleX})`,
-          height: `calc(100% * ${scaleY})`,
-          // 平移量同理：要左移/上移的像素数 ÷ 插图区尺寸 = 图框宽高的百分比
-          marginLeft: `calc(-100% * ${BANNER_INSET_X / BANNER_CROP_W})`,
-          marginTop: `calc(-100% * ${BANNER_INSET_TOP / BANNER_CROP_H})`,
+          top: `${BANNER_TOP_FRAC}%`,
+          height: `${BANNER_H_FRAC}%`,
         }}
         data-banner-image
       />
@@ -127,7 +134,7 @@ export function StoryTooltip(props: StoryTooltipProps) {
   return createPortal(
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-50 w-48 -translate-x-1/2 rounded-card bg-ss-deep/95 px-2.5 py-2 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
+      className="fixed z-50 w-48 -translate-x-1/2 rounded-card bg-ss-deep/95 px-2.5 py-2 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
       style={style}
     >
       {asset !== null && asset !== '' && <Preview key={asset} asset={asset} />}

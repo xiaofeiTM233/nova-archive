@@ -52,13 +52,6 @@ export function CollectionCards(props: {
 
 const EMPTY_HOVER: Readonly<Record<string, MainlineNodeInfo>> = {}
 
-/** 三档断点 → 列数，与 `sm:` / `xl:` 对齐 */
-const COL_CLASS: Record<number, string> = {
-  1: 'grid-cols-1',
-  2: 'sm:grid-cols-2 sm:gap-4',
-  3: 'sm:grid-cols-2 xl:grid-cols-3',
-}
-
 /**
  * 行优先瀑布流。
  *
@@ -67,11 +60,18 @@ const COL_CLASS: Record<number, string> = {
  * grid 的等高空洞，只能自己分列：测量每张卡的高度，按最短列落位（贪心 masonry），
  * 然后把卡片搬进对应列——**行优先是卡片 DOM 顺序的保证，短列落位是视觉紧凑的保证**。
  *
+ * 分列容器一律用 `flex` + 列 `min-w-0 flex-1`，**不要用绝对定位**：曾经三列模式用
+ * `xl:absolute xl:top-0` + `calc` 偏移，结果分列容器是 `static`，三列全都脱离文档流，
+ * 外层高度塌成 0、绝对定位的包含块退回初始包含块——分列墙直接骑到页面顶部，盖住了
+ * 导航和分类切换器（用户报的「界面样式炸了」就是这么来的）。
+ *
+ * 断点只影响**列数**，不在列容器上写 `sm:` / `xl:` 变体，避免 JS 的列数和 CSS 断点
+ * 各说各话。
+ *
  * 测量细节：
- * - 列都在文档流里（`max-xl` 靠 grid 真分列，`xl` 靠 `absolute` 逐列绝对定位），
- *   所以一列的总高度能直接量；
+ * - 列都在文档流里（flex 子项），所以一列的总高度能直接量；
  * - 列宽由父容器定，卡片用 `ResizeObserver` 量**最外层元素**（`offsetHeight`），
- *   不量内部节点，免得把 margin 漏掉 —— 列间空隙用列的 `space-y-*` 给；
+ *   不量内部节点，免得把 margin 漏掉 —— 列间空隙用列的 `gap-4` 给；
  * - 未测量时先塞第 0 列（反正首帧会被立刻纠正），跨断点时只保留已测高度、重新分配即可。
  */
 function MasonryGrid(props: {
@@ -165,23 +165,9 @@ function MasonryGrid(props: {
 
   return (
     <div ref={wrapRef} className={props.className}>
-      <div
-        className={cn(
-          'grid gap-4',
-          COL_CLASS[cols],
-          // 三列：外层网格让位给逐列绝对定位（列高互不影响才是真 masonry），
-          // 列宽/列左偏移都在列上算，三层断点各自只用一档尺寸
-          cols === 3 && 'xl:block xl:gap-0',
-        )}
-      >
+      <div className="flex items-start gap-4">
         {columns.map((bucket, i) => (
-          <div
-            key={i}
-            className={cn(
-              'flex flex-col gap-4',
-              cols === 3 && COL3_POS[i],
-            )}
-          >
+          <div key={i} className="flex min-w-0 flex-1 flex-col gap-4">
             {bucket.map(renderCard)}
           </div>
         ))}
@@ -190,14 +176,7 @@ function MasonryGrid(props: {
   )
 }
 
-/** 三列模式下列的位置：等宽三列 + `gap-4`（1rem）`—`calc((100%-2rem)/3)`，第 2/3 列整体右移 */
-const COL3_POS = [
-  'xl:absolute xl:left-0 xl:top-0 xl:w-[calc((100%-2rem)/3)]',
-  'xl:absolute xl:left-[calc((100%-2rem)/3+1rem)] xl:top-0 xl:w-[calc((100%-2rem)/3)]',
-  'xl:absolute xl:left-[calc((100%-2rem)/3*2+2rem)] xl:top-0 xl:w-[calc((100%-2rem)/3)]',
-]
-
-/** 卡片之间的纵向间距（`gap-4` / `space-y-4`），分列估高用 */
+/** 卡片之间的纵向间距（`gap-4`），分列估高用 */
 const CARD_GAP = 16
 
 function StorySetCard(props: {

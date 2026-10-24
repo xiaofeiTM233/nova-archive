@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
+import { StoryTooltip } from '@/core/ui/primitives/story-tooltip'
 import { enneadAssetUrl } from '@/core/assets/cdn'
 import { useDragScroll } from './useDragScroll'
 import type { MainlineChapter, MainlineNode } from '@/core/data/types'
@@ -200,54 +200,22 @@ export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) =>
   )
 }
 
-/** 节点详情浮层（Portal，固定定位不被滚动容器裁剪）：预览图 + 编号/关卡名 + 时间 + 介绍 */
+/** 节点详情浮层：全站共用 `StoryTooltip`（`src/core/ui/primitives/story-tooltip.tsx`） */
 function NodeTooltip(props: { n: MainlineNode; rect: DOMRect }) {
-  const { n, rect } = props
+  const { n } = props
   // 预览图：该章横幅（banner_avg_chapterX）；09-01-d（第九章 ED 后日谈）特用 chapter9_ed
-  const imageUrl =
-    n.storyId === 'stm09_01_d'
-      ? enneadAssetUrl('banner_avg_chapter9_ed')
-      : n.banner !== undefined
-        ? enneadAssetUrl(n.banner)
-        : null
-  const placeAbove = rect.top > 280
-  const left = Math.min(Math.max(rect.left + rect.width / 2, 140), window.innerWidth - 140)
-  const style: React.CSSProperties = placeAbove
-    ? { left, bottom: window.innerHeight - rect.top + 4 }
-    : { left, top: rect.bottom + 4 }
-  return createPortal(
-    <div
-      role="tooltip"
-      className="fixed z-50 w-48 -translate-x-1/2 rounded-card bg-ss-deep/95 px-2.5 py-2 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
-      style={style}
-    >
-      {imageUrl !== null && (
-        /* 横幅素材 388×164：四边自带 2px 深蓝描边 + 2px 白线，且底部另有 8 行投影留白
-           （白线距下缘 12px、距上缘仅 3px，裁剪量不对称）。这里按插图区（源 y≈6~150）
-           铺满 16:9 框：h=113.5% 使插图高度对应整框高度，top=-4.1% 把上缘描边白线切掉，
-           水平居中后两侧描边自然落在框外 —— 四边描边一起消失。 */
-        <div className="relative mb-1.5 aspect-video w-full overflow-hidden rounded-[5px]">
-          <img
-            src={imageUrl}
-            alt=""
-            className="absolute left-1/2 top-[-4.1%] h-[113.5%] max-w-none -translate-x-1/2"
-          />
-        </div>
-      )}
-      <div className="flex items-baseline gap-1">
-        <span className="text-sm font-black text-ss-cyan">{n.code}</span>
-        <span className="min-w-0 truncate text-xs font-bold">{n.title}</span>
-      </div>
-      {n.time !== undefined && (
-        <div className="mt-1">
-          <TimePill text={n.time} />
-        </div>
-      )}
-      {n.desc !== undefined && n.desc !== '' && (
-        <p className="mt-1 text-[13px] leading-snug text-white/80">{n.desc}</p>
-      )}
-      {n.storyId === undefined && <p className="mt-1 text-10px text-white/50">（无剧本存档）</p>}
-    </div>,
-    document.body,
+  const image = n.storyId === 'stm09_01_d' ? 'banner_avg_chapter9_ed' : n.banner
+  return (
+    <StoryTooltip
+      anchor={props.rect}
+      image={image}
+      code={n.code}
+      title={n.title}
+      time={n.time}
+      desc={n.desc}
+      extra={
+        n.storyId === undefined ? <p className="mt-1 text-10px text-white/50">（无剧本存档）</p> : undefined
+      }
+    />
   )
 }

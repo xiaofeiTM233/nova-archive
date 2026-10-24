@@ -50,7 +50,9 @@
 - 数据实测出的三条修订：① 心链 / CG 标题前缀剥除要同时试**名字和编号**（没有联系人名的旅人前缀写的是原始 id）；② CG 组内上下中篇保留完整篇名、只把后缀换成 `其一/其二/其三`；③ 同名不同篇（主线 `stm00_01`/`stm00_02` 都叫「最初的起点」）由 `disambiguate` 给后出现的一行补摘要首句，第一行原文不动。
 - 「其它」归属规则：`gd_gacha`（抽卡演示，19 句，无标题无所有者）虽被目录树塞进活动目录 `all/全部` 组，但没有期次归属，用 `story-groups.ts` 的 `OTHER_IDS` 显式排除到「其它」，活动剧情因此是 11 组 / 105 篇，其它 1 组 / 1 篇。例外先于目录树判定。
 - 规格见 [`ui-spec.md`](./ui-spec.md) §12.14；分组自检脚本 `scripts/verify-groups.ts`（校验重复 / 遗漏，并注入假 id 验证「其它」兜底）。
-- **hover 预览图**（`preview-assets.ts` 推导 + `HoverPreview.tsx` 浮层 + `useHoverAnchor.ts` 锚点 hook）：只覆盖已验证的三族 —— `cg_{owner}_{n}` → `ep_character_{owner}{nn}`、`stsp_{set}_{n}` → `banner_StorySet_{set}`、`cg_disc{id}` → `outfit_{id}_d`；596 篇里 202 篇有预览。`cg_npc*` 只放行实测有素材的 `133`（`172/173/174` 实测 404）。其余分类不提供。浮层用 `fixed` 逃出卡片的 `overflow-hidden`、尺寸只由宽度决定（踩坑：同时设 `max-h` 会把竖图裁一半、标签压到下一行）。
+- **hover 预览图**（`preview-assets.ts` 推导 + `story-tooltip.tsx` 的 `StoryTooltip` 浮层 + `useHoverAnchor.ts` 锚点 hook）：只覆盖已验证的三族 —— `cg_{owner}_{n}` → `ep_character_{owner}{nn}`、`stsp_{set}_{n}` → `banner_StorySet_{set}`、`cg_disc{id}` → `outfit_{id}_d`；596 篇里 202 篇有预览。`cg_npc*` 只放行实测有素材的 `133`（`172/173/174` 实测 404）。其余分类不提供。浮层用 `fixed` 逃出卡片的 `overflow-hidden`、尺寸只由宽度决定（踩坑：同时设 `max-h` 会把竖图裁一半、标签压到下一行）。
+  - 浮层**只有一份实现**：线路图 `LineCanvas.tsx` 的 `NodeTooltip` 和档案库行预览都渲染 `StoryTooltip`。早先档案库自己抄了一份，cropping 算法和线路图不一致，四边露出白线——用户原话「明明有完整的 tooltip 实现你非要重做一个，重做就算了还做的不一样」。改浮层一律改 `StoryTooltip`。
+  - `banner_*` 是带硬边框的卡面（388×164：外围 4px 深蓝 + 2px 白线 + 圆角抗锯齿，底部还有投影留白），不是纯插图。图框里**不能用 `object-fit: cover` + `clip-path`**（`cover` 不会替你丢边框，16:9 的账算下来边角必剩白线），改为按像素放大 + 平移，让插图区 `x 7..380 / y 5..150` 铺满图框；图框底色是实心 `--color-ss-deep`，给圆角处兜底。
 
 ### 工程
 - 共享播放会话层 `core/player/session.ts`（step / pick→jump / seek 确定性重放）供阅读器与心链共用。

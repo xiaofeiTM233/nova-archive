@@ -4,10 +4,10 @@ import { ChevronRight } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
+import { StoryTooltip } from '@/core/ui/primitives/story-tooltip'
 
 import type { CollectionGroups, StorySet, StorySetItem } from './story-groups'
 import type { MainlineNodeInfo } from '@/features/library/useLibrary'
-import { HoverPreview } from './HoverPreview'
 import { useHoverAnchor } from './useHoverAnchor'
 
 /**
@@ -240,6 +240,9 @@ function StorySetCard(props: {
  * + 兜底（组横幅当预览图、篇目摘要 / 上级组名当简介）。
  * 主线没有按篇的素材，借该章横幅 `banner_avg_chapterX` 当预览图；
  * 线路图未收录的篇目（第零章等）没有编号，就用摘要或章名把浮层撑起来，不出图也不编内容。
+ *
+ * 浮层本身用全站共用的 `StoryTooltip`，与主线线路图是同一个组件 —— 不要再在这里
+ * 另写一份，两边一旦各写各的就会飘（横幅描边的裁法、夹取边界、翻转阈值都曾各不相同）。
  */
 function StoryRow(props: {
   item: StorySetItem
@@ -277,13 +280,13 @@ function StoryRow(props: {
           aria-hidden
         />
       </Link>
-      <HoverPreview
-        asset={item.preview ?? props.groupBanner ?? node?.banner ?? null}
+      <StoryTooltip
         anchor={anchor}
+        image={item.preview ?? props.groupBanner ?? node?.banner ?? null}
         code={node?.code}
-        label={item.name}
-        desc={node?.desc ?? item.summary ?? info.groupTitle}
+        title={item.name}
         time={node?.time}
+        desc={node?.desc ?? item.summary ?? info.groupTitle}
       />
     </li>
   )

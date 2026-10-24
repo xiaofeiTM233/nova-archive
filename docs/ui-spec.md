@@ -661,6 +661,8 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 1. **卡片头是合集专属的，不复用章节标题族**。主线选章那一族——`StoryCard` 的章名条（深蓝渐变右端淡出 + `✦` 青色前缀，位于海报卡内）与 `SectionBar` 的分节条（斜切 `skewX(-10deg)` 的青色渐变胶囊）——语义是「一章主线 / 一个游戏分节」，套到「一个篇目集合」上会被读成主线章节。
 
    合集卡头改用：**中性浅蓝灰底**（`--color-ss-set-head` `#e9f0fa`，下边 `--color-ss-set-head-edge` `#cfe0f4`）+ **左侧 3px 家族色竖条**（`collection-meta.ts` 的 `colorInk`，内联 `style`）+ 主色深蓝标题 `text-ss-primary-deep` + 白底描边的 `N 篇` 胶囊。识别靠**家族色**而不是斜切造型，一眼就能和章节卡区分开；标题、卡壳、行样式仍走全站令牌（`bg-ss-card` / `border-ss-card-border` / `rounded-game` / `shadow-game` / `ss-row-line` / `ss-tint`）。
+
+   卡片**结构语义**走 `components/ui/card.tsx` 的 shadcn 原语组合（2026-10 升级到 new-york v4 结构：全员 `data-slot` 标记；`CardHeader` 是两列 grid，无 `CardAction` 时退化为单列；`CardTitle` 是 h3、`CardDescription` 是 p，自带大纲语义）——`StorySetCard` = `Card`（卡壳）+ `CardHeader`（卡头）+ `CardTitle`（章名）+ `CardDescription`（副题）+ `CardAction`（`N 篇` 胶囊）。该组件的皮肤仍是游戏令牌（同先例 D25：配色仍游戏配色，排版基本不变），v4 的 `flex flex-col gap-6 py-6` 间距模式**不取**——本项目卡壳段落自带描边/色带，间距由内容自定。内容列用 `minmax(0,1fr)` 而非 v4 的 `1fr`，否则长标题的 `truncate` 会被 grid 的 min-width:auto 顶破。行列表用 `divide-y divide-ss-row-line` 做行分隔（见第 4 条）。
    - 同样避开 `SectionBar` 的还有**统计条**：改成深蓝实心胶囊 + 家族色小圆点，不画分节条。**不挂英文代号**（`MAIN STORY` / `CG ART` 之类）——中文分类名切换条上已经写清，中文介面里全大写英文只是装饰噪音；`CollectionMeta.en` 字段因此整体删除，不留死数据。
    - **浅底是硬要求**：家族色里粉 `#f26d9d`、青 `#27cfe2` 铺白字只有 **1.8–2.6:1**，所以家族色只出现在竖条、圆点这些不承载文字的位置，标题一律主色深蓝。
 
@@ -671,7 +673,7 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
    - 现在的做法（`CollectionCards.tsx` 的 `MasonryGrid`）：`useLayoutEffect` 里量出每张卡 `offsetHeight` 并用 `ResizeObserver` 跟踪（展开/字体重排都会变），按 DOM 顺序遍历，把每张卡放进**当前累计高度最小的列**（同高取更左的），再分列渲染。断点仍是 1 / 2 / 3 列（640px / 1280px），但**列容器只写 `flex items-start gap-4`、每列 `min-w-0 flex-1 flex flex-col gap-4`**，列容器上不挂任何 `sm:` / `xl:` 变体——列数只由 JS 决定，CSS 不再二次表态。
     - **禁止用绝对定位分列**（踩过的炸版事故）：曾把三列写成 `xl:absolute xl:top-0` + `left: calc(...)`，而分列容器是 `static`，于是三列全部脱离文档流 ⇒ 外层高度塌成 0（`body.scrollHeight` 只剩视口高、页面不再滚动）、绝对定位的包含块退回初始包含块 ⇒ 分列墙整体骑到页面顶部，盖住导航、分类切换条和页首标题。验收口径：任何断点下 `document.body.scrollHeight` 必须大于视口高（篇目多于一屏的分类不可能一屏装完），每张卡 `getBoundingClientRect().y` 必须落在页首标题之下。
    - 实测三列顺序 `0,3,6,9 / 1,4,7 / 2,5,8` 变成按行的 `00 01 02 / 03 04 05 …`（每列仍是"哪列最短放哪列"，所以不是机械的三角形排布，而是既保阅读顺序又少留白）。
-4. **点整行进阅读器**，行右侧显示句子数（`commandCount`），静态白底 + `ss-row-line` 分隔，hover 才上 `ss-tint` 底色；行首圆点用家族色。
+4. **点整行进阅读器**，行右侧显示句子数（`commandCount`），静态白底 + `ss-row-line` 分隔（`divide-y divide-ss-row-line`，行 hover 才上 `ss-tint` 底色）；行首圆点用家族色。
 
 **hover 浮层**（`src/core/ui/primitives/story-tooltip.tsx` 的 `StoryTooltip` + `preview-assets.ts` + `useHoverAnchor.ts`）：
 

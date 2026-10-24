@@ -182,6 +182,7 @@
 | K9 | 顶部（卡片头）样式不要复用主线的章节标题 | ✅（浅蓝灰底 + 家族色竖条，弃用斜切深蓝条） |
 | K10 | 不要英文 tag（MAIN STORY 之类） | ✅（`CollectionMeta.en` 连同展示一起删掉） |
 | K11 | `gd_gacha` 要归到「其它」 | ✅（`OTHER_IDS` 显式排除，活动 105/11，其它 1/1） |
+| K12 | 参考 ui.shadcn 优化档案页卡片样式 | ✅（`components/ui/card.tsx` 升级到 shadcn new-york v4 结构语义——`data-slot` 标记、CardHeader 两列 grid、新增 CardDescription / CardAction 槽位；皮肤仍走 ss-* 游戏令牌（先例 D25）。合集卡 `StorySetCard` 改由 Card/CardHeader/CardTitle/CardDescription/CardAction 组合，视觉不变；行列表补上 §12.14 本就规定的 `divide-ss-row-line` 行分隔线（初版遗漏）。规格见 [`ui-spec.md`](./ui-spec.md) §12.14） |
 
 ### D. 主线选章与线路图
 

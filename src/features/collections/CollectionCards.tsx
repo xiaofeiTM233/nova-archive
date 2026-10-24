@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
+import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { StoryTooltip } from '@/core/ui/primitives/story-tooltip'
 
@@ -190,34 +191,35 @@ function StorySetCard(props: {
   // 只有一行时不必再在 hover 提示截断的内容，标题本身就是完整信息
   const single = count === 1
 
+  // 结构语义走 shadcn 原语（Card/CardHeader/CardTitle/CardDescription/CardAction），
+  // 皮肤全走全站令牌；行列表用 `divide-ss-row-line` 分隔——ui-spec §12.14
+  // 「静态白底 + ss-row-line 分隔」在本文件初版就漏了，这里补上。
   return (
-    <section
+    <Card
       data-masonry-card={props['data-masonry-card']}
-      className="overflow-hidden rounded-game border border-ss-card-border bg-ss-card shadow-game transition-shadow hover:shadow-pop"
+      className="overflow-hidden bg-ss-card transition-shadow hover:shadow-pop"
     >
       {/* 卡头：浅蓝灰底 + 左侧家族色竖条。竖条用内联 style：家族色来自数据/元数据，不是静态类名 */}
-      <div className="relative flex items-start gap-2.5 border-b border-ss-set-head-edge bg-ss-set-head py-2.5 pl-4 pr-3">
+      <CardHeader className="relative border-b border-ss-set-head-edge bg-ss-set-head py-2.5 pl-4 pr-3">
         <span
           className="absolute inset-y-0 left-0 w-[3px]"
           style={{ backgroundColor: accent }}
           aria-hidden
         />
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[15px] font-bold leading-snug text-ss-primary-deep" title={set.title}>
-            {set.title}
-          </h3>
-          {set.subtitle !== undefined && set.subtitle !== '' && (
-            <p className="mt-0.5 truncate text-[11px] leading-snug text-ss-ink-soft" title={set.subtitle}>
-              {set.subtitle}
-            </p>
-          )}
-        </div>
-        <span className="mt-0.5 shrink-0 rounded-pill bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-ss-primary-deep ring-1 ring-ss-set-head-edge">
+        <CardTitle className="truncate text-[15px] font-bold leading-snug text-ss-primary-deep" title={set.title}>
+          {set.title}
+        </CardTitle>
+        {set.subtitle !== undefined && set.subtitle !== '' && (
+          <CardDescription className="truncate text-[11px] leading-snug text-ss-ink-soft" title={set.subtitle}>
+            {set.subtitle}
+          </CardDescription>
+        )}
+        <CardAction className="mt-0.5 rounded-pill bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-ss-primary-deep ring-1 ring-ss-set-head-edge">
           {count} 篇
-        </span>
-      </div>
+        </CardAction>
+      </CardHeader>
 
-      <ul className="py-1">
+      <ul className="divide-y divide-ss-row-line py-1">
         {set.items.map((it) => (
           <StoryRow
             key={it.id}
@@ -229,7 +231,7 @@ function StorySetCard(props: {
           />
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }
 

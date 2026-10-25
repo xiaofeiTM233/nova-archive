@@ -10,6 +10,8 @@ import { join, basename } from 'node:path'
 
 import { buildCommands } from '../src/core/parse/command-ir'
 import { parseLua, LuaTable } from '../src/core/parse/lua-parser'
+import { isLuasBytes, extractIntroFromLuas } from '../src/core/parse/luas-strings'
+import { parseTableBytes } from '../src/core/parse/table-bytes'
 import { decodeBytes, plainText } from '../src/core/parse/text-rules'
 import { extractDocs } from '../src/core/passes/beats'
 
@@ -72,8 +74,32 @@ function ownerIdOf(id) {
 
 // __PART3__
 
-function parseStoryFile(path, id) {
-  const raw = readFileSync(path, 'utf8')
+function parseStoryFile(path, id, decompiledDir) {
+  // unluac 反编译产物（明文 Lua）优先：字节码剧本经 _luas-reencode + unluac
+  // 还原出的明文命令流与游戏明文剧本同构，parseLua 可直接消费。
+  if (decompiledDir !== undefined) {
+    const dp = join(decompiledDir, id + '.lua')
+    if (existsSync(dp)) path = dp
+  }
+  const rawBuf = readFileSync(path)
+  // LuaS 字节码兜底：游戏解包的 family 剧本（bbm/dp_*/cg_npc*）常是编译后的
+  // Lua 5.3 chunk（签名 \x1bLua\x53），明文 parseLua 无法处理——从常量表抽标题。
+  if (isLuasBytes(rawBuf)) {
+    const intro = extractIntroFromLuas(rawBuf)
+    const title = intro.title ?? intro.firstTalk ?? ''
+    return {
+      id,
+      title,
+      summary: '',
+      episodeId: undefined,
+      commands: [],
+      refs: { entry: id.startsWith('bbm') ? 'bubble' : 'avg' },
+      speakerIds: [],
+      hasBranch: false,
+      sceneHeadings: [],
+    }
+  }
+  const raw = rawBuf.toString('utf8')
   const root = parseLua(raw, id)
   const cmds = buildCommands(root)
   let title = ''
@@ -250,82 +276,23 @@ function buildCollections(refs) {
 
 const diagnostics0 = []
 
-// ---------- protobuf 线格式解析（数值表 .bytes，无任何特征匹配/正则） ----------
-//
-// 表文件布局（实测 story/chat/storychapter/storychaptertimestamp 四表验证，精确消费到 EOF）：
-//   u32 magic 0x00039354 + u16 版本串长 + 版本串("0.1.0.2") + 01 01 + u32 行数
-//   随后逐行：[u32 key][u16 行消息字节数][protobuf 行消息]（背靠背，行间无分隔）
-// 行消息为标准 protobuf：tag varint = field<<3 | wireType，0=varint 1=64bit 2=length-delim 5=32bit。
+// ---------- 数值表 .bytes 解析 ----------
+// 已切换到通用解析器 src/core/parse/table-bytes.ts（自动探测 A-key/A-nokey/B-strkey/C-u64key
+// 四种行布局，头部按版本串长动态定位行区起点），覆盖新旧两代全部 369 张表（738/738 验证通过）。
+// 布局说明详见该模块头注释；此处仅保留表名定位辅助。
 
-const TABLE_MAGIC = 0x00039354
-
-function pbReadVarint(buf, p) {
-  let v = 0n
-  let shift = 0n
-  for (;;) {
-    const b = buf[p++]
-    v |= BigInt(b & 0x7f) << shift
-    if ((b & 0x80) === 0) return [v, p]
-    shift += 7n
-    if (shift > 63n) throw new Error('varint 超长 @' + p)
-  }
-}
-
-/** 解析整张表：返回 { version, rows: [{ key, fields: [{f, w, v}] }] }。行数与头部声明不符时抛错。 */
-function parseTableBytes(buf, label) {
-  if (buf.length < 19 || buf.readUInt32LE(0) !== TABLE_MAGIC) throw new Error(label + ': magic 不符，非数值表')
-  const verLen = buf.readUInt16LE(4)
-  const version = buf.subarray(6, 6 + verLen).toString('latin1')
-  const count = buf.readUInt32LE(15)
-  const rows = []
-  let p = 19
-  while (p < buf.length) {
-    if (p + 6 > buf.length) throw new Error(label + `: 行头截断 @${p}`)
-    const key = buf.readUInt32LE(p)
-    const len = buf.readUInt16LE(p + 4)
-    const end = p + 6 + len
-    if (end > buf.length) throw new Error(label + `: 行 ${rows.length} 消息越界`)
-    const fields = []
-    let q = p + 6
-    while (q < end) {
-      const [tag, q1] = pbReadVarint(buf, q)
-      const f = Number(tag >> 3n)
-      const w = Number(tag & 7n)
-      if (f === 0) throw new Error(label + `: 行 ${rows.length} field 号 0 @${q}`)
-      q = q1
-      if (w === 0) {
-        const [v, q2] = pbReadVarint(buf, q)
-        fields.push({ f, w, v: Number(v) })
-        q = q2
-      } else if (w === 2) {
-        const [lv, q2] = pbReadVarint(buf, q)
-        const n = Number(lv)
-        if (q2 + n > end) throw new Error(label + `: 行 ${rows.length} 字段长度越界`)
-        fields.push({ f, w, v: buf.subarray(q2, q2 + n) })
-        q = q2 + n
-      } else if (w === 1) {
-        fields.push({ f, w, v: buf.subarray(q, q + 8) })
-        q += 8
-      } else if (w === 5) {
-        fields.push({ f, w, v: buf.subarray(q, q + 4) })
-        q += 4
-      } else {
-        throw new Error(label + `: 行 ${rows.length} 未知 wire type ${w} @${q}`)
-      }
-    }
-    if (q !== end) throw new Error(label + `: 行 ${rows.length} 消息未对齐`)
-    rows.push({ key, fields })
-    p = end
-  }
-  if (rows.length !== count) throw new Error(label + `: 行数不符（头 ${count}，实际 ${rows.length}）`)
-  return { version, rows }
-}
-
-/** 在 --data 目录（或其 bin/ 子目录）按真实表名定位表文件。 */
+/** 在 --data 目录（或其 bin/ 子目录）按真实表名定位表文件（兼容大小写变体，如新版 Story.bytes）。 */
 function findTableFile(dataDir, name) {
   for (const rel of [name, join('bin', name)]) {
     const p = join(dataDir, rel)
     if (existsSync(p)) return p
+  }
+  // 大小写不敏感回退：新版解包出现 Story.bytes / Chat.bytes 等大写变体
+  const dir = join(dataDir, 'bin')
+  if (existsSync(dir)) {
+    const lower = name.toLowerCase()
+    const hit = readdirSync(dir).find((f) => f.toLowerCase() === lower)
+    if (hit) return join(dir, hit)
   }
   return null
 }
@@ -888,7 +855,7 @@ function main() {
     for (const f of files) {
       const id = f.replace(/\.lua(\.txt)?$/i, '')
       try {
-        const s = parseStoryFile(join(args.lua, f), id)
+        const s = parseStoryFile(join(args.lua, f), id, args.decompiled)
         const isPhone = s.refs.entry === 'phone'
         const chat = isPhone ? chatMap.get(id.toLowerCase()) : undefined
         const contactId = isPhone ? (chat !== undefined ? chat.contactId : s.refs.contactId ?? ownerIdOf(id)) : s.refs.contactId

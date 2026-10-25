@@ -9,6 +9,8 @@
 | [`overview.md`](./overview.md) | 项目定位、技术栈、六层架构、目录结构、常用命令 | 新接手、跑起来之前 |
 | [`data-model.md`](./data-model.md) | **数据包规范唯一权威**：manifest 契约、9 大类目录、`Beat[]`/`BranchGraph` 等 TS 类型、protobuf `.bytes` 破解、线路图模型 | 动 `core/data`、动 `scripts/build-data-package.ts`、改数据包 |
 | [`parser.md`](./parser.md) | **解析管线唯一权威**：Lua 词法/语法 → 命令 IR → passes → 布局；帧栈、四套选项方言、魔术字清单 | 动 `core/parse`、`core/passes` |
+| [`parser-bytes.md`](./parser-bytes.md) | 旧 `.bytes` 表解析器正确性验证报告（2026-10-24，四张消费表全对、全库 4 种布局分类） | 追溯解析器正确性论证 |
+| [`parser-universal.md`](./parser-universal.md) | 通用 `.bytes` 解析器切换记录 + LuaS 字节码标题提取 + LuaS→unluac 完整反编译链（2026-10-25；738/738 全过、208 篇 88775 条命令流、新版 pkg-v2 已部署 public/data） | 动 `core/parse/table-bytes.ts`、`core/parse/luas-strings.ts`、build 脚本表解析、重新出数据包 |
 | [`ui-spec.md`](./ui-spec.md) | **视觉规格唯一权威**：设计令牌 ↔ 截图对照、组件映射、设计语言规律、心链终局结论、素材政策 | 动样式 / 加组件 / 换素材 |
 | [`progress.md`](./progress.md) | **项目状态唯一权威**：阶段进度、已交付能力清单、风险登记、需求清单与状态、工程纪律 | 想知道「做了什么/还差什么」、开工前对齐优先级 |
 | [`deployment.md`](./deployment.md) | 纯静态托管（CF Pages / Vercel / GH Pages）、数据包 CORS、PWA 离线 | 部署前 |

@@ -220,7 +220,12 @@ function buildContacts(presetDir) {
     for (const r of records) {
       const id = r.get('id')
       if (id === null) continue
-      const firstOf = (v) => (v instanceof LuaTable && typeof v[0] === 'string' ? decodeBytes(v[0]) : '')
+      // 字段两种形态：新版 unluac 产物是单个转义字符串；旧 sample 是 {"值", ""} 表。
+      const firstOf = (v) => {
+        if (typeof v === 'string') return decodeBytes(v)
+        if (v instanceof LuaTable && typeof v[0] === 'string') return decodeBytes(v[0])
+        return ''
+      }
       const numericId = Number(id)
       contacts.push({
         id: String(id),

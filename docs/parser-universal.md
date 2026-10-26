@@ -94,7 +94,7 @@ Invoke-WebRequest 被网络层拒）。JDK 27 跑 `java -jar unluac.jar x.class 
 
 **旧解包与新解包 config 各 208 个全部 208/208 反编译成功**（`decompiled/`、`decompiled2/`）。
 
-## 6. 最终构建（新版数据，verify-tmp/pkg-v2 → public/data）
+## 6. 最终构建（新版数据，verify-tmp/pkg-v2）
 
 ```
 node out/scripts/build-data-package.cjs \
@@ -106,7 +106,12 @@ node out/scripts/build-data-package.cjs \
 ```
 
 结果：**208 篇剧本全部带命令流（88775 条）、全部有标题、诊断 0 条**；
-phone=26 / mixed=18 / bubble=12 / avg=152；分支篇 92。已复制到 `public/data/`。
+phone=26 / mixed=18 / bubble=12 / avg=152；分支篇 92。
+
+> **⚠️ 部署位置勘误（2026-10-26）**：本文初版写「已复制到 `public/data/`」——**错误示范**。
+> 项目红线（.gitignore 注释）：**数据包永远不入库（软件不含任何游戏数据）**，public/ 下不放
+> 任何游戏数据。构建产物只允许落在 `verify-tmp/pkg-*`（已 ignore）或仓库外用户自备目录。
+> 曾复制到 public/data/ 的副本已删除，pkg-v2 保留在 `verify-tmp/pkg-v2/`。
 
 构建坑（全踩过）：
 

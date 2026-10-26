@@ -375,7 +375,8 @@ function groupPerStory(refs: GroupingStoryRef[], unit: string, suffix: string): 
  *   只把上下中篇换成「其一/其二/其三」，副标为角色名；
  * - `CG_PREFIX_NPC`（`cg_npc`）：`cg_npc133_01` / `_02` → 按 NPC 编号 `133` 归一个故事集；
  * - `CG_PREFIX_DISC`（`cg_disc`）：`cg_disc4004` 等 24 张立绘 CG，一篇一卡、标题即画名。
- * 所有者名字由 `contactById`（103 → 琥珀）或 `speakerNames`（`avg1_133` → 夏花）还原，
+ * 所有者名字由 `contactById`（103 → 琥珀）或 `speakerNames` 还原：NPC 杂谈的说话人前缀是
+ * `avg3_`（`avg3_133` → 波西亚，见 AvgCharacter.lua），旅人 CG 走 `avg1_`（`avg1_103` → 琥珀）；
  * 还原不到就用「CG 133」兜底，绝不编造名字。
  */
 const CG_PREFIX_OWNED = /^cg_(?!disc|npc)(\d+)_/
@@ -413,9 +414,15 @@ function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): Sto
     list.sort((a, b) => partRank(a.title) - partRank(b.title) || a.id.localeCompare(b.id))
     const base = commonBase(list.map((r) => r.title))
     const numericId = owner.replace(/^npc/, '')
+    const isNpc = owner !== numericId
+    // NPC 杂谈（cg_npcNNN）的说话人前缀是 avg3_（AvgCharacter.lua 里 avg3_133=波西亚），
+    // 旅人 CG（cg_NNN）的联系人/说话人走 avg1_。查找顺序：联系人 → avg3_（NPC）→ avg1_（旅人）→ 纯数字。
+    const npcName = input.speakerNames[`avg3_${numericId}`]
     const ownerName =
       input.contactById[numericId]?.name ??
+      (isNpc ? npcName : undefined) ??
       input.speakerNames[`avg1_${numericId}`] ??
+      npcName ??
       input.speakerNames[numericId]
     const multi = list.length > 1
     const title = base !== '' ? base : (ownerName ?? `CG ${numericId}`)

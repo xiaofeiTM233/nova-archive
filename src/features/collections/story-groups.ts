@@ -380,6 +380,10 @@ function groupPerStory(refs: GroupingStoryRef[], unit: string, suffix: string): 
  * 还原不到就用「CG 133」兜底，绝不编造名字。
  */
 const CG_PREFIX_OWNED = /^cg_(?!disc|npc)(\d+)_/
+// NPC 档 id 是 `cg_npc133_01`：id 本身就带 npc 字样，所以 isNpc 不靠捕获组还原，
+// 直接看**被匹配的 id**。mode 上加 name 标记（分组来源分类）最直白——
+// groupCG 按 mode===CG_PREFIX_NPC 判 NPC 档（原来就用 mode===CG_PREFIX_DISC
+// 特判立绘一族），捕获组保持纯数字编号，键仍是 cg_133。
 const CG_PREFIX_NPC = /^cg_npc(\d+)_/
 const CG_PREFIX_DISC = /^cg_disc/
 
@@ -413,8 +417,11 @@ function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): Sto
     const list = owned.get(owner)!
     list.sort((a, b) => partRank(a.title) - partRank(b.title) || a.id.localeCompare(b.id))
     const base = commonBase(list.map((r) => r.title))
-    const numericId = owner.replace(/^npc/, '')
-    const isNpc = owner !== numericId
+    // NPC 档（cg_npc133_01）按调用入口判定：groupCG 的 mode 就是身份。
+    // 之前用 `owner !== owner.replace(/^npc/,'')` 还原身份，但捕获组只有数字，
+    // isNpc 恒为 false → NPC 名字查找（avg3_ 波西亚）整个失效、副标全空。
+    const isNpc = mode === CG_PREFIX_NPC
+    const numericId = owner
     // NPC 杂谈（cg_npcNNN）的说话人前缀是 avg3_（AvgCharacter.lua 里 avg3_133=波西亚），
     // 旅人 CG（cg_NNN）的联系人/说话人走 avg1_。注意两套编号空间是撞号的：
     // contacts/speakers 的 133=夏花（avg1_133，花令旅团联系人）与 cg_npc133 的
@@ -427,8 +434,13 @@ function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): Sto
         input.speakerNames[numericId])
     const multi = list.length > 1
     const title = base !== '' ? base : (ownerName ?? `CG ${numericId}`)
-    // 副标只在「档名不是角色名本身」时补角色名，避免 `琥珀 / 琥珀` 这种同字重复
-    const subtitle = multi && ownerName !== undefined && ownerName !== title ? ownerName : undefined
+    // 副标补角色名：`multi &&` 是历史条件（旅人 CG 每档多篇，单篇档全是立绘一族）。
+    // 2026-10-27 用户要求 cg-npc 也标角色名——NPC 杂谈每档常只有 1 篇（cg_npc133_01），
+    // 档名又是剧本标题（孤独的店员）不是角色名，副标若只给 multi 就永远没有角色名，
+    // 与旅人 CG 卡（「寻猫记 / 琥珀」）观感不一致。所以只要 ownerName 已知且不与
+    // 档名重复就补上；还原不到角色名时保持 undefined（不编造）。
+    const subtitle =
+      ownerName !== undefined && ownerName !== title && (multi || isNpc) ? ownerName : undefined
     return {
       key: `cg_${owner}`,
       title,

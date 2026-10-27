@@ -196,10 +196,19 @@ if (DEPLOY) {
   // node 的 fs.cpSync 在本机对已存在目标文件抛 "Error: , The operation completed
   // successfully. '\\?\...'"（errno=0 假错误，甚至带进程崩溃 0xC0000409）——不用它，
   // 直接走 node:child_process 调 PowerShell Copy-Item（2026-10-27 部署步骤踩坑）。
-  run('powershell', [
-    '-NoProfile', '-Command',
-    `Copy-Item -Recurse -Force -LiteralPath '${OUT.replace(/'/g, "''")}\\*' -Destination '${DEPLOY.replace(/'/g, "''")}'`,
-  ], { what: 'Copy-Item 部署' })
+  // 全清重建：Copy-Item 只增不删，旧版本的孤儿文件（如 10.14 留下的 388 个
+  // 已废弃剧本 json）会残留在 stories/ 里，制造「数据缺一大半」的假象
+  // （2026-10-27 用户 m03308 的根因）。先删掉全部产物子目录再复制。
+  const dq = DEPLOY.replace(/'/g, "''")
+  const fresh = `Remove-Item -Recurse -Force -LiteralPath '${dq}\\catalog','${dq}\\stories','${dq}\\text','${dq}\\search' -ErrorAction SilentlyContinue; ` +
+    `Copy-Item -Recurse -Force -LiteralPath '${OUT.replace(/'/g, "''")}\\*' -Destination '${dq}'`
+  run('powershell', ['-NoProfile', '-Command', fresh], { what: '全清重建部署' })
+  // 验收：index 引用的每个剧本文件都必须在磁盘上（防孤儿/缺失双向出错）
+  const idx = JSON.parse(readFileSync(join(DEPLOY, 'stories', 'index.json'), 'utf8')).stories
+  const files = new Set(readdirSync(join(DEPLOY, 'stories')))
+  const missing = idx.filter(s => !files.has(`${s.id}.json`))
+  if (missing.length) die(`部署后 index 有 ${missing.length} 篇缺文件: ${missing.slice(0, 5).map(s => s.id).join(',')}`)
+  console.log(`部署一致性 OK（index ${idx.length} 篇 / 磁盘 ${files.size} 文件）`)
   const served = JSON.parse(readFileSync(join(DEPLOY, 'manifest.json'), 'utf8'))
   if (served.version !== manifest.version) die(`部署后版本不一致：${served.version} ≠ ${manifest.version}`)
   console.log(`已部署 story-data（manifest ${served.version}）；serve:data 若在跑，刷新页面即可见`)

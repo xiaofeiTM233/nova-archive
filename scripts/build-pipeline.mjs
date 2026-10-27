@@ -5,7 +5,9 @@
  *   ① Out-File -Encoding utf8 给反编译文件加 BOM → parseLua 全线 PARSE_FAILED；
  *   ② tsc 增量产物未替换旧 .cjs（Rename-Item 到已存在文件抛 IOException）→ 跑了旧代码；
  *   ③ out\ 与 out\scripts\ 下出现两个同名包 → 读错包误判修复未生效（双包陷阱）；
- *   ④ preset 目录漏传/反编译失败 → speakers/contacts 静默为空（cg_npc 组名退回「CG 133」）。
+ *   ④ preset 目录漏传/反编译失败 → speakers/contacts 静默为空（cg_npc 组名退回「CG 133」）；
+ *   ⑤ fs.rmSync({recursive,force}) 在本机对部分目录**静默失败**（不抛异常但目录原样保留），
+ *     「全清重建」形同虚设 → 用 rmDirSafe 手动递归删 + 删后断言。
  * 本脚本用 node 子进程串起全部步骤，每步机器验收，任何一步不合格立即退出非零码。
  *
  * 用法（在仓库根目录）：
@@ -18,7 +20,7 @@
  * 红线：产物只落 verify-tmp\pkg-* 与 --deploy 指定目录，绝不写 public/（数据不入库，见 .gitignore）。
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -40,6 +42,22 @@ const step = (n, msg) => console.log(`\n[步骤 ${n}] ${msg}`)
 const die = (msg) => {
   console.error(`\n✗ 流水线中止：${msg}`)
   process.exit(1)
+}
+// rmSync 在本机 Windows 上对部分目录会**静默失败**（不抛异常但目录原样保留，
+// 2026-10-27 实测 config-full/pkg-v4c 都复现）——「全清重建」必须用手动递归删，
+// 并在删后断言；否则重建步骤会把旧文件当「已存在」跳过（双包/漏并的老根因）。
+function rmDirSafe(dir) {
+  if (!existsSync(dir)) return
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) walk(p)
+      else unlinkSync(p)
+    }
+    rmdirSync(d)
+  }
+  walk(dir)
+  if (existsSync(dir)) die(`目录删除后仍存在（rmSync 静默失败类问题）：${dir}`)
 }
 function run(cmd, args, { cwd = ROOT, what } = {}) {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', windowsHide: true })
@@ -85,10 +103,72 @@ for (const d of [CONFIG, PRESET, BIN, LANG]) {
 const configCount = readdirSync(CONFIG).filter((f) => f.endsWith('.lua')).length
 console.log(`config ${configCount} 个剧本 / preset ${readdirSync(PRESET).filter((f) => f.endsWith('.lua')).length} 个 / bin ${readdirSync(BIN).length} 张表`)
 
-// ---------- 步骤 2：LuaS → 标准 5.3 重编码 ----------
+// ---------- 步骤 2：hash 文件名还原 ----------
+// 新版把一部分 lua 改成 16 位 hex 文件名放在 lua2 包根（HashName.lst 没收录它们，
+// 解包脚本还原不出名字）。这些文件本身是标准 LuaS 字节码，头部的 source 调试串
+// （@G:\novabuild\...\Config\XX.lua）就是原始路径——按它还原到 lua2-named 树。
+// 2026-10-27 实测：1367 个 hash lua 解出 1363 个（4 个无 source），其中 418 个是
+// 剧本 config（含主线 STm04-09 全部章节）——不还原它们主线就只有 00-03 章。
+function restoreHashNames() {
+  step(2, 'hash 文件名还原（LuaS source 串 → lua2-named）')
+  const NAMED = join(VT, 'lua2-named')
+  rmDirSafe(NAMED)
+  const hashes = readdirSync(LUA2).filter((f) => /^[0-9a-f]{16}\.lua$/i.test(f))
+  if (hashes.length === 0) {
+    console.log('无 hash 命名 lua，跳过')
+    return 0
+  }
+  let ok = 0
+  const noSource = []
+  for (const h of hashes) {
+    const buf = readFileSync(join(LUA2, h))
+    if (buf.subarray(0, 4).toString('latin1') !== '\x1bLua' || buf[4] !== 0x53) {
+      noSource.push(h); continue
+    }
+    // 主 proto 的 source 字符串：p33=主闭包 nupvalues，p34=1 字节长度前缀（含尾 \0）
+    const srcLen = buf[34]
+    if (!srcLen) { noSource.push(h); continue }
+    const src = buf.subarray(35, 35 + srcLen - 1).toString('latin1') // 去尾部 \0
+    const m = /Config\\([^\\]+\.lua)$/i.exec(src)
+    if (!m) { noSource.push(h); continue }
+    const dest = join(NAMED, 'Game', 'UI', 'Avg', '_cn', 'Config', m[1])
+    mkdirSync(join(NAMED, 'Game', 'UI', 'Avg', '_cn', 'Config'), { recursive: true })
+    copyFileSync(join(LUA2, h), dest)
+    ok++
+  }
+  console.log(`hash 还原：${ok}/${hashes.length}（无 source 或非 config：${noSource.length}）`)
+  if (ok === 0 && hashes.length > 0) die('hash lua 一个都没还原成（LuaS source 解析失效？）')
+  return ok
+}
+const hashRestored = restoreHashNames()
+
+// ---------- 步骤 3：合并 config 全集（命名 + hash 还原）并去重 ----------
+const CONFIG_FULL = join(VT, 'config-full')
+step(3, `合并 config 全集 → verify-tmp\\config-full`)
+rmDirSafe(CONFIG_FULL)
+mkdirSync(CONFIG_FULL, { recursive: true })
+for (const f of readdirSync(CONFIG).filter((f) => f.endsWith('.lua'))) {
+  writeFileSync(join(CONFIG_FULL, f), readFileSync(join(CONFIG, f)))
+}
+let merged = 0
+if (hashRestored > 0) {
+  const namedCfg = join(VT, 'lua2-named', 'Game', 'UI', 'Avg', '_cn', 'Config')
+  for (const f of readdirSync(namedCfg).filter((f) => f.endsWith('.lua'))) {
+    // 命名 config 与 hash 还原名理论上零重叠（实测 208 + 418 = 626）；重叠时保留命名版
+    if (!existsSync(join(CONFIG_FULL, f))) {
+      copyFileSync(join(namedCfg, f), join(CONFIG_FULL, f))
+      merged++
+    }
+  }
+}
+const fullCount = readdirSync(CONFIG_FULL).filter((f) => f.endsWith('.lua')).length
+console.log(`config 全集：${fullCount} 个（命名 ${configCount} + hash 还原并入 ${merged}）`)
+if (fullCount !== configCount + merged) die(`config 全集数量异常：${fullCount} ≠ ${configCount} + ${merged}`)
+
+// ---------- 步骤 4：LuaS → 标准 5.3 重编码 ----------
 function reencodeDir(inDir, outDir, tag) {
-  step(2, `重编码 ${tag}（LuaS 变体 → 标准 5.3 chunk）`)
-  rmSync(outDir, { recursive: true, force: true })
+  step(4, `重编码 ${tag}（LuaS 变体 → 标准 5.3 chunk）`)
+  rmDirSafe(outDir)
   mkdirSync(outDir, { recursive: true })
   const out = run('node', [join(VT, '_luas-reencode.cjs'), inDir, outDir], { what: 'reencode' })
   const m = /ok:\s*(\d+)\s+fail:\s*(\d+)/.exec(out)
@@ -97,13 +177,13 @@ function reencodeDir(inDir, outDir, tag) {
   if (Number(fail) !== 0) die(`${tag} 重编码失败 ${fail} 个：\n${out.slice(0, 1500)}`)
   console.log(`${tag}: ${ok} ok / 0 fail`)
 }
-reencodeDir(CONFIG, join(VT, 'classes2'), 'config')
+reencodeDir(CONFIG_FULL, join(VT, 'classes2'), 'config')
 reencodeDir(PRESET, join(VT, 'classes-preset2'), 'preset')
 
-// ---------- 步骤 3：unluac 反编译（Node 写文件，天然无 BOM） ----------
+// ---------- 步骤 5：unluac 反编译（Node 写文件，天然无 BOM） ----------
 function decompileDir(classesDir, outDir, tag) {
-  step(3, `unluac 反编译 ${tag}`)
-  rmSync(outDir, { recursive: true, force: true })
+  step(5, `unluac 反编译 ${tag}`)
+  rmDirSafe(outDir)
   mkdirSync(outDir, { recursive: true })
   const classes = readdirSync(classesDir).filter((f) => f.endsWith('.class'))
   if (classes.length === 0) die(`${classesDir} 没有 .class`)
@@ -128,13 +208,13 @@ function decompileDir(classesDir, outDir, tag) {
 decompileDir(join(VT, 'classes2'), join(VT, 'decompiled2'), 'config')
 decompileDir(join(VT, 'classes-preset2'), join(VT, 'decompiled-preset2'), 'preset')
 
-// ---------- 步骤 4：构建数据包（tsx 单进程，无 tsc 中间产物） ----------
-step(4, '构建数据包')
-rmSync(OUT, { recursive: true, force: true }) // 杜绝双包：每次全清重建
+// ---------- 步骤 6：构建数据包（tsx 单进程，无 tsc 中间产物） ----------
+step(6, '构建数据包')
+rmDirSafe(OUT) // 杜绝双包：每次全清重建（rmSync 会静默失败）
 run('node', [
   TSX,
   join(ROOT, 'scripts', 'build-data-package.ts'),
-  '--lua', CONFIG,
+  '--lua', CONFIG_FULL,
   '--decompiled', join(VT, 'decompiled2'),
   '--data', BIN,
   '--lang', LANG,
@@ -142,8 +222,8 @@ run('node', [
   '--out', OUT,
 ], { what: 'build-data-package' })
 
-// ---------- 步骤 5：机器验收 ----------
-step(5, '验收数据包')
+// ---------- 步骤 7：机器验收 ----------
+step(7, '验收数据包')
 const readJson = (p) => JSON.parse(readFileSync(join(OUT, p), 'utf8'))
 const manifest = readJson('manifest.json')
 const needCaps = ['stories', 'phone', 'speakers', 'contacts', 'sexWords', 'search']
@@ -179,13 +259,13 @@ if (diagCount !== 0) die(`diagnostics 非零：${diagCount} 条`)
 console.log(`\n✓ 流水线完成：${OUT}`)
 console.log('  （红线自查：产物不在 public/ 下，不入库）')
 
-// ---------- 步骤 6（可选）：部署到 serve:data 根 ----------
+// ---------- 步骤 8（可选）：部署到 serve:data 根 ----------
 // 页面（BUILTIN_SOURCES demo-local → http://localhost:4174）吃的是
 // scripts/serve-data.mjs 服务的 story-data 目录，不是 verify-tmp 里的包——
 // 不部署页面就永远是旧数据（2026-10-27 用户「怎么没变」的根因）。
 const DEPLOY = flag('deploy') ? resolve(opt('deploy', join(ROOT, '..', 'story-data'))) : null
 if (DEPLOY) {
-  step(6, `部署到 ${DEPLOY}`)
+  step(8, `部署到 ${DEPLOY}`)
   if (resolve(DEPLOY) === resolve(OUT)) die('部署目录与输出目录相同，跳过自我覆盖')
   if (resolve(DEPLOY).endsWith('public') || resolve(DEPLOY).startsWith(join(ROOT, 'public'))) {
     die('红线：禁止部署进 public/（数据不入库）')
@@ -193,16 +273,28 @@ if (DEPLOY) {
   if (!existsSync(DEPLOY)) {
     console.warn(`⚠ ${DEPLOY} 不是既有数据目录（正常应为 <工作目录>\\story-data）`)
   }
-  // node 的 fs.cpSync 在本机对已存在目标文件抛 "Error: , The operation completed
-  // successfully. '\\?\...'"（errno=0 假错误，甚至带进程崩溃 0xC0000409）——不用它，
-  // 直接走 node:child_process 调 PowerShell Copy-Item（2026-10-27 部署步骤踩坑）。
-  // 全清重建：Copy-Item 只增不删，旧版本的孤儿文件（如 10.14 留下的 388 个
-  // 已废弃剧本 json）会残留在 stories/ 里，制造「数据缺一大半」的假象
-  // （2026-10-27 用户 m03308 的根因）。先删掉全部产物子目录再复制。
-  const dq = DEPLOY.replace(/'/g, "''")
-  const fresh = `Remove-Item -Recurse -Force -LiteralPath '${dq}\\catalog','${dq}\\stories','${dq}\\text','${dq}\\search' -ErrorAction SilentlyContinue; ` +
-    `Copy-Item -Recurse -Force -LiteralPath '${OUT.replace(/'/g, "''")}\\*' -Destination '${dq}'`
-  run('powershell', ['-NoProfile', '-Command', fresh], { what: '全清重建部署' })
+  // 不用 shell 拷贝：① fs.cpSync 在本机对已存在目标抛 errno=0 假错误；② PowerShell
+  // Copy-Item -LiteralPath 不展开通配符（'...\*' 字面量不存在→静默无操作），且 cmdlet
+  // 错误不设非零退出码，run() 拦不住（2026-10-27 部署步 ENOENT 的根因）。
+  // 直接 node 递归复制：unlink 目标同名文件后 copyFileSync，天然全清无孤儿。
+  // 全清重建：只增不删的复制会残留旧版孤儿文件（如 10.14 的 388 个已废弃剧本 json），
+  // 制造「数据缺一大半」假象（2026-10-27 用户 m03308 的根因）。
+  const copyOver = (src, dest) => {
+    mkdirSync(dest, { recursive: true })
+    for (const e of readdirSync(src, { withFileTypes: true })) {
+      const s = join(src, e.name), d = join(dest, e.name)
+      if (e.isDirectory()) copyOver(s, d)
+      else {
+        if (existsSync(d)) unlinkSync(d)
+        copyFileSync(s, d)
+      }
+    }
+  }
+  for (const sub of ['catalog', 'stories', 'text', 'search']) {
+    const d = join(DEPLOY, sub)
+    if (existsSync(d)) rmDirSafe(d)
+  }
+  copyOver(OUT, DEPLOY)
   // 验收：index 引用的每个剧本文件都必须在磁盘上（防孤儿/缺失双向出错）
   const idx = JSON.parse(readFileSync(join(DEPLOY, 'stories', 'index.json'), 'utf8')).stories
   const files = new Set(readdirSync(join(DEPLOY, 'stories')))

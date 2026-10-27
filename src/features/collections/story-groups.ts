@@ -416,14 +416,15 @@ function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): Sto
     const numericId = owner.replace(/^npc/, '')
     const isNpc = owner !== numericId
     // NPC 杂谈（cg_npcNNN）的说话人前缀是 avg3_（AvgCharacter.lua 里 avg3_133=波西亚），
-    // 旅人 CG（cg_NNN）的联系人/说话人走 avg1_。查找顺序：联系人 → avg3_（NPC）→ avg1_（旅人）→ 纯数字。
+    // 旅人 CG（cg_NNN）的联系人/说话人走 avg1_。注意两套编号空间是撞号的：
+    // contacts/speakers 的 133=夏花（avg1_133，花令旅团联系人）与 cg_npc133 的
+    // avg3_133=波西亚不是同一人，所以 NPC 档绝不查 contacts / avg1_。
     const npcName = input.speakerNames[`avg3_${numericId}`]
-    const ownerName =
-      input.contactById[numericId]?.name ??
-      (isNpc ? npcName : undefined) ??
-      input.speakerNames[`avg1_${numericId}`] ??
-      npcName ??
-      input.speakerNames[numericId]
+    const ownerName = isNpc
+      ? npcName
+      : (input.contactById[numericId]?.name ??
+        input.speakerNames[`avg1_${numericId}`] ??
+        input.speakerNames[numericId])
     const multi = list.length > 1
     const title = base !== '' ? base : (ownerName ?? `CG ${numericId}`)
     // 副标只在「档名不是角色名本身」时补角色名，避免 `琥珀 / 琥珀` 这种同字重复

@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "build:data": "tsx scripts/build-data-package.ts",
+    "pipeline": "node scripts/build-pipeline.mjs",
     "serve:data": "node scripts/serve-data.mjs"
   },
   "dependencies": {

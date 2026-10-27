@@ -258,7 +258,15 @@ function buildCollections(refs) {
     for (const ref of list) {
       const gid =
         kind === 'mainline'
-          ? (/^stm(\d{2})/i.exec(ref.id) ? /^stm(\d{2})/i.exec(ref.id)[1] : ref.category === 'special' ? 'sp' : '00')
+          ? // 章号 = `stm` 后**恰好两位**数字（stm01…stm09）。STm10001_* 这类是
+            // 特别篇（story.bytes 里 f3=11 → StoryChapter.11「特别篇」），若按
+            // \d{2} 宽松匹配会把 10001 抓成章「10」，凭空多出一个第 10 章卡
+            // （2026-10-27 用户发现主线 12 张章卡的原因）。
+            /^stm(\d{2})(?!\d)/i.exec(ref.id)
+            ? /^stm(\d{2})(?!\d)/i.exec(ref.id)![1]
+            : ref.category === 'special' || /^stm/i.test(ref.id)
+              ? 'sp'
+              : '00'
           : kind === 'character'
             ? (ref.ownerId ?? 'other')
             : 'all'

@@ -252,5 +252,12 @@ export function keyOfCollection(kind: CollectionKind): CollectionKey | null {
  */
 export function claimsStory(meta: CollectionMeta, id: string): boolean {
   if (meta.idPrefix === undefined) return false
-  return meta.idPrefix.some((p) => (typeof p === 'string' ? id.startsWith(p) : p.test(id)))
+  // 游戏包里同一前缀有两种大小写形态（新版 hash 还原出的剧本是 `STsp_07_01`，
+  // 命名目录里是 `stsp_01_01`；`cg`/`stm` 同理），前缀判定必须大小写不敏感，
+  // 否则大写形态的篇目认领失败、错留进主线目录组（2026-10-27「主线剧情-主线
+  // 剧情」卡的根因：37 篇 STsp 留在 sp 组，回退出无意义的「主线剧情」标题）。
+  const lower = id.toLowerCase()
+  return meta.idPrefix.some((p) =>
+    typeof p === 'string' ? lower.startsWith(p.toLowerCase()) : p.test(id),
+  )
 }

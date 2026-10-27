@@ -592,9 +592,13 @@ function mainlineSet(group: DirGroup, input: BuildInput): StorySet {
   const chap = chapterId !== undefined ? input.chapterById[chapterId] : undefined
   // 章横幅：目录组 id 是补零的章号（`00`），线路图里的 chapter 字段从 1 起，键在 hook 里已对齐成补零形式
   const banner = numbered ? input.mainlineBannerByChapter?.[group.id] : undefined
+  // 非章号组（`sp` 特殊篇）：旧数据是主线特殊篇章，标题不能再用「主线剧情」——
+  // 卡头本身就有分类名，同词拼接只会出现「主线剧情-主线剧情」这种无信息标题
+  // （2026-10-27 用户指出的就是它）。特殊篇之间没有公共章名，直接用「特殊篇」。
+  const spTitle = '特殊篇'
   return {
     key: group.id,
-    title: chap?.title ?? (numbered ? `第 ${Number(group.id) + 1} 章` : '主线剧情'),
+    title: chap?.title ?? (numbered ? `第 ${Number(group.id) + 1} 章` : spTitle),
     subtitle: chap?.subtitle,
     banner,
     items: group.refs.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),

@@ -329,9 +329,12 @@ function decodeStoryTable(dataDir) {
   }
   const { version, rows } = parseTableBytes(readFileSync(path), 'story.bytes')
   const recs = rows.map(({ key, fields }, i) => {
-    const rec = { parents: [] }
+    // parents 双列并存：旧表 f15=repeated 父脚本；2026-10-21 新表移位到 f14（见 buildMainlineTopo 注释）。
+    // 两者都收，buildMainlineTopo 按 schema 选用。
+    const rec = { parents: [], parents14: [] }
     for (const { f, w, v } of fields) {
       if (f === 15) rec.parents.push(w === 2 ? v.toString('utf8') : String(v))
+      else if (f === 14) rec.parents14.push(w === 2 ? v.toString('utf8') : String(v))
       else if (rec[f] === undefined) rec[f] = w === 2 ? v.toString('utf8') : v
     }
     if (rec[1] !== key) diagnostics0.push({ level: 'warn', code: 'STORY_KEY_MISMATCH', message: `story.bytes 行 ${i}: key=${key} 但 field1=${rec[1]}` })
@@ -419,6 +422,9 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
   const F = NEW_SCHEMA
     ? { chap: 3, code: 4, title: 5, col: 8, branch: 9, battle: 10 }
     : { chap: 4, code: 5, title: 6, col: 9, branch: 10, battle: 11 }
+  // parents 列同步移位：旧表 f15=repeated 父脚本；新表 f14（实测 STm01_02 f14=STm01_01、BAm01_05 f14=STm01_05、
+  // 分支行 f9=IsBranch 照旧）。新表把 f14 回填到 r.parents，后续 depth/lane/edges 逻辑不用动。
+  if (NEW_SCHEMA) for (const r of rows) r.parents = r.parents14 ?? []
   // 选章卡竖版章节图（storychapter.bytes f8=Icon/MapChapter/chapter_stage_XX）→ 取末段名，
   // 从 api.ennead.cc/stella/assets/<名>.png 加载（文件名保留原大小写，如 chapter_stage_SP1）
   const chapterImage = new Map()

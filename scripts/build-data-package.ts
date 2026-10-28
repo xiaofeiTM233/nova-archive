@@ -312,9 +312,12 @@ function findTableFile(dataDir, name) {
 
 /**
  * 解码 Story 配置表（story.bytes）。
- * 行字段（field 号即游戏表列，实测对齐）：f1=Id, f2=StoryId(脚本名), f3=时间映射键(字符串, 仅部分章),
- * f4=Chapter, f5=Index(语言键), f6=Title(语言键), f10=IsBranch, f11=IsBattle,
- * f15=ParentStoryId(repeated, 指向表内脚本名)。
+ * 行字段（field 号即游戏表列；**2026-10-21 新版删了旧 f3「时间映射键」列，f4 起整体左移一位**，
+ * 消费侧用 NEW_SCHEMA（f3 是否数字）自适应取列，字段映射见 buildMainlineTopo 的 F）：
+ *   旧版：f1=Id, f2=StoryId(脚本名), f3=时间映射键(字符串,仅部分章), f4=Chapter, f5=Code键(Story.N.4),
+ *         f6=Title键(Story.N.1), f9=列组名(C0x_xx), f10=IsBranch, f11=IsBattle, f15=ParentStoryId(repeated)。
+ *   新版：f1=Id, f2=StoryId, f3=Chapter, f4=Code键, f5=Title键, f6=Desc键(Story.N.2), f8=列组名,
+ *         f9=IsBranch, f10=IsBattle, f11=重复挑战类标志(5 个 BAm，未用), f14=关联脚本, f15=ParentStoryId(repeated)。
  * 返回按表行序的行数组（rec 按 field 号取值 + row 序号）。
  */
 function decodeStoryTable(dataDir) {
@@ -401,7 +404,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
   // 该行的时间键：仅当 f3 存在、与行 Id 同章段且 ts 行存在时才采信（ch10 的 B/C 线映射语义）；
   // 其余章的 f3 语义不同（可能指向别章 ts 行），一律用行 Id
   const tsIdOf = (r) => {
-    if (r[3] !== undefined) {
+    if (NEW_SCHEMA === false && r[3] !== undefined) {
       const id = Number(r[1])
       const f3 = Number(r[3])
       if (!Number.isNaN(f3) && Math.floor(f3 / 100) === Math.floor(id / 100) && tsOf(r[3]) !== undefined) return r[3]
@@ -410,6 +413,12 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
   }
   const rows = decodeStoryTable(dataDir)
   if (rows === null || rows.length === 0) return null
+  // 双 schema 自适应：2026-10-21 新版删了旧 f3 时间映射键列，f4 起整体左移一位。
+  // 新表判定 = f3 是数字（章节号）；旧表 f3 是字符串 ts 键。
+  const NEW_SCHEMA = typeof rows[0][3] === 'number'
+  const F = NEW_SCHEMA
+    ? { chap: 3, code: 4, title: 5, col: 8, branch: 9, battle: 10 }
+    : { chap: 4, code: 5, title: 6, col: 9, branch: 10, battle: 11 }
   // 选章卡竖版章节图（storychapter.bytes f8=Icon/MapChapter/chapter_stage_XX）→ 取末段名，
   // 从 api.ennead.cc/stella/assets/<名>.png 加载（文件名保留原大小写，如 chapter_stage_SP1）
   const chapterImage = new Map()
@@ -437,7 +446,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
 
   const scriptToRow = new Map(rows.map((r) => [r[2], r]))
   const byChapter = new Map()
-  for (const r of rows) byChapter.set(r[4], [...(byChapter.get(r[4]) ?? []), r])
+  for (const r of rows) byChapter.set(r[F.chap], [...(byChapter.get(r[F.chap]) ?? []), r])
 
   const refIds = new Set(refs.map((r) => r.id))
   const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((ch) => {
@@ -469,8 +478,8 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       if (laneMemo.has(r[2])) return
       laneMemo.set(r[2], lane)
       const kids = children.get(r[2]) ?? []
-      const lanesKids = kids.filter((k) => (k[10] ?? 0) !== 1)
-      const bes = kids.filter((k) => (k[10] ?? 0) === 1)
+      const lanesKids = kids.filter((k) => (k[F.branch] ?? 0) !== 1)
+      const bes = kids.filter((k) => (k[F.branch] ?? 0) === 1)
       bes.forEach((b) => {
         if (laneMemo.has(b[2]) === false) laneMemo.set(b[2], lane)
       })
@@ -499,19 +508,19 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
     // BT 战斗节点 → bbm 脚本：bbm{显示章}_bt{序号}（显示章：表 1-6 直映，7=6.5 特别篇，8-10 → 07-09）
     const bbmCh = ch <= 6 ? String(ch).padStart(2, '0') : ch === 7 ? '06x5' : String(ch - 1).padStart(2, '0')
     const toNode = (r, depth, lane) => {
-      const code = typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1])
+      const code = typeof story[r[F.code]] === 'string' ? story[r[F.code]] : String(r[1])
       // 关卡介绍：story 表该键同组 .2 字段（一句话简介，如「这是一朵终将燃起的火。」）
-      const base = typeof r[5] === 'string' ? r[5].replace(/\.\d+$/, '') : ''
+      const base = typeof r[F.code] === 'string' ? r[F.code].replace(/\.\d+$/, '') : ''
       const desc = base !== '' && typeof story[base + '.2'] === 'string' ? story[base + '.2'] : undefined
       const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
       let storyId = sid !== undefined && refIds.has(sid) ? sid : undefined
-      if (storyId === undefined && (r[11] ?? 0) === 1) {
+      if (storyId === undefined && (r[F.battle] ?? 0) === 1) {
         // BT 战斗：表内 StoryId 与脚本名不一致，按 bbm{章}_{bt01} 约定回退匹配（BT01 → bt01）
         const bt = code.toLowerCase()
         const cand = bt.startsWith('bt') ? 'bbm' + bbmCh + '_' + bt : undefined
         if (cand !== undefined && refIds.has(cand)) storyId = cand
       }
-      const title = typeof story[r[6]] === 'string' ? story[r[6]] : ''
+      const title = typeof story[r[F.title]] === 'string' ? story[r[F.title]] : ''
       return {
         script: r[2] ?? String(r[1]),
         storyId,
@@ -519,7 +528,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
         title,
         desc,
         banner: chapterBanner.get(ch),
-        kind: (r[11] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
+        kind: (r[F.battle] ?? 0) === 1 ? 'battle' : title.startsWith('追忆') ? 'memory' : 'story',
         // 展示时间 = 节点自己的实际时间（own ts 行优先）；只有自己没有时才借用 f3 映射的排序时间
         time: tsOf(tsIdOf(r)) ?? (sid !== undefined ? sceneHeads.get(sid) : undefined),
         depth: depth ?? 0,
@@ -538,7 +547,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       // 车道 = 列内按关卡编号（code）排序后居中——「A 上、B 中、C 下」由上到下；
       // 排序键：数字前缀数值序（01A < 02A < 12），纯数字在前，字母战斗卡（BT01）在后，script 兜底
       const codeOf = new Map<string, string>()
-      for (const r of rows) if (r[2] !== undefined) codeOf.set(r[2], typeof story[r[5]] === 'string' ? story[r[5]] : String(r[1]))
+      for (const r of rows) if (r[2] !== undefined) codeOf.set(r[2], typeof story[r[F.code]] === 'string' ? story[r[F.code]] : String(r[1]))
       const codeSortKey = (script: string) => {
         const code = codeOf.get(script) ?? script
         const m = /^\d+/.exec(code)
@@ -759,7 +768,7 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
     const colSeq = (() => {
       const m = new Map()
       const keyOf = (r) => r[2] ?? String(r[1])
-      const colKeyOf = (r) => (typeof r[9] === 'string' && r[9] !== '' ? r[9].replace(/_[a-z]$/, '') : '\u2605' + keyOf(r))
+      const colKeyOf = (r) => (typeof r[F.col] === 'string' && r[F.col] !== '' ? r[F.col].replace(/_[a-z]$/, '') : '\u2605' + keyOf(r))
       const timeOf = (r) => tsOf(tsIdOf(r)) ?? (r[2] !== undefined ? sceneHeads.get(r[2].toLowerCase()) : undefined)
       const groups = new Map()
       for (const r of nonBe) {

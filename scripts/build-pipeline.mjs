@@ -32,7 +32,8 @@ const argv = process.argv.slice(2)
 const flag = (name) => argv.includes(`--${name}`)
 const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`)
-  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
+  // 下一个 token 以 -- 开头说明是另一个旗标，不是本项的值（如 `--deploy --no-unpack`）
+  return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback
 }
 const OUT = resolve(opt('out', join(VT, 'pkg-full')))
 const DO_UNPACK = !flag('no-unpack')

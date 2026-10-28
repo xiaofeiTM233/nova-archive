@@ -284,7 +284,10 @@ const PREFIX_KEYS: Array<[string, CollectionKey]> = [
 ]
 
 function keyByPrefix(id: string): CollectionKey | null {
-  for (const [p, key] of PREFIX_KEYS) if (id.startsWith(p)) return key
+  // /i 同款理由：大写开头的大写 hash 还原 id（CG_110_01 / DP_single04 / BBm04_BT01）
+  // 也要能兜到分类，前缀表全是小写，统一小写比较。
+  const lower = id.toLowerCase()
+  for (const [p, key] of PREFIX_KEYS) if (lower.startsWith(p)) return key
   return null
 }
 
@@ -379,13 +382,16 @@ function groupPerStory(refs: GroupingStoryRef[], unit: string, suffix: string): 
  * `avg3_`（`avg3_133` → 波西亚，见 AvgCharacter.lua），旅人 CG 走 `avg1_`（`avg1_103` → 琥珀）；
  * 还原不到就用「CG 133」兜底，绝不编造名字。
  */
-const CG_PREFIX_OWNED = /^cg_(?!disc|npc)(\d+)_/
+// 三个 CG 族前缀一律 /i：hash 还原出来的第二批脚本是「CG_npc133_02」「CG_110_01」
+// 这类大写开头形态，与旧的小写 cg_npc133_01 / cg_103_01 是同一族同一位所有者，
+// 大小写敏感会把同一人的篇目裂成两张卡（2026-10-28 用户实测 cg-npc 每话拆开）。
+const CG_PREFIX_OWNED = /^cg_(?!disc|npc)(\d+)_/i
 // NPC 档 id 是 `cg_npc133_01`：id 本身就带 npc 字样，所以 isNpc 不靠捕获组还原，
 // 直接看**被匹配的 id**。mode 上加 name 标记（分组来源分类）最直白——
 // groupCG 按 mode===CG_PREFIX_NPC 判 NPC 档（原来就用 mode===CG_PREFIX_DISC
 // 特判立绘一族），捕获组保持纯数字编号，键仍是 cg_133。
-const CG_PREFIX_NPC = /^cg_npc(\d+)_/
-const CG_PREFIX_DISC = /^cg_disc/
+const CG_PREFIX_NPC = /^cg_npc(\d+)_/i
+const CG_PREFIX_DISC = /^cg_disc/i
 
 function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): StorySet[] {
   if (mode === CG_PREFIX_DISC) {

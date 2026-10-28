@@ -9,9 +9,10 @@
  * | `stsp_{set}_{n}` | `banner_StorySet_{set}`    | `stsp_11_02` → `banner_StorySet_11` |
  * | `cg_disc{id}`    | `outfit_{id}_d`            | `cg_disc4004` → `outfit_4004_d` |
  *
- * `cg_npc{owner}_{n}`（NPC 所有者）同属 `cg_{owner}_{n}` 一族，但**只放行实测有素材的**所有者：
- * `133` 有 `ep_character_13301/13302`；`172/173/174` 实测 404（NPC 路人 CG 不单独出图）。
- * 与其猜前缀让用户看到破图，不如把这些留在「无预览」。
+ * `cg_npc{owner}_{n}`（NPC 所有者）同属 `cg_{owner}_{n}` 一族，但**不做预览**：
+ * ennead 素材库没有 NPC 剧情 CG（`ep_npc_*`/`npc_2d_*` 等候选名全部 404，2026-10-28 实测）；
+ * 编号还会撞车——`ep_character_13301/13302` 属于旅人夏花（角色编号 133，`cg_133`「风中密语」），
+ * 给 `cg_npc133`（NPC 波西亚）用会显示夏花的图。宁可无预览，不放错图。
  *
  * 三族都按**篇目 id 推导**、不读正文：卡片墙是纯函数分组（`story-groups.ts`），
  * 预览图也不该为了一次 hover 去打开篇目。
@@ -26,12 +27,6 @@ const CG_NPC_RE = /^cg_npc(\d+)_(\d+)$/
 const CG_STANDEE_RE = /^cg_disc(\d+)$/
 const NOVA_SET_RE = /^stsp_(\d+)_\d+$/
 
-/**
- * 实测在 ennead 素材库里有 `ep_character_NNNnn` 的 NPC 所有者。
- * 新增时请先 HEAD 一把 `https://api.ennead.cc/stella/assets/ep_character_{owner}{nn}.png` 再往这里加。
- */
-const NPC_OWNERS_WITH_EP: ReadonlySet<string> = new Set(['133'])
-
 /** 篇目 id → ennead 素材 friendlyName；不认识的前缀返回 `null`。 */
 export function previewAssetName(storyId: string): string | null {
   const cg = CG_CHARACTER_RE.exec(storyId)
@@ -43,8 +38,8 @@ export function previewAssetName(storyId: string): string | null {
 
   const npc = CG_NPC_RE.exec(storyId)
   if (npc !== null) {
-    const [, owner, part] = npc
-    return NPC_OWNERS_WITH_EP.has(owner) ? `ep_character_${owner}${part}` : null
+    // NPC 剧情 CG 素材不在 ennead（候选名全 404）；旅人同号素材是另一个角色（133=夏花），不能借用。
+    return null
   }
 
   const standee = CG_STANDEE_RE.exec(storyId)

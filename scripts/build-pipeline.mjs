@@ -212,7 +212,10 @@ decompileDir(join(VT, 'classes-preset2'), join(VT, 'decompiled-preset2'), 'prese
 // ---------- 步骤 6：构建数据包（tsx 单进程，无 tsc 中间产物） ----------
 step(6, '构建数据包')
 rmDirSafe(OUT) // 杜绝双包：每次全清重建（rmSync 会静默失败）
-run('node', [
+// 官方布局文件在仓库外的父目录（游戏衍生数据不入库）：有了它线路图用官方列位/车道，
+// 缺了回退推算布局（位置/时间胶囊/连线走向都会和官方观感不同）
+const LAYOUT = join(ROOT, '..', 'mainline-layout.json')
+const buildArgs = [
   TSX,
   join(ROOT, 'scripts', 'build-data-package.ts'),
   '--lua', CONFIG_FULL,
@@ -221,7 +224,10 @@ run('node', [
   '--lang', LANG,
   '--preset', join(VT, 'decompiled-preset2'),
   '--out', OUT,
-], { what: 'build-data-package' })
+]
+if (existsSync(LAYOUT)) buildArgs.push('--layout', LAYOUT)
+else console.log(`  ⚠ 未找到 ${LAYOUT}，主线线路图将使用推算布局`)
+run('node', buildArgs, { what: 'build-data-package' })
 
 // ---------- 步骤 7：机器验收 ----------
 step(7, '验收数据包')

@@ -454,7 +454,9 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
   const byChapter = new Map()
   for (const r of rows) byChapter.set(r[F.chap], [...(byChapter.get(r[F.chap]) ?? []), r])
 
-  const refIds = new Set(refs.map((r) => r.id))
+  // 篇目 id 大小写不敏感匹配：hash 还原的第二批剧本 id 是大写原样（STm04_01/STsp_07_01），
+  // 早期命名批是小写（stm01_01）——查存在性用小写键，取值回真实 id（阅读路由按包内 id 精确取文）
+  const refIdByLower = new Map(refs.map((r) => [r.id.toLowerCase(), r.id]))
   const chapters = [...byChapter.keys()].sort((a, b) => a - b).map((ch) => {
     const list = byChapter.get(ch)
     const children = new Map()
@@ -519,12 +521,12 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       const base = typeof r[F.code] === 'string' ? r[F.code].replace(/\.\d+$/, '') : ''
       const desc = base !== '' && typeof story[base + '.2'] === 'string' ? story[base + '.2'] : undefined
       const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
-      let storyId = sid !== undefined && refIds.has(sid) ? sid : undefined
+      let storyId = sid !== undefined ? refIdByLower.get(sid) : undefined
       if (storyId === undefined && (r[F.battle] ?? 0) === 1) {
         // BT 战斗：表内 StoryId 与脚本名不一致，按 bbm{章}_{bt01} 约定回退匹配（BT01 → bt01）
         const bt = code.toLowerCase()
         const cand = bt.startsWith('bt') ? 'bbm' + bbmCh + '_' + bt : undefined
-        if (cand !== undefined && refIds.has(cand)) storyId = cand
+        if (cand !== undefined && refIdByLower.has(cand)) storyId = refIdByLower.get(cand)
       }
       const title = typeof story[r[F.title]] === 'string' ? story[r[F.title]] : ''
       return {

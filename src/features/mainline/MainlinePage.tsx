@@ -93,9 +93,7 @@ export function MainlinePage() {
                     no={posterNo(c)}
                     chapter={c.label}
                     title={c.name !== '' ? c.name : '—'}
-                    subtitle={
-                      c.nodes.length + ' 节点 · ' + c.nodes.filter((n) => n.storyId !== undefined).length + ' 已收录'
-                    }
+                    subtitle={c.nodes.length + ' 节点'}
                     imageUrl={c.image !== undefined ? enneadAssetUrl(c.image) : null}
                     onClick={() => setChapter(i)}
                     selected={i === activeIdx}
@@ -121,8 +119,7 @@ export function MainlinePage() {
                 </h2>
                 {activeCh.era !== '' && <span className="text-xs text-ss-ink-faint">{activeCh.era}</span>}
                 <span className="ml-auto text-xs text-ss-ink-faint">
-                  {activeCh.nodes.length} 节点 · {activeCh.nodes.filter((n) => n.storyId !== undefined).length} 已收录 ·{' '}
-                  {activeCh.nodes.filter((n) => n.kind === 'battle').length} 战斗
+                  {activeCh.nodes.length} 节点 · {activeCh.nodes.filter((n) => n.kind === 'battle').length} 战斗
                 </span>
               </div>
               <CodeJumpRow ch={activeCh} onOpen={open} />

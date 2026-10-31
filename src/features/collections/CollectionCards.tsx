@@ -7,6 +7,8 @@ import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/comp
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { StoryTooltip } from '@/core/ui/primitives/story-tooltip'
 import { AssetImage } from '@/core/ui/primitives/asset-image'
+import { StoryPoster } from '@/core/ui/primitives/story-card'
+import { enneadAssetUrl } from '@/core/assets/cdn'
 
 import type { CollectionGroups, StorySet, StorySetItem } from './story-groups'
 import type { MainlineNodeInfo } from '@/features/library/useLibrary'
@@ -147,15 +149,24 @@ function MasonryGrid(props: {
     return buckets
   }, [props.sets, cols, heights])
 
-  const renderCard = (set: StorySet): React.ReactElement => (
-    <StorySetCard
-      key={set.key}
-      set={set}
-      accent={props.accent}
-      hoverById={props.hoverById}
-      data-masonry-card={set.key}
-    />
-  )
+  const renderCard = (set: StorySet): React.ReactElement =>
+    set.banner !== undefined ? (
+      <PosterListCard
+        key={set.key}
+        set={set}
+        accent={props.accent}
+        hoverById={props.hoverById}
+        data-masonry-card={set.key}
+      />
+    ) : (
+      <StorySetCard
+        key={set.key}
+        set={set}
+        accent={props.accent}
+        hoverById={props.hoverById}
+        data-masonry-card={set.key}
+      />
+    )
 
   if (cols === 1) {
     return (
@@ -180,6 +191,105 @@ function MasonryGrid(props: {
 
 /** 卡片之间的纵向间距（`gap-4`），分列估高用 */
 const CARD_GAP = 16
+
+/** 海报列表卡的固定高度（`h-72`）：海报栏按 2/5 宽的竖版画幅恰好铺满 */
+const POSTER_CARD_H = 'h-72'
+
+/**
+ * 海报 + 关卡列表的横向卡（固定高度，可进瀑布流）。
+ *
+ * 左 2/5 是**纯展示海报**（`StoryPoster`，游戏选章同款视觉：编号星饰 + 章号白条 +
+ * 章名深蓝条；点击整块海报进该组第一篇——不是选章控件，不给选中态），
+ * 右 3/5 是可滚动的关卡列表（复用 `StoryRow`，hover 浮层照常）。
+ *
+ * 只在组带横幅素材时启用（诺瓦异闻 / 主线各章）；无横幅的组走 `StorySetCard` 纵排卡。
+ * 固定高度对瀑布流是白送的：`ResizeObserver` 量到的 `offsetHeight` 恒定，分列估高零抖动。
+ */
+function PosterListCard(props: {
+  set: StorySet
+  accent: string
+  hoverById: Readonly<Record<string, MainlineNodeInfo>>
+  'data-masonry-card'?: string
+}) {
+  const { set, accent } = props
+  const numbered = /^\d+$/.test(set.key)
+  // 主线组键是补零章号（`00`=第 1 章）→ 海报编号用 1 起的两位数；诺瓦组键 `stsp_07` → 编号直接用 `#07`
+  const no = numbered ? String(Number(set.key) + 1).padStart(2, '0') : set.title
+  const chapter = numbered ? set.title : ''
+  const title = set.subtitle ?? set.title
+  const first = set.items[0]
+  const single = set.items.length === 1
+
+  return (
+    <Card
+      data-masonry-card={props['data-masonry-card']}
+      className={cn('flex overflow-hidden bg-ss-card transition-shadow hover:shadow-pop', POSTER_CARD_H)}
+    >
+      {/* 左 2/5：海报。渐变底兜住 contain 留白；有首篇才可点（链接进第一篇） */}
+      <div className="relative w-2/5 shrink-0 bg-gradient-to-b from-ss-deep-2 to-ss-deep">
+        {first !== undefined ? (
+          <Link
+            to={`/reader?story=${encodeURIComponent(first.id)}`}
+            aria-label={`阅读 ${title}`}
+            className="block size-full"
+          >
+            <StoryPoster
+              no={no}
+              chapter={chapter}
+              title={title}
+              imageUrl={enneadAssetUrl(set.banner ?? '')}
+              fit="cover"
+              className="size-full"
+            />
+          </Link>
+        ) : (
+          <StoryPoster
+            no={no}
+            chapter={chapter}
+            title={title}
+            imageUrl={enneadAssetUrl(set.banner ?? '')}
+            fit="cover"
+            className="size-full"
+          />
+        )}
+      </div>
+
+      {/* 右 3/5：组名条 + 可滚动关卡列表 */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex shrink-0 items-center gap-2 border-b border-ss-set-head-edge bg-ss-set-head py-2 pl-3.5 pr-2">
+          <span
+            className="absolute inset-y-0 left-0 w-[3px]"
+            style={{ backgroundColor: accent }}
+            aria-hidden
+          />
+          <span className="truncate text-[13px] font-bold text-ss-primary-deep" title={set.title}>
+            {set.title}
+          </span>
+          {set.subtitle !== undefined && set.subtitle !== '' && (
+            <span className="truncate text-[11px] text-ss-ink-soft" title={set.subtitle}>
+              {set.subtitle}
+            </span>
+          )}
+          <span className="ml-auto shrink-0 rounded-pill bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-ss-primary-deep ring-1 ring-ss-set-head-edge">
+            {set.items.length} 篇
+          </span>
+        </div>
+        <ul className="min-h-0 flex-1 divide-y divide-ss-row-line overflow-y-auto py-1">
+          {set.items.map((it) => (
+            <StoryRow
+              key={it.id}
+              item={it}
+              accent={accent}
+              showTitle={single}
+              info={{ node: props.hoverById[it.id], groupTitle: set.title }}
+              groupBanner={set.banner}
+            />
+          ))}
+        </ul>
+      </div>
+    </Card>
+  )
+}
 
 function StorySetCard(props: {
   set: StorySet

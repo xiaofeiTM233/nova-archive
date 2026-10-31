@@ -5,7 +5,6 @@
  * 组件文件只导出组件；把数据与组件混在一个文件会让 HMR 退化为整页刷新。
  */
 import {
-  BookOpen,
   GitBranch,
   Home,
   Library,
@@ -32,7 +31,6 @@ export interface NavItemDef {
 export const NAV_ITEMS = [
   { to: '/', label: '首页', end: true, icon: Home, tier: 'primary', keepOnTablet: true },
   { to: '/library', label: '档案库', icon: Library, tier: 'primary', keepOnTablet: true },
-  { to: '/reader', label: '阅读器', icon: BookOpen, tier: 'primary', keepOnTablet: true },
   { to: '/heartlink', label: '心链', icon: Smartphone, tier: 'primary', keepOnTablet: true },
   { to: '/mainline', label: '主线', icon: Route, tier: 'primary' },
   { to: '/graph', label: '线路图', icon: GitBranch, tier: 'primary' },
@@ -40,6 +38,12 @@ export const NAV_ITEMS = [
   { to: '/style', label: '风格', icon: Palette, tier: 'overflow' },
   { to: '/settings', label: '设置', icon: Settings, tier: 'overflow' },
 ] as const satisfies readonly NavItemDef[]
+
+/**
+ * 阅读器页首标题：阅读器不是导航分区（从卡片墙 / 线路图 / 搜索结果**跳进来**的目的页），
+ * 所以不进 NAV_ITEMS 占一个 tab；但 `PageBanner` 标题仍要单一来源，就挂在这里。
+ */
+export const READER_TITLE = '阅读器'
 
 /** 已登记的页面路由（从 NAV_ITEMS 派生，不另写一份列表）。 */
 export type NavRoute = (typeof NAV_ITEMS)[number]['to']
@@ -58,8 +62,8 @@ export function pageTitle(to: NavRoute): string {
 
 /**
  * 断点槽位：同一套 NAV_ITEMS 按宽度档切成两条导航带。
- * - lg（≥1024px）：primary 全展开 7 项，overflow 是「风格/设置」
- * - md（768–1023px）：只留 keepOnTablet 的 4 项，其余全部进「⋯」
+ * - lg（≥1024px）：primary 全展开 6 项，overflow 是「风格/设置」
+ * - md（768–1023px）：只留 keepOnTablet 的 3 项，其余全部进「⋯」
  *
  * 先收宽成 NavItemDef[] 再切：`as const` 会让缺省键的成员变成没有该属性的
  * 字面量类型，直接 filter 后访问 `keepOnTablet` 会报「属性不存在」。

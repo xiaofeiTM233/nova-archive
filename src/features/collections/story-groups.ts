@@ -333,7 +333,10 @@ function regroupByStoryFacts(
   if (key === 'cg') return groupCG(refs, input, CG_PREFIX_OWNED)
   if (key === 'cg-npc') return groupCG(refs, input, CG_PREFIX_NPC)
   if (key === 'cg-standee') return groupCG(refs, input, CG_PREFIX_DISC)
-  if (key === 'nova') return groupByPrefix(refs, NOVA_PREFIX_RE, (id) => novaChapter(input, id))
+  if (key === 'nova')
+    return groupByPrefix(refs, NOVA_PREFIX_RE, (id) => novaChapter(input, id), novaBanner).sort(
+      (a, b) => chapterNo(a.key) - chapterNo(b.key),
+    )
   if (key === 'event') return groupByPrefix(refs, PREFIX_RE, (id) => eventEpisode(id))
   if (key === 'other') return groupOther(refs)
   if (key === 'commission-single') return groupPerStory(refs, '第', '话')
@@ -510,6 +513,18 @@ function novaChapter(input: BuildInput, groupKey: string): { title?: string; sub
   return input.novaChapterById?.[`StorySetChapter.${1000 + Number(m[1])}`]
 }
 
+/** 诺瓦异闻章横幅（卡面选章图，游戏「诺瓦异闻」选章界面同款素材）：`stsp_01` → `banner_StorySet_01`。 */
+function novaBanner(groupKey: string): string | undefined {
+  const m = /^stsp_(\d+)$/i.exec(groupKey)
+  return m !== null ? `banner_StorySet_${m[1]}` : undefined
+}
+
+/** 组键里的章节号（`stsp_07` → 7），无数字返回 0（排序时沉底）。 */
+function chapterNo(key: string): number {
+  const m = /(\d+)/.exec(key)
+  return m !== null ? Number(m[1]) : 0
+}
+
 /** 活动期次号（`stev_03` → 第 3 期），只在编号组显示。 */
 function eventEpisode(groupKey: string): { title?: string; subtitle?: string } | undefined {
   if (!/^stev\d*_\d+$/i.test(groupKey)) return undefined
@@ -517,11 +532,12 @@ function eventEpisode(groupKey: string): { title?: string; subtitle?: string } |
   return tail !== null ? { subtitle: `第 ${Number(tail[0])} 期` } : undefined
 }
 
-/** 按 `PREFIX_RE` 提出的组前缀归组；无前缀的各自成组。 */
+/** 按 `PREFIX_RE` 提出的组前缀归组；无前缀的各自成组。`bannerOf` 可选：给整组补卡面横幅。 */
 function groupByPrefix(
   refs: GroupingStoryRef[],
   re: RegExp,
   naming: (key: string) => { title?: string; subtitle?: string } | undefined,
+  bannerOf?: (key: string) => string | undefined,
 ): StorySet[] {
   const order: string[] = []
   const groups = new Map<string, GroupingStoryRef[]>()
@@ -538,10 +554,12 @@ function groupByPrefix(
     const list = groups.get(k)!
     list.sort((a, b) => a.id.localeCompare(b.id))
     const named = naming(k)
+    const banner = bannerOf?.(k)
     return {
       key: k,
       title: named?.title ?? list[0].title,
       subtitle: named?.subtitle,
+      ...(banner !== undefined ? { banner } : {}),
       items: list.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
     }
   })

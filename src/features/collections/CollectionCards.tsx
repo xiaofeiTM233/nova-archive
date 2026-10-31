@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn'
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { StoryTooltip } from '@/core/ui/primitives/story-tooltip'
+import { AssetImage } from '@/core/ui/primitives/asset-image'
 
 import type { CollectionGroups, StorySet, StorySetItem } from './story-groups'
 import type { MainlineNodeInfo } from '@/features/library/useLibrary'
@@ -218,6 +219,21 @@ function StorySetCard(props: {
           {count} 篇
         </CardAction>
       </CardHeader>
+
+      {/* 卡面横幅（诺瓦异闻选章图 / 主线章横幅）：有素材才出图，点击进该组第一篇 */}
+      {set.banner !== undefined && set.items[0] !== undefined && (
+        <Link
+          to={`/reader?story=${encodeURIComponent(set.items[0].id)}`}
+          aria-label={`阅读 ${set.title}`}
+          className="block"
+        >
+          <AssetImage
+            name={set.banner}
+            alt={set.title}
+            className="aspect-[21/9] w-full border-b border-ss-row-line object-cover"
+          />
+        </Link>
+      )}
 
       <ul className="divide-y divide-ss-row-line py-1">
         {set.items.map((it) => (

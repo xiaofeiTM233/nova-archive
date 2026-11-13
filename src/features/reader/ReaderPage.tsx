@@ -36,9 +36,10 @@ export function ReaderPage() {
   const storyQuery = useStory(ref)
   const story = storyQuery.data
   const speakersQ = useSpeakers()
-  // 涓昏榛樿鍚嶅浐瀹氥€岄瓟鐜嬨€嶏紙娓告垙涓富瑙掔殑绉板懠锛夛紱鐢ㄦ埛鍙湪璁剧疆閲屾敼
-  const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '榄旂帇'
-  // 鐜╁琛岀殑璇磋瘽浜哄悕璺熼殢涓昏鍚嶏紙鏁版嵁鍖呴噷 avg3_100 鐨勩€屽鎷夈€嶅彧鏄唴閮ㄥ崰浣嶅悕锛?  const speakers = useMemo(() => {
+  // 主角默认名固定「魔王」（游戏中主角的称呼）；用户可在设置里改
+  const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
+  // 玩家行的说话人名跟随主角名（数据包里 avg3_100 的「塞拉」只是内部占位名）
+  const speakers = useMemo(() => {
     const base = speakersQ.data?.names ?? {}
     const ids = speakersQ.data?.player?.speakerIds ?? []
     if (ids.length === 0) return base
@@ -49,7 +50,7 @@ export function ReaderPage() {
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
   const source = useDataSourceStore((s) => s.activeSource)
-  // 鍏冲崱浠嬬粛锛氫粠涓荤嚎绾胯矾鍥捐妭鐐规暟鎹彇锛坰tory 琛ㄤ竴鍙ヨ瘽绠€浠嬶級
+  // 关卡介绍：从主线线路图节点数据取（story 表一句话简介）
   const topoQ = useQuery({
     queryKey: ['mainline-topo', source?.id ?? 'none'],
     queryFn: () => source!.getMainlineTopo!(),
@@ -65,8 +66,8 @@ export function ReaderPage() {
     return undefined
   }, [topoQ.data, storyId])
 
-  // 鈹€鈹€ 涓荤嚎鍑哄彛锛氳繖涓€璇濆湪涓荤嚎鍥鹃噷鑳芥壘鍒板氨缁欏嚭鍙ｏ紙浠庣嚎璺浘杩涙潵鏃?from 鍐冲畾銆岃繑鍥炪€嶅幓鍝紱
-  //    浠庢。妗堝簱/鎼滅储鐩存帴鎵撳紑鐨勬鏂囬〉涔熷睘浜庝富绾挎椂锛屽悓鏍峰€煎緱缁欍€屼笅涓€璇濄€嶁€斺€斿惁鍒欒鑰呮棤浠庢帴缁級
+  // ── 主线出口：这一话在主线图里能找到就给出口（从线路图进来时 from 决定「返回」去哪；
+  //    从档案库/搜索直接打开的正文页也属于主线时，同样值得给「下一话」——否则读者无从接续）
   const fromParam = params.get('from')
   const from: MainlineSource | null =
     fromParam === 'mainline' || fromParam === 'graph' ? fromParam : null
@@ -78,11 +79,13 @@ export function ReaderPage() {
     [topoQ.data, storyId],
   )
   const next = located?.next ?? null
-  // 杩斿洖鐩爣锛氬甫 from 鐢ㄥ畠锛涘惁鍒欓€€鍥炶璇濇墍灞炵珷鐨勯€夌珷椤?  const backSource: MainlineSource | null = from ?? (located !== null ? 'mainline' : null)
+  // 返回目标：带 from 用它；否则退回该话所属章的选章页
+  const backSource: MainlineSource | null = from ?? (located !== null ? 'mainline' : null)
   const backChapter = from !== null ? chapterIndex : (located?.chapterIndex ?? 0)
   const progress = useReaderStore((s) => s.progress)
   const saved = storyId !== null ? progress[storyId] : undefined
-  // 闃呰妯″紡锛氬叏鏂囷紙Beat 娴侊級鎴栨挱鏀撅紙瑙ｉ噴鍣ㄩ€愬彞 + 閫夐」浜や簰锛夛紱URL ?mode=play 鍙洿鍏ユ挱鏀?  const [mode, setMode] = useState<'full' | 'play'>(() =>
+  // 阅读模式：全文（Beat 流）或播放（解释器逐句 + 选项交互）；URL ?mode=play 可直入播放
+  const [mode, setMode] = useState<'full' | 'play'>(() =>
     params.get('mode') === 'play' ? 'play' : 'full',
   )
 
@@ -96,13 +99,15 @@ export function ReaderPage() {
   const lastSave = useRef({ t: 0, y: -1 })
   const [flash, setFlash] = useState<number | null>(null)
 
-  // 妫€绱㈣烦杞細?at=beatIdx 鈫?婊氬姩鍒拌鍙ュ苟闂儊楂樹寒锛堜紭鍏堜簬杩涘害鎭㈠锛?  const at = useMemo(() => {
+  // 检索跳转：?at=beatIdx → 滚动到该句并闪烁高亮（优先于进度恢复）
+  const at = useMemo(() => {
     const a = params.get('at')
     return a !== null && /^\d+$/.test(a) ? Number(a) : null
   }, [params])
 
-  // 鎹㈢瘒鐩笉閲嶆寕缁勪欢锛堝悓璺敱鎹??story=锛夛細閲嶇疆婊氬姩鎭㈠闂搁棬锛岃鏂扮瘒鐩噸鏂版寜鑷繁鐨勮繘搴﹀畾浣嶏紝
-  // 鍚﹀垯銆屼笅涓€璇濄€嶄細鍋滃湪涓婁竴绡囩殑婊氬姩鍋忕Щ涓?  useEffect(() => {
+  // 换篇目不重挂组件（同路由换 ?story=）：重置滚动恢复闸门，让新篇目重新按自己的进度定位，
+  // 否则「下一话」会停在上一篇的滚动偏移上
+  useEffect(() => {
     restored.current = false
     programmatic.current = false
     lastSave.current = { t: 0, y: -1 }
@@ -110,7 +115,7 @@ export function ReaderPage() {
     if (el !== null) el.scrollTop = 0
   }, [storyId])
 
-  // 鎭㈠涓婃闃呰浣嶇疆
+  // 恢复上次阅读位置
   useEffect(() => {
     if (ft === null || restored.current || at !== null) return
     restored.current = true
@@ -147,7 +152,8 @@ export function ReaderPage() {
     if (el === null || storyId === null || programmatic.current) return
     const y = Math.round(el.scrollTop)
     const now = Date.now()
-    // 鑺傛祦锛?00ms 鍐呬笖浣嶇Щ灏忎簬 48px 涓嶈惤鐩橈紝閬垮厤婊氬姩鏃堕珮棰戝啓瀛樹笌鏁撮〉閲嶆覆鏌?    if (now - lastSave.current.t < 400 && Math.abs(y - lastSave.current.y) < 48) return
+    // 节流：400ms 内且位移小于 48px 不落盘，避免滚动时高频写存与整页重渲染
+    if (now - lastSave.current.t < 400 && Math.abs(y - lastSave.current.y) < 48) return
     lastSave.current = { t: now, y }
     useReaderStore.getState().saveProgress(storyId, {
       idx: y,
@@ -156,7 +162,7 @@ export function ReaderPage() {
     })
   }
 
-  // 婊氬姩鍒?beat 骞堕棯鐑侊紙閫夐」璺宠浆/鍒嗘敮鈬勫悎娴佸弻鍚戝鑸叡鐢級
+  // 滚动到 beat 并闪烁（选项跳转/分支⇄合流双向导航共用）
   const jumpToBeat = useCallback((i: number): void => {
     const el = document.getElementById('beat-' + String(i))
     if (el === null) return
@@ -169,7 +175,9 @@ export function ReaderPage() {
     window.setTimeout(() => setFlash(null), 2400)
   }, [])
 
-  // 鍏ㄦ枃妯″紡鐐瑰嚮閫夐」 鈫?婊氬姩鍒拌鍒嗘敮鍐呭璧风偣銆?  // 蹇呴』甯?beginIdx锛氬悓绡囧唴 group id 浼氶噸澶嶏紙pm 绡?7 涓粍閮藉彨 "1"锛夛紝鍙瘮 group+pick 浼氳烦鍒扮涓€涓悓 id 缁勩€?  const jumpToChoice = useCallback(
+  // 全文模式点击选项 → 滚动到该分支内容起点。
+  // 必须带 beginIdx：同篇内 group id 会重复（pm 篇 7 个组都叫 "1"），只比 group+pick 会跳到第一个同 id 组。
+  const jumpToChoice = useCallback(
     (beginIdx: number, pick: number): void => {
       const beats = ft?.beats
       if (beats === undefined) return
@@ -180,7 +188,8 @@ export function ReaderPage() {
     [ft, jumpToBeat],
   )
 
-  // 鐐瑰嚮銆屽垎鏀€嶆爣璁?鈫?璺冲埌璇ョ粍鍚堟祦澶勶紙鍚屾牱鎸?beginIdx 瀹氫綅锛屼笉鑳界敤 group锛?  const jumpToMerge = useCallback(
+  // 点击「分支」标记 → 跳到该组合流处（同样按 beginIdx 定位，不能用 group）
+  const jumpToMerge = useCallback(
     (beginIdx: number): void => {
       const beats = ft?.beats
       if (beats === undefined) return
@@ -191,7 +200,7 @@ export function ReaderPage() {
     [ft, jumpToBeat],
   )
 
-  // 鐐瑰嚮銆屽悎娴併€嶁啋 璺冲洖璇ョ粍鍚堟祦鐨勯€夐」鍗★紙宓屽鏃跺彇鏈€杩戜竴涓湁閫夐」鍗＄殑缁勶級
+  // 点击「合流」→ 跳回该组合流的选项卡（嵌套时取最近一个有选项卡的组）
   const jumpBackToChoice = useCallback(
     (beginIdxs: number[]): void => {
       const beats = ft?.beats
@@ -213,7 +222,7 @@ export function ReaderPage() {
       <div className="space-y-4">
         <PageBanner title={READER_TITLE} />
         <GamePanel className="p-6">
-          <p className="text-sm font-bold text-ss-danger">绡囩洰鍔犺浇澶辫触</p>
+          <p className="text-sm font-bold text-ss-danger">篇目加载失败</p>
           <pre className="mt-2 whitespace-pre-wrap rounded-card bg-ss-tint p-3 font-mono text-xs text-ss-ink">
             {storyQuery.error.message}
           </pre>
@@ -225,7 +234,7 @@ export function ReaderPage() {
     return (
       <div className="space-y-4">
         <PageBanner title={READER_TITLE} />
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">鏈€夋嫨绡囩洰锛岃浠庢。妗堝簱杩涘叆銆?/GamePanel>
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">未选择篇目，请从档案库进入。</GamePanel>
       </div>
     )
   }
@@ -233,21 +242,21 @@ export function ReaderPage() {
     <div className="space-y-4">
       <PageBanner title={READER_TITLE} />
 
-      {/* 鍗＄墖涓€锛氬墽鎯呬俊鎭紙鍩烘湰淇℃伅 + 瀹樻柟姒傝锛?*/}
+      {/* 卡片一：剧情信息（基本信息 + 官方概要） */}
       <Card className="overflow-hidden shadow-game">
         <header className="border-b border-ss-row-line bg-ss-tint px-5 py-2.5">
-          <h2 className="text-sm font-bold text-ss-ink-strong">鍓ф儏淇℃伅</h2>
+          <h2 className="text-sm font-bold text-ss-ink-strong">剧情信息</h2>
         </header>
         <div className="space-y-2 px-5 py-4 text-sm">
-          <Kv k="绡囩洰鍚? v={story?.title || ref.title} />
+          <Kv k="篇目名" v={story?.title || ref.title} />
           <div className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-3">
-            <Kv k="鍓ф湰 ID" v={story?.id ?? ref.id} mono />
-            {story?.meta?.episodeId !== undefined && <Kv k="闆嗘暟浠ｅ彿" v={story.meta.episodeId} mono />}
-            <Kv k="鍛戒护瑙勬ā" v={(story?.commands.length ?? ref.commandCount ?? 0) + ' 鏉?} mono />
+            <Kv k="剧本 ID" v={story?.id ?? ref.id} mono />
+            {story?.meta?.episodeId !== undefined && <Kv k="集数代号" v={story.meta.episodeId} mono />}
+            <Kv k="命令规模" v={(story?.commands.length ?? ref.commandCount ?? 0) + ' 条'} mono />
           </div>
           {stageDesc !== undefined && stageDesc !== '' && (
             <div className="pt-1">
-              <p className="mb-1 text-xs text-ss-ink-faint">鍏冲崱浠嬬粛</p>
+              <p className="mb-1 text-xs text-ss-ink-faint">关卡介绍</p>
               <p className="rounded-r-game border-l-4 border-ss-cyan bg-ss-tint px-4 py-3 text-sm leading-relaxed text-ss-ink">
                 {stageDesc}
               </p>
@@ -255,7 +264,7 @@ export function ReaderPage() {
           )}
           {story !== undefined && story.summary !== '' && (
             <div className="pt-1">
-              <p className="mb-1 text-xs text-ss-ink-faint">瀹樻柟璺宠繃姒傝</p>
+              <p className="mb-1 text-xs text-ss-ink-faint">官方跳过概要</p>
               <blockquote className="rounded-r-game border-l-4 border-ss-cyan bg-ss-tint px-4 py-3 font-story text-sm leading-loose text-ss-ink">
                 <MarkupText raw={story.summary} playerName={playerName} />
               </blockquote>
@@ -264,7 +273,7 @@ export function ReaderPage() {
         </div>
       </Card>
 
-      {/* 鍗＄墖浜岋細鍓ф儏璁板綍锛堥潚鑹叉爣棰樻爮 + 妯″紡鍒囨崲 + 鍙拌瘝娴侊級鈥斺€斿澹冲榻愰鏍奸〉 RecordDialog 瑙勬牸锛堟棤鎻忚竟锛?*/}
+      {/* 卡片二：剧情记录（青色标题栏 + 模式切换 + 台词流）——外壳对齐风格页 RecordDialog 规格（无描边） */}
       <Card className="overflow-hidden rounded-game border-0 bg-white shadow-pop">
         <header className="flex items-center justify-between bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-5 py-2.5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -274,11 +283,11 @@ export function ReaderPage() {
                 fill="currentColor"
               />
             </svg>
-            鍓ф儏璁板綍
+            剧情记录
           </h2>
           <div className="flex items-center gap-2">
             {mode === 'full' && ft !== null && (
-              <span className="text-xs text-white/85">{ft.beats.length} 鍙?/span>
+              <span className="text-xs text-white/85">{ft.beats.length} 句</span>
             )}
             <div className="flex overflow-hidden rounded-pill border border-white/40 text-xs font-bold">
               <button
@@ -289,7 +298,7 @@ export function ReaderPage() {
                   (mode === 'full' ? 'bg-white text-ss-cyan-deep' : 'text-white/85 hover:bg-white/15')
                 }
               >
-                鍏ㄦ枃
+                全文
               </button>
               <button
                 type="button"
@@ -299,28 +308,28 @@ export function ReaderPage() {
                   (mode === 'play' ? 'bg-white text-ss-cyan-deep' : 'text-white/85 hover:bg-white/15')
                 }
               >
-                鎾斁
+                播放
               </button>
             </div>
           </div>
         </header>
         {mode === 'play' && story !== undefined ? (
           <PlayMode
-            /* key 蹇呴』鏈夛細鐐广€屼笅涓€璇濄€嶆槸鍚屼竴璺敱鎹??story=锛屼笉鎹?key 鐨勮瘽
-               PlayMode 鐨?useState 鍒濆鍖栦笉浼氶噸璺戯紝浼氱户缁敤涓婁竴璇濈殑浼氳瘽 */
+            /* key 必须有：点「下一话」是同一路由换 ?story=，不换 key 的话
+               PlayMode 的 useState 初始化不会重跑，会继续用上一话的会话 */
             key={(story?.id ?? ref.id) + (params.get('fresh') === '1' ? ':fresh' : '')}
             story={story}
             speakers={speakers}
             playerName={playerName}
             storyId={story?.id ?? ref?.id ?? ''}
             nextLabel={next !== null ? nextStoryLabel(next) : undefined}
-            /* replace锛氳繛鎾璇濇椂涓嶈鍘嗗彶鍫嗘垚涓€涓诧紝杩斿洖浠嶇洿鎺ュ洖鍒扮嚎璺浘 */
+            /* replace：连播多话时不让历史堆成一串，返回仍直接回到线路图 */
             onNext={
               next !== null
                 ? () => void navigate(nextStoryUrl(next, backSource ?? 'mainline'), { replace: true })
                 : undefined
             }
-            backLabel={from === 'graph' ? '杩斿洖绾胯矾鍥撅紙鏁村浘锛? : '杩斿洖鏈珷绾胯矾鍥?}
+            backLabel={from === 'graph' ? '返回线路图（整图）' : '返回本章线路图'}
             onBack={
               backSource !== null
                 ? () => void navigate(backToGraphUrl(backSource, backChapter))
@@ -335,7 +344,7 @@ export function ReaderPage() {
           onScroll={onScroll}
           className="max-h-[42rem] space-y-2 overflow-auto bg-ss-tint/80 p-3"
         >
-          {ft === null && <p className="p-4 text-sm text-ss-ink-soft">鍔犺浇涓€?/p>}
+          {ft === null && <p className="p-4 text-sm text-ss-ink-soft">加载中…</p>}
           {ft !== null && ft.meta.title !== '' && (
             <p className="rounded-card bg-white px-4 py-2 text-center text-sm font-bold text-ss-primary-ink shadow-game">
               {ft.meta.episode} {ft.meta.title}
@@ -377,9 +386,9 @@ export function ReaderPage() {
               </div>
             ))}
           {ft !== null && ft.beats.length === 0 && (
-            <p className="p-4 text-sm text-ss-ink-soft">鏈瘒娌℃湁鍙鍙拌瘝銆?/p>
+            <p className="p-4 text-sm text-ss-ink-soft">本篇没有可读台词。</p>
           )}
-          {/* 鍏ㄦ枃妯″紡鏈熬鐨勪富绾垮嚭鍙ｏ細璇诲畬姝ｆ枃鍚屾牱瑕佽兘鍥炲埌绾胯矾鍥?/ 鎺ヤ笅涓€璇?*/}
+          {/* 全文模式末尾的主线出口：读完正文同样要能回到线路图 / 接下一话 */}
           {ft !== null && ft.beats.length > 0 && (next !== null || backSource !== null) && (
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               {backSource !== null && (
@@ -388,7 +397,7 @@ export function ReaderPage() {
                   onClick={() => void navigate(backToGraphUrl(backSource, backChapter))}
                   className="rounded-pill bg-white px-4 py-1.5 text-xs font-semibold text-ss-primary-ink shadow-game transition-[filter] hover:brightness-105"
                 >
-                  {from === 'graph' ? '杩斿洖绾胯矾鍥撅紙鏁村浘锛? : '杩斿洖鏈珷绾胯矾鍥?}
+                  {from === 'graph' ? '返回线路图（整图）' : '返回本章线路图'}
                 </button>
               )}
               {next !== null && (
@@ -399,7 +408,8 @@ export function ReaderPage() {
                   }
                   className="rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-semibold text-white shadow-game transition-[filter] hover:brightness-110"
                 >
-                  {nextStoryLabel(next)} 鈥?                </button>
+                  {nextStoryLabel(next)} ›
+                </button>
               )}
             </div>
           )}
@@ -427,7 +437,7 @@ function Kv(props: { k: string; v: string; mono?: boolean }) {
   )
 }
 
-/** 琛屽唴灏忔爣绛撅紙shadcn Badge 娓告垙閰嶈壊鍙樹綋锛夈€?*/
+/** 行内小标签（shadcn Badge 游戏配色变体）。 */
 function LineTag(props: { text: string }) {
   return (
     <Badge variant="outline" className="rounded-[3px] px-1 align-middle text-10px leading-[15px]">
@@ -439,11 +449,11 @@ function LineTag(props: { text: string }) {
 const BeatCard = memo(function BeatCard(props: {
   b: ReturnType<typeof extractBeats>['beats'][number]
   playerName: string
-  /** choice 涓斿瓨鍦ㄥ彲璺宠浆鐨勫垎鏀唴瀹?鈫?閫夐」琛屽彲鐐瑰嚮锛堣烦鍒板垎鏀捣鐐癸級 */
+  /** choice 且存在可跳转的分支内容 → 选项行可点击（跳到分支起点） */
   jumpable?: boolean
-  /** branch_open 涓斿瓨鍦ㄥ搴斿悎娴?鈫?鍙偣鍑伙紙璺冲埌鍚堟祦澶勶級 */
+  /** branch_open 且存在对应合流 → 可点击（跳到合流处） */
   branchJumpable?: boolean
-  /** merge 涓斿瓨鍦ㄥ搴旈€夐」鍗?鈫?鍙偣鍑伙紙璺冲洖閫夐」锛?*/
+  /** merge 且存在对应选项卡 → 可点击（跳回选项） */
   mergeJumpable?: boolean
   onJumpChoice?: (beginIdx: number, pick: number) => void
   onJumpMerge?: (beginIdx: number) => void
@@ -453,9 +463,9 @@ const BeatCard = memo(function BeatCard(props: {
   const assets = useAssetResolver()
   if (b.k === 'talk') {
     const tags: string[] = []
-    if (b.thought) tags.push('蹇冨０')
-    if (b.channel === 'msg') tags.push('鐭俊')
-    if (b.sticker) tags.push('琛ㄦ儏')
+    if (b.thought) tags.push('心声')
+    if (b.channel === 'msg') tags.push('短信')
+    if (b.sticker) tags.push('表情')
     const stickerUrl = b.sticker ? assets.phoneSticker(b.sticker) : null
     return (
       <Card className="animate-fade-in px-4 py-3">
@@ -470,10 +480,12 @@ const BeatCard = memo(function BeatCard(props: {
           ))}
         </div>
         {stickerUrl !== null ? (
-          // 琛ㄦ儏鍖呮湰韬嵆娑堟伅锛堝疄鏈轰笉濂楁皵娉?鐧藉簳锛夛細鍙暀鍥剧墖锛屽幓鎺夌櫧妗嗕笌鍐呰竟璺濄€?          // 闃呰鍣ㄨ繖涓€灞傚凡鏈?Card 搴曪紝鎵€浠ヨ繖閲屼笉鍐嶅彔涓€灞?white銆?          <img src={stickerUrl} alt="琛ㄦ儏" className="max-w-40" />
+          // 表情包本身即消息（实机不套气泡/白底）：只留图片，去掉白框与内边距。
+          // 阅读器这一层已有 Card 底，所以这里不再叠一层 white。
+          <img src={stickerUrl} alt="表情" className="max-w-40" />
         ) : (
           <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
-            <MarkupText raw={b.sticker ? '锛昏〃鎯咃冀' : b.text} playerName={props.playerName} />
+            <MarkupText raw={b.sticker ? '［表情］' : b.text} playerName={props.playerName} />
           </p>
         )}
       </Card>
@@ -484,7 +496,7 @@ const BeatCard = memo(function BeatCard(props: {
       <Card className="animate-fade-in px-4 py-3">
         <div className="mb-1 flex flex-wrap items-center gap-1.5">
           <span className="text-sm font-bold text-ss-primary">{b.speaker}</span>
-          <LineTag text="姘旀场" />
+          <LineTag text="气泡" />
         </div>
         <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
           <MarkupText raw={b.text} playerName={props.playerName} />
@@ -511,9 +523,9 @@ const BeatCard = memo(function BeatCard(props: {
                 </span>
                 <span className="flex items-center gap-1.5">
                   {jumpable && (
-                    <span className="text-10px text-ss-ink-faint">璺宠浆鍒嗘敮 鈻?/span>
+                    <span className="text-10px text-ss-ink-faint">跳转分支 ▸</span>
                   )}
-                  <LineTag text={b.options.length > 1 ? '閫夐」 ' + String(oi + 1) : '閫夐」'} />
+                  <LineTag text={b.options.length > 1 ? '选项 ' + String(oi + 1) : '选项'} />
                 </span>
               </>
             )
@@ -532,7 +544,7 @@ const BeatCard = memo(function BeatCard(props: {
                 key={oi}
                 type="button"
                 onClick={() => props.onJumpChoice?.(b.idx, oi + 1)}
-                title="璺宠浆鍒拌鍒嗘敮鍐呭"
+                title="跳转到该分支内容"
                 className="flex w-full items-center justify-between gap-2 rounded-card border border-ss-card-border bg-ss-tint px-3.5 py-2 text-left transition-colors hover:border-ss-primary hover:bg-white"
               >
                 {row}
@@ -547,8 +559,8 @@ const BeatCard = memo(function BeatCard(props: {
     const jumpable = props.branchJumpable === true
     const row = (
       <>
-        <span>鍒嗘敮 鈻?{b.option}</span>
-        {jumpable && <span className="font-medium text-ss-ink-faint">鍒板悎娴?鈻?/span>}
+        <span>分支 ▸ {b.option}</span>
+        {jumpable && <span className="font-medium text-ss-ink-faint">到合流 ▾</span>}
       </>
     )
     if (!jumpable) {
@@ -562,7 +574,7 @@ const BeatCard = memo(function BeatCard(props: {
       <button
         type="button"
         onClick={() => props.onJumpMerge?.(b.beginIdx)}
-        title="璺宠浆鍒板悎娴佸"
+        title="跳转到合流处"
         className="flex w-full items-center justify-between gap-2 rounded-r-pill border-l-4 border-ss-cyan bg-white px-3 py-1.5 text-left text-xs font-bold text-ss-cyan-deep shadow-game transition-colors hover:bg-ss-cyan-soft"
       >
         {row}
@@ -574,9 +586,9 @@ const BeatCard = memo(function BeatCard(props: {
     const row = (
       <>
         <span>
-          鍚堟祦 路 璧拌繃 {b.count} 涓垎鏀瘂b.silent.length > 0 ? ' 路 鏈€夛細' + b.silent.join('銆?) : ''}
+          合流 · 走过 {b.count} 个分支{b.silent.length > 0 ? ' · 未选：' + b.silent.join('、') : ''}
         </span>
-        {jumpable && <span className="font-bold text-ss-primary">鍥炲埌閫夐」 鈻?/span>}
+        {jumpable && <span className="font-bold text-ss-primary">回到选项 ▴</span>}
       </>
     )
     if (!jumpable) {
@@ -586,7 +598,7 @@ const BeatCard = memo(function BeatCard(props: {
       <button
         type="button"
         onClick={() => props.onBackToChoice?.(b.beginIdxs)}
-        title="璺冲洖閫夐」鍗?
+        title="跳回选项卡"
         className="flex w-full items-center justify-center gap-4 rounded-pill bg-ss-tint-deep px-3 py-1 text-center text-xs text-ss-ink-soft transition-colors hover:bg-white hover:shadow-game"
       >
         {row}
@@ -596,9 +608,9 @@ const BeatCard = memo(function BeatCard(props: {
   if (b.k === 'scene') {
     return (
       <p className="rounded-pill bg-white px-4 py-1.5 text-center text-xs text-ss-ink-soft shadow-game">
-        鍦烘櫙 路 {[b.time, b.date, b.place].filter(Boolean).join(' 路 ')}
+        场景 · {[b.time, b.date, b.place].filter(Boolean).join(' · ')}
       </p>
     )
   }
-  return <p className="py-1 text-center text-xs text-ss-ink-faint">鈥?鍒嗘 {b.no} 鈥?/p>
+  return <p className="py-1 text-center text-xs text-ss-ink-faint">— 分段 {b.no} —</p>
 })

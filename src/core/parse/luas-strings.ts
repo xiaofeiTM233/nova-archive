@@ -61,7 +61,9 @@ export function extractIntroFromLuas(buf: Uint8Array): LuasIntro {
    * 实测有 \u0014 / \u0004<长度> / \u0013 等），最后去掉 ==xx== 语音标记。
    */
   const cleanTitle = (raw: string): string => {
+    // eslint-disable-next-line no-control-regex -- 长度前缀/分隔符本就是控制字节，需按字节范围匹配
     const body = raw.replace(/^[\u0000-\u001f]+/, '')
+    // eslint-disable-next-line no-control-regex -- 同上，在首个控制字节处截断标题
     const cut = body.search(/[\u0000-\u001f]/)
     const head = cut >= 0 ? body.slice(0, cut) : body
     return head.replace(/==\w+==/g, '').trim()

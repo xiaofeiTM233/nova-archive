@@ -45,8 +45,8 @@ export const NAV_ITEMS = [
  */
 export const READER_TITLE = '阅读器'
 
-/** 已登记的页面路由（从 NAV_ITEMS 派生，不另写一份列表）。 */
-export type NavRoute = (typeof NAV_ITEMS)[number]['to']
+/** 已登记的页面路由（从 NAV_ITEMS 派生；另补 /reader —— 不占 tab 但路由保留的跳转目的页）。 */
+export type NavRoute = (typeof NAV_ITEMS)[number]['to'] | '/reader'
 
 /**
  * 页面标题文案 = 该路由在顶栏的那个 tab 标签。

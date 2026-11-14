@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { buildAllGroups } from '../src/features/collections/story-groups'
 
-const BASE =
-  process.env.NOVA_DATA ?? 'E:/文档/WorkBuddy/2026-10-07-00-56-19/story-data'
+// 数据包根目录：优先 NOVA_DATA 环境变量，其次仓库同级的 story-data（不再写死本机绝对路径）
+const BASE = process.env.NOVA_DATA ?? join(process.cwd(), '..', 'story-data')
 const j = <T>(p: string): T => JSON.parse(readFileSync(join(BASE, p), 'utf8')) as T
 
 const collections = j<{ collections: unknown[] }>('catalog/collections.json').collections

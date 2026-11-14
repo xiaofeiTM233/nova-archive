@@ -534,7 +534,9 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       depthOf(r)
       walk(r, 0)
     }
-    // BT 战斗节点 → bbm 脚本：bbm{显示章}_bt{序号}（显示章：表 1-6 直映，7=6.5 特别篇，8-10 → 07-09）
+    // BT 战斗节点 → 战斗气泡脚本：优先从节点自己的脚本名推（BAm09_BT01 → bbm09_bt01，
+    // BAm10001_BT01 → bbm10001_bt01）；推不出再按章号回退。章号算术对特别篇/完结篇会错位
+    // （STm10001 属第 11 个表项，按 ch-1 算成 bbm10_bt01，战斗气泡全部失联）。
     const bbmCh = ch <= 6 ? String(ch).padStart(2, '0') : ch === 7 ? '06x5' : String(ch - 1).padStart(2, '0')
     const toNode = (r, depth, lane) => {
       const code = typeof story[r[F.code]] === 'string' ? story[r[F.code]] : String(r[1])
@@ -544,10 +546,17 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       const sid = r[2] !== undefined ? lowerScriptId(r[2]) : undefined
       let storyId = sid !== undefined ? refIdByLower.get(sid) : undefined
       if (storyId === undefined && (r[F.battle] ?? 0) === 1) {
-        // BT 战斗：表内 StoryId 与脚本名不一致，按 bbm{章}_{bt01} 约定回退匹配（BT01 → bt01）
+        // BT 战斗：表内 StoryId 与脚本名不一致，按脚本名前缀换成 bbm 匹配（BAm09_BT01 → bbm09_bt01）
         const bt = code.toLowerCase()
-        const cand = bt.startsWith('bt') ? 'bbm' + bbmCh + '_' + bt : undefined
-        if (cand !== undefined && refIdByLower.has(cand)) storyId = refIdByLower.get(cand)
+        const cands = []
+        if (typeof r[2] === 'string' && /^bam/i.test(r[2])) cands.push(lowerScriptId(r[2]).replace(/^bam/, 'bbm'))
+        if (bt.startsWith('bt')) cands.push('bbm' + bbmCh + '_' + bt)
+        for (const cand of cands) {
+          if (refIdByLower.has(cand)) {
+            storyId = refIdByLower.get(cand)
+            break
+          }
+        }
       }
       const title = typeof story[r[F.title]] === 'string' ? story[r[F.title]] : ''
       return {

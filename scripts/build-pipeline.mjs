@@ -280,6 +280,24 @@ if (Object.keys(sexWords).length < 20 || sex1 === undefined || sex1.female === '
 if (sex1.female === sex1.male) die(`sex-words.json SEX1 男女词相同（${sex1.female}）——女主词/男主词取反了`)
 console.log(`性别代词 ${Object.keys(sexWords).length} 条，SEX1 女=${sex1.female} 男=${sex1.male} ✓`)
 
+// 战斗节点 → 战斗气泡关联回归：脚本名 BAmXX_BTnn 对应的 bbmXX_btnn 在包内时，节点必须挂上 storyId。
+// 旧实现按章号算术推 bbm 前缀，完璧之庭（STm10001 系）全挂不上（2026-11-14 用户报告）。
+const topoDoc = readJson('catalog/mainline-topo.json')
+const bbmIds = new Set(stories.map((s) => s.id.toLowerCase()))
+const battleNodes = (topoDoc.chapters ?? []).flatMap((c) => (c.nodes ?? []).filter((n) => n.kind === 'battle'))
+const orphanBattles = []
+for (const c of topoDoc.chapters ?? []) {
+  for (const n of c.nodes ?? []) {
+    if (n.kind !== 'battle' || n.storyId !== undefined) continue
+    if (typeof n.script !== 'string' || !/^bam/i.test(n.script)) continue
+    const cand = n.script.toLowerCase().replace(/^bam/, 'bbm')
+    if (bbmIds.has(cand)) orphanBattles.push(`${c.chapter}/${n.code}→${cand}`)
+  }
+}
+if (orphanBattles.length) die(`战斗节点漏挂战斗气泡：${orphanBattles.slice(0, 5).join('、')}`)
+const linkedBattles = battleNodes.filter((n) => n.storyId !== undefined).length
+console.log(`战斗节点 ${battleNodes.length} 个，已关联战斗气泡 ${linkedBattles} 个 ✓`)
+
 const diags = readJson('diagnostics.json')
 const diagCount = Array.isArray(diags) ? diags.length : (diags.diagnostics?.length ?? 0)
 if (diagCount !== 0) die(`diagnostics 非零：${diagCount} 条`)

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { PageBanner } from '@/core/ui/primitives/page-banner'
@@ -8,7 +8,7 @@ import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useCollectionTree, useContacts, useMainlineNodeInfo, useSpeakers, useStoryChapterText, useStoryIndex, useStorySetChapterText } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { COLLECTION_META, isCollectionKey, type CollectionKey } from './collection-meta'
-import { CollectionCards, CollectionHeading, CollectionSwitcher } from './CollectionCards'
+import { CollectionCards, CollectionHeading, CollectionSwitcher, PosterToggle } from './CollectionCards'
 import { buildAllGroups, type CollectionGroups } from './story-groups'
 
 /**
@@ -34,6 +34,8 @@ export function CollectionsPage() {
   const chapterById = useStoryChapterText()
   const novaChapterById = useStorySetChapterText()
   const mainlineInfo = useMainlineNodeInfo()
+  // 「隐藏海报」开关：**不记忆**，只活在页面状态里（刷新回默认出图）
+  const [showPoster, setShowPoster] = useState(true)
 
   const kindParam = params.get('kind')
   const activeKey: CollectionKey | null =
@@ -93,9 +95,13 @@ export function CollectionsPage() {
 
           {current !== undefined && (
             <>
-              <CollectionHeading groups={current} />
+              {/* 统计条行尾挂「海报」开关（页内显示偏好，贴着这一屏的元信息） */}
+              <CollectionHeading
+                groups={current}
+                action={<PosterToggle on={showPoster} onChange={setShowPoster} />}
+              />
 
-              <CollectionCards groups={current} hoverById={mainlineInfo.nodeById} />
+              <CollectionCards groups={current} hoverById={mainlineInfo.nodeById} showPoster={showPoster} />
 
               <SourceFooter groups={current} />
             </>

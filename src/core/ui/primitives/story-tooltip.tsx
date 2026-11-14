@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { enneadAssetUrl } from '@/core/assets/cdn'
+import { BannerImage } from './banner-image'
 import { TimePill } from './topo-node'
 
 /**
@@ -55,11 +56,9 @@ const GAP = 4
  * 素材 388×164 与图框 16:9（1.875:1）差不到 0.2%，横向本来就不需要缩放；纵向放 113.5%
  * 后上下各溢出约 6.2% 框高，恰好盖住 9px 描边 + 投影留白，再把整图往上提 4.1% 就是
  * 原来那套写法。曾经按像素另算过 `calc(103.7%/112.3%)` + `margin`，结果线路图反而露白边。
+ *
+ * 裁法本体已经抽成 `banner-image.tsx` 的 `BannerImage`（档案库「图在上」卡片也用同一份）。
  */
-
-/** 原始 `NodeTooltip` 的纵向裁法：放大到 113.5% 后上移 4.1%，上下边框一起出框 */
-const BANNER_H_FRAC = 113.5
-const BANNER_TOP_FRAC = -4.1
 
 export interface StoryTooltipProps {
   /** 触发元素的视口矩形；`null`（未悬停）时整块不渲染 */
@@ -106,16 +105,7 @@ function BannerPreview(props: { asset: string }) {
       className="relative mb-1.5 aspect-video w-full overflow-hidden rounded-[5px] bg-[#1d3a80]"
       data-banner-preview
     >
-      <img
-        src={enneadAssetUrl(props.asset)}
-        alt=""
-        className="absolute left-1/2 block max-w-none -translate-x-1/2"
-        style={{
-          top: `${BANNER_TOP_FRAC}%`,
-          height: `${BANNER_H_FRAC}%`,
-        }}
-        data-banner-image
-      />
+      <BannerImage asset={props.asset} />
     </div>
   )
 }

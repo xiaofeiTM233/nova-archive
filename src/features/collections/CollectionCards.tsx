@@ -1,13 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { StoryTooltip } from '@/core/ui/primitives/story-tooltip'
-import { AssetImage } from '@/core/ui/primitives/asset-image'
-import { StoryPoster } from '@/core/ui/primitives/story-card'
+import { BannerImage } from '@/core/ui/primitives/banner-image'
 import { enneadAssetUrl } from '@/core/assets/cdn'
 
 import type { CollectionGroups, StorySet, StorySetItem } from './story-groups'
@@ -42,15 +41,24 @@ export function CollectionCards(props: {
   groups: CollectionGroups
   /** 主线篇目 id → 线路图节点旁证（编号 / 简介 / 横幅 / 时间）；其它分类传空表 */
   hoverById?: Readonly<Record<string, MainlineNodeInfo>>
+  // 是否出图（主线侧边竖版海报 / 诺瓦异闻卡面图）；缺省 true，关掉后卡片只剩卡头 + 篇目列表
+  showPoster?: boolean
   className?: string
 }) {
   const { groups } = props
   const hoverById = props.hoverById ?? EMPTY_HOVER
+  const showPoster = props.showPoster ?? true
   if (groups.sets.length === 0) {
     return <p className="text-sm text-ss-ink-soft">该分类暂无篇目。</p>
   }
   return (
-    <MasonryGrid sets={groups.sets} accent={groups.colorInk} hoverById={hoverById} className={props.className} />
+    <MasonryGrid
+      sets={groups.sets}
+      accent={groups.colorInk}
+      hoverById={hoverById}
+      showPoster={showPoster}
+      className={props.className}
+    />
   )
 }
 
@@ -82,6 +90,7 @@ function MasonryGrid(props: {
   sets: StorySet[]
   accent: string
   hoverById: Readonly<Record<string, MainlineNodeInfo>>
+  showPoster: boolean
   className?: string
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
@@ -149,16 +158,31 @@ function MasonryGrid(props: {
     return buckets
   }, [props.sets, cols, heights])
 
-  const renderCard = (set: StorySet): React.ReactElement =>
-    set.banner !== undefined ? (
-      <PosterListCard
-        key={set.key}
-        set={set}
-        accent={props.accent}
-        hoverById={props.hoverById}
-        data-masonry-card={set.key}
-      />
-    ) : (
+  const renderCard = (set: StorySet): React.ReactElement => {
+    const kind = cardKind(set, props.showPoster)
+    if (kind === 'side') {
+      return (
+        <ChapterPosterCard
+          key={set.key}
+          set={set}
+          accent={props.accent}
+          hoverById={props.hoverById}
+          data-masonry-card={set.key}
+        />
+      )
+    }
+    if (kind === 'top') {
+      return (
+        <TopBannerCard
+          key={set.key}
+          set={set}
+          accent={props.accent}
+          hoverById={props.hoverById}
+          data-masonry-card={set.key}
+        />
+      )
+    }
+    return (
       <StorySetCard
         key={set.key}
         set={set}
@@ -167,6 +191,7 @@ function MasonryGrid(props: {
         data-masonry-card={set.key}
       />
     )
+  }
 
   if (cols === 1) {
     return (
@@ -192,101 +217,245 @@ function MasonryGrid(props: {
 /** 卡片之间的纵向间距（`gap-4`），分列估高用 */
 const CARD_GAP = 16
 
-/** 海报列表卡的固定高度（`h-72`）：海报栏按 2/5 宽的竖版画幅恰好铺满 */
+/** 海报列表卡的固定高度（`h-72`）：左侧海报栏按竖版画幅恰好铺满 */
 const POSTER_CARD_H = 'h-72'
 
 /**
- * 海报 + 关卡列表的横向卡（固定高度，可进瀑布流）。
- *
- * 左 2/5 是**纯展示海报**（`StoryPoster`，游戏选章同款视觉：编号星饰 + 章号白条 +
- * 章名深蓝条；点击整块海报进该组第一篇——不是选章控件，不给选中态），
- * 右 3/5 是可滚动的关卡列表（复用 `StoryRow`，hover 浮层照常）。
- *
- * 只在组带横幅素材时启用（诺瓦异闻 / 主线各章）；无横幅的组走 `StorySetCard` 纵排卡。
- * 固定高度对瀑布流是白送的：`ResizeObserver` 量到的 `offsetHeight` 恒定，分列估高零抖动。
+ * 主线卡左侧竖版海报栏的宽度：固定 `w-32`（128px），明显窄于右侧列表栏（卡片约 360px 宽，海报只占三分之一强）——不是海报与目录五五分。
+ * 海报按「画面区铺满栏高」渲染（见 `StagePoster`），栏宽只决定看到画面多少，不决定边框露不露出来，所以这里敢写死宽度。
  */
-function PosterListCard(props: {
+const STAGE_POSTER_W = 'w-32'
+
+/**
+ * 章节竖版素材（`chapter_stage_*`）的**画面区**：真正的插画在源图里的矩形。
+ * 素材自带一圈外框（描边 / 白拱留白），这里记源图坐标而不是按容器百分比裁（那套比例按当时某个栏宽算死，栏宽一变框就露出来）：`<img>` 保持源图比例、高度给百分比，再用 `clip-path: inset()`（百分比相对 img 自己的盒子，与源图等比 ⇒ 精确对应源图像素）把外框切掉；数值是 PNG 铺 canvas 逐像素扫出来的（416×615 家族上/左/右 9px、下 18px；390×667 家族上/左 32px、右侧到 x=364、底部软淡出不切）。
+ */
+interface StagePicture {
+  // 源图宽高
+  srcW: number
+  srcH: number
+  // 画面区左上角（源图坐标）
+  picLeft: number
+  picTop: number
+  // 画面区右下角（源图坐标，不含）
+  picRight: number
+  picBottom: number
+  // 渲染高度占栏高的百分比：要画面区既铺满栏高又盖满栏宽，否则栏边会露出被切掉的框那一圈底色
+  heightPct: number
+}
+
+const STAGE_PICTURE_416: StagePicture = {
+  srcW: 416,
+  srcH: 615,
+  picLeft: 9,
+  picTop: 9,
+  picRight: 407,
+  picBottom: 597,
+  heightPct: 104.6,
+}
+const STAGE_PICTURE_390: StagePicture = {
+  srcW: 390,
+  srcH: 667,
+  picLeft: 32,
+  picTop: 32,
+  picRight: 364,
+  picBottom: 667,
+  heightPct: 110,
+}
+
+/** 390×667 家族（白拱留白版）；其余走 416×615 家族默认值 */
+const STAGE_PICTURE_390_NAMES = new Set(['chapter_stage_SP1', 'chapter_stage_10001'])
+
+function stagePicture(name: string): StagePicture {
+  return STAGE_PICTURE_390_NAMES.has(name) ? STAGE_PICTURE_390 : STAGE_PICTURE_416
+}
+
+/**
+ * 侧边竖版海报（纯图）：`<img>` 绝对定位、保持源图比例、高度按百分比给，`clip-path` 把画面区以外的外框切掉（百分比相对 img 自己的盒子 = 源图像素）。
+ * 位移要和裁切配套：`clip-path` 只是把框**藏起来**，不会把画面挪上来——纵向补 `translateY(-上切%)` 把画面区上沿对到栏顶（否则栏顶留一条缝），横向补 `translateX(-画面区中心%)`（390 家族的画区并不居中，中心在 50.77%）。
+ */
+function StagePoster(props: { name: string; alt?: string }) {
+  const { name, alt = '' } = props
+  const m = stagePicture(name)
+  const pct = (v: number, total: number) => (v / total) * 100
+  const topInset = pct(m.picTop, m.srcH)
+  const leftInset = pct(m.picLeft, m.srcW)
+  const rightInset = pct(m.srcW - m.picRight, m.srcW)
+  const bottomInset = pct(m.srcH - m.picBottom, m.srcH)
+  const centerPct = pct(m.picLeft + m.picRight, 2 * m.srcW)
+  return (
+    <img
+      src={enneadAssetUrl(name)}
+      alt={alt}
+      loading="lazy"
+      draggable={false}
+      className="absolute left-1/2 top-0 max-w-none select-none"
+      style={{
+        height: `${m.heightPct}%`,
+        clipPath: `inset(${topInset}% ${rightInset}% ${bottomInset}% ${leftInset}%)`,
+        transform: `translate(-${centerPct}%, -${topInset}%)`,
+      }}
+    />
+  )
+}
+
+/**
+ * 卡片形态：`side` = 主线组（左侧竖版海报 `chapter_stage_XX`）、`top` = 诺瓦异闻组（卡面图放最上方）、`plain` = 无图（只有卡头 + 篇目列表）。
+ * 关掉「海报」开关时一律降级成 `plain`：不是换一张版式，是同一张卡少一块图。
+ */
+function cardKind(set: StorySet, showPoster: boolean): 'side' | 'top' | 'plain' {
+  if (!showPoster) return 'plain'
+  if (set.stageImage !== undefined) return 'side'
+  if (set.banner !== undefined) return 'top'
+  return 'plain'
+}
+
+/**
+ * 卡片头（三种形态共用）：浅蓝灰底 + 左侧家族色竖条 + 合集名 + 副标 + 篇数胶囊。
+ * 结构语义走 shadcn 原语（CardHeader / CardTitle / CardDescription / CardAction），皮肤走全站令牌。
+ */
+function SetHead(props: { set: StorySet; accent: string }) {
+  const { set, accent } = props
+  return (
+    <CardHeader className="relative shrink-0 border-b border-ss-set-head-edge bg-ss-set-head py-2 pl-3.5 pr-2">
+      {/* 家族色竖条用内联 style：颜色来自分类元数据，不是静态类名 */}
+      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: accent }} aria-hidden />
+      <CardTitle className="truncate text-[13px] font-bold leading-snug text-ss-primary-deep" title={set.title}>
+        {set.title}
+      </CardTitle>
+      {set.subtitle !== undefined && set.subtitle !== '' && (
+        <CardDescription className="truncate text-[11px] leading-snug text-ss-ink-soft" title={set.subtitle}>
+          {set.subtitle}
+        </CardDescription>
+      )}
+      <CardAction className="flex items-center gap-1.5">
+        {/* 年份（纪年）排在「N 篇」前面：它是章的时间坐标，和篇数同属「这一章的元信息」 */}
+        {set.era !== undefined && set.era !== '' && (
+          <span className="text-[11px] font-medium leading-none tabular-nums text-ss-ink-faint" title={set.era}>
+            {set.era}
+          </span>
+        )}
+        <span className="rounded-pill bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-ss-primary-deep ring-1 ring-ss-set-head-edge">
+          {set.items.length} 篇
+        </span>
+      </CardAction>
+    </CardHeader>
+  )
+}
+
+/**
+ * 主线侧边海报卡：**卡头整行置顶**，卡头下面是分栏——左侧窄竖版海报（`chapter_stage_XX`）+ 右侧可滚动篇目列表。
+ * 海报是**纯图**（选章那套章号白条 / 章名深蓝条是选章控件的语义，档案库的章名已写在卡头上，再叠一遍既重复又压住立绘）；素材自带的边框由 `StagePoster` 按画面区裁掉，只有主线组有侧图（`stageImage`），其它分类走 `TopBannerCard` / `StorySetCard`。
+ */
+function ChapterPosterCard(props: {
   set: StorySet
   accent: string
   hoverById: Readonly<Record<string, MainlineNodeInfo>>
   'data-masonry-card'?: string
 }) {
   const { set, accent } = props
-  const numbered = /^\d+$/.test(set.key)
-  // 主线组键是补零章号（`00`=第 1 章）→ 海报编号用 1 起的两位数；诺瓦组键 `stsp_07` → 编号直接用 `#07`
-  const no = numbered ? String(Number(set.key) + 1).padStart(2, '0') : set.title
-  const chapter = numbered ? set.title : ''
-  const title = set.subtitle ?? set.title
   const first = set.items[0]
-  const single = set.items.length === 1
 
   return (
     <Card
       data-masonry-card={props['data-masonry-card']}
-      className={cn('flex overflow-hidden bg-ss-card transition-shadow hover:shadow-pop', POSTER_CARD_H)}
+      className={cn(
+        'flex flex-col overflow-hidden bg-ss-card transition-shadow hover:shadow-pop',
+        POSTER_CARD_H,
+      )}
     >
-      {/* 左 2/5：海报。渐变底兜住 contain 留白；有首篇才可点（链接进第一篇） */}
-      <div className="relative w-2/5 shrink-0 bg-gradient-to-b from-ss-deep-2 to-ss-deep">
-        {first !== undefined ? (
-          <Link
-            to={`/reader?story=${encodeURIComponent(first.id)}`}
-            aria-label={`阅读 ${title}`}
-            className="block size-full"
-          >
-            <StoryPoster
-              no={no}
-              chapter={chapter}
-              title={title}
-              imageUrl={enneadAssetUrl(set.banner ?? '')}
-              fit="cover"
-              className="size-full"
-            />
-          </Link>
-        ) : (
-          <StoryPoster
-            no={no}
-            chapter={chapter}
-            title={title}
-            imageUrl={enneadAssetUrl(set.banner ?? '')}
-            fit="cover"
-            className="size-full"
-          />
-        )}
-      </div>
+      {/* 卡头整行：横跨卡片全宽，固定在最上面（不是挤在右栏顶部） */}
+      <SetHead set={set} accent={accent} />
 
-      {/* 右 3/5：组名条 + 可滚动关卡列表 */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="relative flex shrink-0 items-center gap-2 border-b border-ss-set-head-edge bg-ss-set-head py-2 pl-3.5 pr-2">
-          <span
-            className="absolute inset-y-0 left-0 w-[3px]"
-            style={{ backgroundColor: accent }}
-            aria-hidden
-          />
-          <span className="truncate text-[13px] font-bold text-ss-primary-deep" title={set.title}>
-            {set.title}
-          </span>
-          {set.subtitle !== undefined && set.subtitle !== '' && (
-            <span className="truncate text-[11px] text-ss-ink-soft" title={set.subtitle}>
-              {set.subtitle}
-            </span>
+      {/* 卡头下面是分栏：左侧窄海报 + 右侧篇目列表 */}
+      <div className="flex min-h-0 flex-1">
+        {/* 左：侧边竖版海报。有首篇才可点（进第一篇）——不是选章控件，不给选中态 */}
+        {/*
+          栏底色用卡片的白色（`bg-ss-card`），不要用深蓝渐变：素材画面区自己带透明像素（390 家族底部是软淡出），底下留深色会出现一条半透明的脏边。
+        */}
+        <div
+          className={cn(
+            'relative shrink-0 overflow-hidden bg-ss-card',
+            STAGE_POSTER_W,
           )}
-          <span className="ml-auto shrink-0 rounded-pill bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-ss-primary-deep ring-1 ring-ss-set-head-edge">
-            {set.items.length} 篇
-          </span>
+        >
+          {set.stageImage !== undefined &&
+            (first !== undefined ? (
+              <Link
+                to={`/reader?story=${encodeURIComponent(first.id)}`}
+                aria-label={`阅读 ${set.title}`}
+                className="block size-full"
+              >
+                <StagePoster name={set.stageImage} />
+              </Link>
+            ) : (
+              <StagePoster name={set.stageImage} />
+            ))}
         </div>
-        <ul className="min-h-0 flex-1 divide-y divide-ss-row-line overflow-y-auto py-1">
+
+        {/* 右：可滚动篇目列表 */}
+        <ul className="min-w-0 flex-1 divide-y divide-ss-row-line overflow-y-auto py-1">
           {set.items.map((it) => (
             <StoryRow
               key={it.id}
               item={it}
               accent={accent}
-              showTitle={single}
+              showTitle={set.items.length === 1}
               info={{ node: props.hoverById[it.id], groupTitle: set.title }}
               groupBanner={set.banner}
             />
           ))}
         </ul>
       </div>
+    </Card>
+  )
+}
+
+/**
+ * 卡面图在上方的卡片（诺瓦异闻选章图 `banner_StorySet_NN`）：横图铺在卡片最上方，下面才是卡头与篇目列表——与主线「侧边竖图」版互为镜像，但两种图不共用组件（素材比例与裁切方式都不同）。
+ * 素材是**带硬边框的卡面**（描边 + 白线 + 底部投影留白），直接铺会露框，裁法统一走 `BannerImage`（放大 113.5% + 上移 4.1%）。
+ */
+function TopBannerCard(props: {
+  set: StorySet
+  accent: string
+  hoverById: Readonly<Record<string, MainlineNodeInfo>>
+  'data-masonry-card'?: string
+}) {
+  const { set, accent } = props
+  const first = set.items[0]
+
+  return (
+    <Card
+      data-masonry-card={props['data-masonry-card']}
+      className="overflow-hidden bg-ss-card transition-shadow hover:shadow-pop"
+    >
+      {/* 卡面图在**上**：有素材才出图，点击进该组第一篇 */}
+      {set.banner !== undefined && first !== undefined && (
+        <Link
+          to={`/reader?story=${encodeURIComponent(first.id)}`}
+          aria-label={`阅读 ${set.title}`}
+          className="block"
+        >
+          <div className="relative aspect-[21/9] w-full overflow-hidden border-b border-ss-row-line bg-ss-deep">
+            <BannerImage asset={set.banner} alt={set.title} loading="lazy" />
+          </div>
+        </Link>
+      )}
+
+      <SetHead set={set} accent={accent} />
+
+      <ul className="divide-y divide-ss-row-line py-1">
+        {set.items.map((it) => (
+          <StoryRow
+            key={it.id}
+            item={it}
+            accent={accent}
+            showTitle={set.items.length === 1}
+            info={{ node: props.hoverById[it.id], groupTitle: set.title }}
+            groupBanner={set.banner}
+          />
+        ))}
+      </ul>
     </Card>
   )
 }
@@ -298,9 +467,8 @@ function StorySetCard(props: {
   'data-masonry-card'?: string
 }) {
   const { set, accent } = props
-  const count = set.items.length
   // 只有一行时不必再在 hover 提示截断的内容，标题本身就是完整信息
-  const single = count === 1
+  const single = set.items.length === 1
 
   // 结构语义走 shadcn 原语（Card/CardHeader/CardTitle/CardDescription/CardAction），
   // 皮肤全走全站令牌；行列表用 `divide-ss-row-line` 分隔——ui-spec §12.14
@@ -310,40 +478,8 @@ function StorySetCard(props: {
       data-masonry-card={props['data-masonry-card']}
       className="overflow-hidden bg-ss-card transition-shadow hover:shadow-pop"
     >
-      {/* 卡头：浅蓝灰底 + 左侧家族色竖条。竖条用内联 style：家族色来自数据/元数据，不是静态类名 */}
-      <CardHeader className="relative border-b border-ss-set-head-edge bg-ss-set-head py-2.5 pl-4 pr-3">
-        <span
-          className="absolute inset-y-0 left-0 w-[3px]"
-          style={{ backgroundColor: accent }}
-          aria-hidden
-        />
-        <CardTitle className="truncate text-[15px] font-bold leading-snug text-ss-primary-deep" title={set.title}>
-          {set.title}
-        </CardTitle>
-        {set.subtitle !== undefined && set.subtitle !== '' && (
-          <CardDescription className="truncate text-[11px] leading-snug text-ss-ink-soft" title={set.subtitle}>
-            {set.subtitle}
-          </CardDescription>
-        )}
-        <CardAction className="mt-0.5 rounded-pill bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-ss-primary-deep ring-1 ring-ss-set-head-edge">
-          {count} 篇
-        </CardAction>
-      </CardHeader>
-
-      {/* 卡面横幅（诺瓦异闻选章图 / 主线章横幅）：有素材才出图，点击进该组第一篇 */}
-      {set.banner !== undefined && set.items[0] !== undefined && (
-        <Link
-          to={`/reader?story=${encodeURIComponent(set.items[0].id)}`}
-          aria-label={`阅读 ${set.title}`}
-          className="block"
-        >
-          <AssetImage
-            name={set.banner}
-            alt={set.title}
-            className="aspect-[21/9] w-full border-b border-ss-row-line object-cover"
-          />
-        </Link>
-      )}
+      {/* 卡头：浅蓝灰底 + 左侧家族色竖条（与侧图版 / 图在上版共用 `SetHead`） */}
+      <SetHead set={set} accent={accent} />
 
       <ul className="divide-y divide-ss-row-line py-1">
         {set.items.map((it) => (
@@ -450,14 +586,34 @@ export function CollectionSwitcher<T extends string>(props: {
 }
 
 /**
+ * 「海报」开关（统计条行尾）：控制档案库卡片是否出图（主线侧边竖版海报 / 诺瓦异闻卡面图）；文案固定「海报」+ 眼睛图标，状态交给 `aria-pressed`（写成「隐藏海报 / 显示海报」会和它打架，读屏用户会听反）。
+ * **不记忆**（只活在页面状态里，刷新回默认出图）；高度必须和统计条胶囊**完全一致**（两边 `px-3 py-1 text-[13px] font-bold`，行盒同高 ⇒ 同为 27.5px），描边要么别画、要么用**内描边**（`ring` 画在盒子外面，贴深蓝底上多出上下各 1px，看上去就是「比统计条高了一点」）。
+ */
+export function PosterToggle(props: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => props.onChange(!props.on)}
+      aria-pressed={props.on}
+      title={props.on ? '隐藏卡片配图' : '显示卡片配图'}
+      className="flex shrink-0 items-center gap-1.5 rounded-pill bg-white/15 px-3 py-1 text-[13px] font-bold text-white/90 shadow-game transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white/70"
+    >
+      {props.on ? <Eye className="size-3.5" aria-hidden /> : <EyeOff className="size-3.5" aria-hidden />}
+      海报
+    </button>
+  )
+}
+
+/**
  * 分类概览（统计条）。同样不使用 `SectionBar` 的分节条造型，
  * 而是「深蓝实心胶囊 + 家族色小圆点」一行，与下方卡头的浅底形成对照，
  * 也不与主线的章名条混淆。
  *
  * 不显示英文代号（`MAIN STORY` / `CG ART` …）：中文分类名已经在切换条上写清了，
  * 再挂一个全大写英文标签只是装饰性噪音，中文介面里也没有它的读者。
+ * `action` 是统计条行尾的**页内操作位**（当前只有「海报」开关）：它属于「当前这一屏的显示偏好」，所以贴着统计条放，挂在分类切换条旁边会显得像全局设置。
  */
-export function CollectionHeading({ groups }: { groups: CollectionGroups }) {
+export function CollectionHeading({ groups, action }: { groups: CollectionGroups; action?: ReactNode }) {
   const text = `收录 ${groups.groupCount}${groups.groupNoun} · 共 ${groups.storyCount} 篇`
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -470,6 +626,7 @@ export function CollectionHeading({ groups }: { groups: CollectionGroups }) {
         {text}
       </span>
       {groups.tagline !== '' && <span className="text-xs text-white/70">{groups.tagline}</span>}
+      {action}
     </div>
   )
 }

@@ -19,6 +19,7 @@ import {
   validateStory,
 } from '@/core/data/schema'
 import type {
+  AvgCharacterDoc,
   Collection,
   ContactsDoc,
   DataPackageManifest,
@@ -134,6 +135,13 @@ class PackageSource implements DataSource {
     const manifest = await this.getManifest()
     if (!manifest.paths.speakers) throw new Error('该数据包不含说话人名字表')
     return (await this.fetchJsonCached(manifest.paths.speakers)) as SpeakersDoc
+  }
+
+  async getAvgCharacter(): Promise<AvgCharacterDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.avgCharacter) throw new Error('该数据包不含 AvgCharacter 角色表')
+    const doc = (await this.fetchJsonCached(manifest.paths.avgCharacter)) as AvgCharacterDoc
+    return { records: Array.isArray(doc.records) ? doc.records : [] }
   }
 
   async getContacts(): Promise<ContactsDoc> {

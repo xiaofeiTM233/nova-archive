@@ -201,6 +201,36 @@ function buildSpeakers(presetDir) {
   }
 }
 
+// AvgCharacter 原始记录（全字段）：id / name / surfix / name_bg_color / reuse / ver。
+// `speakers.json` 只保留运行时最小契约（id → 显示名 + 旁白/玩家归类），映射页要展示复用关系（reuse）与名牌底色（name_bg_color），所以另存一份 `avg-character.json`。
+// 两份不合并：speakers 是阅读器契约，avg-character 是查表资料。
+function buildAvgCharacter(presetDir) {
+  if (presetDir === undefined) return null
+  try {
+    const records = loadPresetRecords(join(presetDir, 'AvgCharacter.lua'))
+    const out = []
+    for (const r of records) {
+      const id = r.get('id')
+      if (typeof id !== 'string' || id === '') continue
+      const rec = { id }
+      const name = r.get('name')
+      if (typeof name === 'string') rec.name = decodeBytes(name)
+      const surfix = r.get('surfix')
+      if (typeof surfix === 'string') rec.surfix = decodeBytes(surfix)
+      const bg = r.get('name_bg_color')
+      if (typeof bg === 'string') rec.nameBgColor = bg
+      const reuse = r.get('reuse')
+      if (typeof reuse === 'string') rec.reuse = reuse
+      const ver = r.get('ver')
+      if (typeof ver === 'string') rec.ver = ver
+      out.push(rec)
+    }
+    return out.length > 0 ? out : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * ==SEXn== 性别代词表（AvgUIText.SEX）：每条是 { 女主词, 男主词 } 两字符串（不是嵌套语言槽数组，
  * 按嵌套数组取会把 21 条全解成空串，阅读器只剩 TА 兜底）。
@@ -968,6 +998,11 @@ function main() {
 
   const speakers = buildSpeakers(args.preset)
   if (speakers !== null) writeJson(join(outDir, 'speakers.json'), speakers)
+
+  // AvgCharacter 原始记录（全字段）：映射页要展示复用关系与名牌色
+  const avgCharacter = buildAvgCharacter(args.preset)
+  if (avgCharacter !== null) writeJson(join(outDir, 'avg-character.json'), { records: avgCharacter })
+
   if (contacts !== null) writeJson(join(outDir, 'contacts.json'), { contacts })
 
   // ==SEXn== 性别代词表（他/她、哥哥/姐姐……，来自 AvgUIText.SEX）
@@ -1019,6 +1054,7 @@ function main() {
       stories: refs.length > 0,
       phone: refs.some((r) => r.entry === 'phone'),
       speakers: speakers !== null,
+      avgCharacter: avgCharacter !== null,
       contacts: contacts !== null,
       sexWords: sexWords !== null,
       commandSchema: false,
@@ -1031,6 +1067,7 @@ function main() {
       storyIndex: 'stories/index.json',
       storiesDir: 'stories/',
       speakers: speakers !== null ? 'speakers.json' : undefined,
+      avgCharacter: avgCharacter !== null ? 'avg-character.json' : undefined,
       contacts: contacts !== null ? 'contacts.json' : undefined,
       sexWords: sexWords !== null ? 'sex-words.json' : undefined,
       textDir: args.lang !== undefined ? 'text' : undefined,
@@ -1049,6 +1086,7 @@ function main() {
   console.log('  phone=' + count('phone') + ' mixed=' + count('mixed') + ' bubble=' + count('bubble') + ' avg=' + count('avg'))
   console.log('分支篇目：' + refs.filter((r) => r.hasBranch).length)
   console.log('说话人：' + (speakers !== null ? Object.keys(speakers.names).length : 0))
+  console.log('AvgCharacter 记录：' + (avgCharacter !== null ? avgCharacter.length : 0))
   console.log('联系人：' + (contacts ? contacts.length : 0))
   console.log('诊断：' + diagnostics.length + ' 条')
   console.log('输出：' + outDir)

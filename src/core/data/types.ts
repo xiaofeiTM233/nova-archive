@@ -35,6 +35,8 @@ export interface PackageCapabilities {
   phone: boolean
   /** 说话人名字表（无则台词只能显示原始 id） */
   speakers: boolean
+  // AvgCharacter 原始角色表（含复用关系 / 名牌色，映射页用）
+  avgCharacter?: boolean
   /** 手机联系人/群聊文本 */
   contacts: boolean
   /** ==SEXn== 性别代词表（他/她、哥哥/姐姐……，来自 AvgUIText.SEX） */
@@ -56,6 +58,7 @@ export interface DataPackagePaths {
   commandSchema?: string
   optionSets?: string
   speakers?: string
+  avgCharacter?: string
   contacts?: string
   sexWords?: string
   textDir?: string
@@ -216,6 +219,27 @@ export interface ContactsDoc {
   contacts: Contact[]
 }
 
+// AvgCharacter 原始记录（`AvgCharacter.lua` 的一条）。
+// 与 `SpeakersDoc.names` 的区别：speakers 是运行时最小契约（id → 显示名），这里保留全部字段——复用关系（`reuse`）、名牌底色（`nameBgColor`）、资源版本（`ver`）。
+export interface AvgCharacterRecord {
+  // 角色 id（`avg1_103` / `avg3_100` / `0`）
+  id: string
+  // 显示名；空串 = 运行时不画名牌（旁白 / 玩家）
+  name?: string
+  // 后缀（仅旁白 / 玩家 / 主角立绘几条用到）
+  surfix?: string
+  // 名牌底色（`#RRGGBB`）
+  nameBgColor?: string
+  // 复用目标 id：该条沿用另一条的角色设定
+  reuse?: string
+  // 资源版本号
+  ver?: string
+}
+
+export interface AvgCharacterDoc {
+  records: AvgCharacterRecord[]
+}
+
 /** ==SEXn== 性别代词表（sex-words.json）：n → 女主词 / 男主词。 */
 export interface SexWordsDoc {
   words: Record<string, { female: string; male: string }>
@@ -330,6 +354,8 @@ export interface DataSource {
   getStoryIndex(): Promise<StoryRef[]>
   getStory(idOrRef: string | StoryRef): Promise<Story>
   getSpeakers?(): Promise<SpeakersDoc>
+  // AvgCharacter 原始角色表（全字段；数据包不含时该方法不存在）
+  getAvgCharacter?(): Promise<AvgCharacterDoc>
   getContacts?(): Promise<ContactsDoc>
   getSexWords?(): Promise<SexWordsDoc>
   getTextTable?(locale: Locale, name: string): Promise<Record<string, string>>

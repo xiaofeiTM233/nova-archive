@@ -37,6 +37,7 @@ const CAPABILITY_LABEL: Record<keyof DataPackageManifest['capabilities'], string
   stories: '剧情',
   phone: '心链',
   speakers: '说话人',
+  avgCharacter: '角色原表',
   contacts: '联系人',
   sexWords: '性别代词',
   commandSchema: '指令字典',

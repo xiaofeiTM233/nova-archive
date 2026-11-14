@@ -138,6 +138,7 @@ stella-data-package/
 │  ├─ index.json                  # 篇目 → 文件（按需懒加载）
 │  └─ {storyId}.json              # 单篇命令流（无损）
 ├─ speakers.json                  # ③ 说话人名字表（avg1_103 → 琥珀）+ 主角名占位配置
+├─ avg-character.json             # ③′ AvgCharacter 原表（全量：id/name/surfix/名牌色/立绘复用/版本），映射页用（可选）
 ├─ contacts.json                  # ④ 手机联系人/群聊（AvgContacts：名字/签名/地标，纯文本）
 ├─ schema/
 │  ├─ commands.json               # ⑤ 指令 schema 字典（AvgCmdDefine）
@@ -187,6 +188,7 @@ export interface DataPackageManifest {
     commandSchema?: string;
     optionSets?: string;
     speakers?: string;                   // speakers.json
+    avgCharacter?: string;               // avg-character.json
     contacts?: string;                   // contacts.json
     textDir?: string;
     assetMap?: string;
@@ -201,6 +203,7 @@ export interface PackageCapabilities {
   stories: boolean;
   phone: boolean;                        // 是否含 pm 短信剧情（心链可用）
   speakers: boolean;                     // 说话人名字表（无则台词只能显示原始 id）
+  avgCharacter?: boolean;                 // AvgCharacter 原表（映射页需要；缺则映射页降级为只有名字）
   contacts: boolean;                     // 手机联系人/群聊文本
   commandSchema: boolean;                // schema 非数据，推荐随包
   assets: boolean;                       // 可选：如需展示背景/立绘等资源
@@ -480,6 +483,37 @@ export interface Contact {
 
 **多语言说明**：`speakers.json` / `contacts.json` 当前只存简中文本（`string`），后续扩展多语言时改为按 `locale` 分文件或字段包裹即可，结构不变。
 
+### 4.5.1 AvgCharacter 原表（可选，映射页数据源）
+
+> `speakers.json` 是「瘦版」原表（只留 `id → name`）；**映射页**要展示完整角色映射（名字 / 后缀 / 名牌色 / 立绘复用 / 版本），因此额外落一张全量表。
+
+```ts
+// avg-character.json —— AvgCharacter 原表全量记录（顺序即原表顺序）
+export interface AvgCharacterDoc {
+  records: AvgCharacterRecord[];
+}
+
+export interface AvgCharacterRecord {
+  // 角色 id（"0" / "avg1_103" / "avg3_100"）
+  id: string;
+  // 显示名；"0"（旁白）/"1"（玩家）为空串
+  name?: string;
+  // 后缀：仅 "0"=旁白、"1"=玩家、"avg3_100"/"avg3_101" 两条主角有值
+  surfix?: string;
+  // 名牌色 hex，如 "#0ABEC5"
+  nameBgColor?: string;
+  // 立绘/资源复用指向的另一个 id，如 "avg1_133"
+  reuse?: string;
+  // 资源版本号，如 "1.2.0"
+  ver?: string;
+}
+```
+
+- **可选**：`manifest.paths.avgCharacter` 缺省时，映射页降级为「只有 id + 名字」（回退读 `speakers.names`），不报错。
+- **字段命名**：源表是 snake_case（`name_bg_color`），落盘统一 camelCase（`nameBgColor`）。
+- **转义字节**：源表里的 `\ddd` 序列在构建期还原为中文字符后再落盘。
+- 章节映射表**不落盘**：它由 `catalog/collections.json` + `text/zh-CN/storychapter.json` / `storysetchapter.json` / `chapter.json` 在前端运行期派生（见 `src/features/mapping/mapping-data.ts`），因为映射关系随目录结构变化、拆表反而更容易失配。
+
 ### 4.6 心链（pm 的视图，无独立数据）
 
 心链 **不引入新数据结构**：它是 `stories/{pmId}.json` 在 `entry === 'phone'` 时的播放模式。
@@ -652,6 +686,7 @@ flowchart LR
 1. `build-stories`：扫描 AVG lua（或已解码 JSON）→ `stories/{id}.json`（无损）+ `stories/index.json`。
 2. `build-schema`：解析 `AvgCmdDefine`/`paramoption`（**十进制转义字节→中文**）→ `schema/*.json`。
 3. `build-speakers`：从 `avgcharacter` **只取 `id → name`** → `speakers.json`（丢弃名牌色/立绘复用等）。
+3b. `build-avg-character`：从 `avgcharacter` 取**全量字段**（`id/name/surfix/name_bg_color/reuse/ver`，`\ddd` 转义还原）→ `avg-character.json`（映射页专用，可选）。
 4. `build-contacts`：解析 `AvgContacts.lua` → `contacts.json`（**只取简中一列**的 name/signature/landmark；区分 `kind: character|group`）。
 5. `build-text`：`data/language/zh_cn/*.json` → `text/zh-CN/*.json`（原样扁平键）。
 6. `build-collections`：依 `story`/`storychapter`/`storyset*` 表 + 文件名前缀归组 9 大类 → `catalog/collections.json`；同时为每篇判定 `entry` 与 `contactId`。
@@ -667,6 +702,7 @@ flowchart LR
 | `tmp_avgcmddefine.lua` | `schema/commands.json` | 转义字节→中文 |
 | `tmp_paramoption.lua` | `schema/option-sets.json` | 同上 |
 | `avgcharacter.json` | `speakers.json` | **只取 `id → name`**；其余字段（名牌色/立绘复用/头像）丢弃 |
+| `avgcharacter.json` | `avg-character.json` | 映射页用：**全量字段** `id/name/surfix/name_bg_color/reuse/ver`（可选包） |
 | `AvgContacts.lua` | `contacts.json` | 手机联系人 + 群聊；**只取简中** name/signature/landmark |
 | `data/language/zh_cn/*.json` | `text/zh-CN/*.json` | 扁平键原样 |
 | `bin/story.bytes`（protobuf，§2.5） | `catalog/mainline-topo.json` | 线格式解析 → 章节/关卡/父子链/时间键 |
@@ -687,5 +723,6 @@ flowchart LR
 | 4 | 数值类 protobuf 表 | 不纳入 |
 | 5 | 多版本数据（CBT2 等） | 属数据不属模型；模型与来源解耦，任意版本只是另一个数据包 |
 | 6 | 说话人 | **纯文本站 → 无注册表、无角色实体**；只保留一张扁平 **说话人名字表** `speakers.json`（`id → name`）+ 主角名占位配置。名牌色/立绘/头像/表情/皮肤一律不要 |
+| 7 | 角色原表 | 映射页需要完整角色映射 → 额外落 **`avg-character.json`**（全量字段，可选包）；**章节映射不落盘**，由目录树 + 章节文本表在前端运行期派生 |
 
 **仍需你提供**：游戏原始 UI 截图（主菜单 / 剧情播放含选项 / 章节选单 / **手机心链界面**）+ 游戏字体。其余无阻塞。

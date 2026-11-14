@@ -292,12 +292,12 @@ export function SearchPage() {
             onValueChange={(v) => {
               if (v !== '') setMode(v as ViewMode)
             }}
-            className="gap-1 rounded-pill bg-ss-tint p-1"
+            className="h-[38px] shrink-0 gap-1 rounded-pill bg-ss-tint p-1"
           >
-            <ToggleGroupItem value="rendered" size="sm">
+            <ToggleGroupItem value="rendered" className="h-[30px] px-3 text-xs">
               渲染文
             </ToggleGroupItem>
-            <ToggleGroupItem value="raw" size="sm">
+            <ToggleGroupItem value="raw" className="h-[30px] px-3 text-xs">
               原文
             </ToggleGroupItem>
           </ToggleGroup>

@@ -1,11 +1,10 @@
 // scripts/build-data-package.ts
-/**
- * 数据包构建脚本雏形（Phase 0）—— 用软件内同一套解析器（lua-lexer/parser/command-ir）
- * 把原始解包 Lua 组装成 docs/data-model.md 定义的数据包。
- *
- * 用法：
- *   npm run build:data -- --lua <剧本目录> --preset <含 AvgCharacter/AvgContacts 的目录> --lang <zh_cn 文本表目录> --out <输出目录>
- */
+// 数据包构建器——用软件内同一套解析器（lua-lexer/parser/command-ir）
+// 把原始解包 Lua 组装成 docs/data-model.md 定义的数据包。
+//
+// 用法：
+//   npm run build:data -- --lua <剧本目录> --preset <含 AvgCharacter/AvgContacts 的目录> --lang <zh_cn 文本表目录> --out <输出目录>
+// 全链（解包 → 反编译 → 出包 → 验收）走 node scripts/build-pipeline.mjs。
 import { readdirSync, readFileSync, mkdirSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { join, basename } from 'node:path'
 
@@ -19,8 +18,9 @@ import { indexSpeakerNames } from '../src/core/data/speakers'
 
 // __PART2__
 
-function parseArgs(argv) {
-  const args = {}
+// 参数键值表：缺失的键一律读成 undefined，调用方用 ?? 兜底
+function parseArgs(argv: string[]): Record<string, string | undefined> {
+  const args: Record<string, string | undefined> = {}
   for (let i = 2; i < argv.length; i++) {
     const key = argv[i] ? argv[i].replace(/^--/, '') : ''
     const value = argv[i + 1]
@@ -32,11 +32,21 @@ function parseArgs(argv) {
   return args
 }
 
-function writeJson(file, data) {
+function writeJson(file: string, data: unknown) {
   writeFileSync(file, JSON.stringify(data, null, 2) + '\n', 'utf8')
 }
 
-const CATEGORY_BY_PREFIX = [
+// 表字段取值：wire type 2 是字节串（UTF-8 文本），其余 wire type 是数值。
+// 字节串显式转 Buffer 再解码，不依赖 slice 结果恰好是 Buffer 实例。
+function fieldText(v: number | Uint8Array, w: number): string {
+  return w === 2 ? Buffer.from(v as Uint8Array).toString('utf8') : String(v)
+}
+
+function fieldValue(v: number | Uint8Array, w: number): string | number {
+  return w === 2 ? Buffer.from(v as Uint8Array).toString('utf8') : (v as number)
+}
+
+const CATEGORY_BY_PREFIX: [RegExp, string][] = [
   [/^stm/i, 'mainline'],
   [/^stsp/i, 'special'],
   [/^pm/i, 'character'],
@@ -181,9 +191,10 @@ function buildSpeakers(presetDir) {
       const decoded = decodeBytes(name)
       names[id] = decoded
       if (decoded !== '') continue
-      const surfix = typeof r.get('surfix') === 'string' ? decodeBytes(r.get('surfix')) : ''
-      if (surfix === '旁白') narrationIds.push(id)
-      else if (surfix === '玩家') talkIds.push(id)
+      const surfix = r.get('surfix')
+      const surfixText = typeof surfix === 'string' ? decodeBytes(surfix) : ''
+      if (surfixText === '旁白') narrationIds.push(id)
+      else if (surfixText === '玩家') talkIds.push(id)
     }
     return {
       names,
@@ -212,7 +223,7 @@ function buildAvgCharacter(presetDir) {
     for (const r of records) {
       const id = r.get('id')
       if (typeof id !== 'string' || id === '') continue
-      const rec = { id }
+      const rec: { id: string; name?: string; surfix?: string; nameBgColor?: string; reuse?: string; ver?: string } = { id }
       const name = r.get('name')
       if (typeof name === 'string') rec.name = decodeBytes(name)
       const surfix = r.get('surfix')
@@ -251,7 +262,7 @@ function buildSexWords(presetDir) {
     for (const key of keys) {
       const entry = sex.get(key)
       if (!(entry instanceof LuaTable)) continue
-      const vals = [...entry].filter((x) => typeof x === 'string' && x !== '')
+      const vals = [...entry].filter((x): x is string => typeof x === 'string' && x !== '')
       const female = vals[0] !== undefined ? decodeBytes(vals[0]) : ''
       const male = vals[1] !== undefined ? decodeBytes(vals[1]) : female
       if (female === '' && male === '') continue
@@ -383,14 +394,17 @@ function decodeStoryTable(dataDir) {
   const recs = rows.map(({ key, fields }, i) => {
     // parents 双列并存：旧表 f15=repeated 父脚本；2026-10-21 新表移位到 f14（见 buildMainlineTopo 注释）。
     // 两者都收，buildMainlineTopo 按 schema 选用。
-    const rec = { parents: [], parents14: [] }
+    const rec: Record<number, unknown> & { parents: string[]; parents14: string[]; row: number } = {
+      parents: [],
+      parents14: [],
+      row: i,
+    }
     for (const { f, w, v } of fields) {
-      if (f === 15) rec.parents.push(w === 2 ? v.toString('utf8') : String(v))
-      else if (f === 14) rec.parents14.push(w === 2 ? v.toString('utf8') : String(v))
-      else if (rec[f] === undefined) rec[f] = w === 2 ? v.toString('utf8') : v
+      if (f === 15) rec.parents.push(fieldText(v, w))
+      else if (f === 14) rec.parents14.push(fieldText(v, w))
+      else if (rec[f] === undefined) rec[f] = fieldValue(v, w)
     }
     if (rec[1] !== key) diagnostics0.push({ level: 'warn', code: 'STORY_KEY_MISMATCH', message: `story.bytes 行 ${i}: key=${key} 但 field1=${rec[1]}` })
-    rec.row = i
     return rec
   })
   console.log('Story 表：' + rows.length + ' 行（表版本 ' + version + '）')
@@ -414,8 +428,8 @@ function decodeChatTable(dataDir) {
   const { version, rows } = parseTableBytes(readFileSync(path), 'chat.bytes')
   const seen = new Set()
   for (const { fields } of rows) {
-    const rec = {}
-    for (const { f, w, v } of fields) if (rec[f] === undefined) rec[f] = w === 2 ? v.toString('utf8') : v
+    const rec: Record<number, string | number> = {}
+    for (const { f, w, v } of fields) if (rec[f] === undefined) rec[f] = fieldValue(v, w)
     const avg = typeof rec[3] === 'string' ? rec[3] : ''
     if (avg.startsWith('PM') && seen.has(avg) === false) {
       seen.add(avg)
@@ -487,8 +501,8 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
   if (scPath !== null) {
     const { rows: scRows } = parseTableBytes(readFileSync(scPath), 'storychapter.bytes')
     for (const { fields } of scRows) {
-      const rec = {}
-      for (const { f, w, v } of fields) if (rec[f] === undefined) rec[f] = w === 2 ? v.toString('utf8') : v
+      const rec: Record<number, string | number> = {}
+      for (const { f, w, v } of fields) if (rec[f] === undefined) rec[f] = fieldValue(v, w)
       if (typeof rec[8] === 'string' && rec[8] !== '') chapterImage.set(Number(rec[1]), rec[8].split('/').pop())
       if (typeof rec[9] === 'string' && rec[9] !== '') chapterBanner.set(Number(rec[1]), rec[9].split('/').pop())
     }
@@ -616,8 +630,15 @@ function buildMainlineTopo(langDir, dataDir, refs, sceneHeads, layoutPath) {
       // 车道 = 列内按关卡编号（code）排序后居中——「A 上、B 中、C 下」由上到下；
       // 排序键：数字前缀数值序（01A < 02A < 12），纯数字在前，字母战斗卡（BT01）在后，script 兜底
       const codeOf = new Map<string, string>()
-      for (const r of rows) if (r[2] !== undefined) codeOf.set(r[2], typeof story[r[F.code]] === 'string' ? story[r[F.code]] : String(r[1]))
-      const codeSortKey = (script: string) => {
+      for (const r of rows) {
+        const script = r[2]
+        if (typeof script !== 'string') continue
+        const rawCode = r[F.code]
+        const text = story[String(rawCode)]
+        codeOf.set(script, typeof text === 'string' ? text : String(r[1]))
+      }
+      // 排序键固定为元组：数字前缀组、数值前缀、code、script
+      const codeSortKey = (script: string): [number, number, string, string] => {
         const code = codeOf.get(script) ?? script
         const m = /^\d+/.exec(code)
         return [m ? 0 : 1, m ? Number(m[0]) : 0, code, script]

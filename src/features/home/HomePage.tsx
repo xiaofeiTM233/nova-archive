@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { BookOpen, GitBranch, Library, Route, Search, Smartphone } from 'lucide-react'
 
-import { pageTitle, type NavRoute } from '@/app/nav-items'
+import { pageTitle, READER_TITLE, type NavRoute } from '@/app/nav-items'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { AssetImage } from '@/core/ui/primitives/asset-image'
 import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
@@ -17,18 +17,25 @@ import { PageBanner } from '@/core/ui/primitives/page-banner'
  * - 不新增自定义令牌，尺寸/圆角/投影沿用已登记 token（§11，cn.ts 无需改动）。
  */
 
-/** 功能入口：图标素材名已对 ennead 实测存在；缺失时自动回退 Lucide 图标 */
+/**
+ * 功能入口：图标素材名已对 ennead 实测存在；缺失时自动回退 Lucide 图标。
+ *
+ * 标题在模块初始化时算好，而不是渲染时再调 `pageTitle(to)`：`/reader` 已不是导航分区
+ * （不占 tab，只是跳转目的页），`pageTitle('/reader')` 会抛「未登记的导航项」并把首页整页打挂。
+ * 阅读器标题的单一来源是 `READER_TITLE`（与阅读页页首标题同一个常量），不是自拟文案。
+ */
 const FEATURES: readonly {
-  to: NavRoute
+  to: NavRoute | '/reader'
+  label: string
   asset: string
   icon: typeof Library
 }[] = [
-  { to: '/library', asset: 'zs_sf_encyclopedia', icon: Library },
-  { to: '/reader', asset: 'zs_soldier_main_handbook1', icon: BookOpen },
-  { to: '/heartlink', asset: 'zs_openfunc_Phone', icon: Smartphone },
-  { to: '/mainline', asset: 'zs_openfunc_Mainline', icon: Route },
-  { to: '/graph', asset: 'zs_soldier_reward_chess', icon: GitBranch },
-  { to: '/search', asset: 'zs_openfunc_TraceHunt', icon: Search },
+  { to: '/library', label: pageTitle('/library'), asset: 'zs_sf_encyclopedia', icon: Library },
+  { to: '/reader', label: READER_TITLE, asset: 'zs_soldier_main_handbook1', icon: BookOpen },
+  { to: '/heartlink', label: pageTitle('/heartlink'), asset: 'zs_openfunc_Phone', icon: Smartphone },
+  { to: '/mainline', label: pageTitle('/mainline'), asset: 'zs_openfunc_Mainline', icon: Route },
+  { to: '/graph', label: pageTitle('/graph'), asset: 'zs_soldier_reward_chess', icon: GitBranch },
+  { to: '/search', label: pageTitle('/search'), asset: 'zs_openfunc_TraceHunt', icon: Search },
 ]
 
 const STATUS_TEXT: Record<'idle' | 'loading' | 'ready' | 'error', string> = {
@@ -138,7 +145,7 @@ export function HomePage() {
                     />
                   </span>
                   <h3 className="min-w-0 truncate text-sm font-medium text-ss-ink">
-                    {pageTitle(f.to)}
+                    {f.label}
                   </h3>
                 </div>
                 <span className="mt-auto pt-3 text-xs text-ss-ink-faint opacity-0 transition-opacity group-hover:opacity-100">

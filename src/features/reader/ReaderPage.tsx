@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
 import { Badge } from '@/components/ui/badge'
@@ -217,6 +217,29 @@ export function ReaderPage() {
   )
 
   if (status !== 'ready') return <NeedSource error={error} status={status} title={READER_TITLE} />
+  // 索引未到就先等：否则深链（尤其是整页刷新）会瞬间闪出「篇目不在数据包」，
+  // 也会让下面的续读判空错判成「没有可续读的篇目」
+  if (storyIndexData === undefined) {
+    return (
+      <div className="space-y-4">
+        <PageBanner title={READER_TITLE} />
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">正在载入篇目索引…</GamePanel>
+      </div>
+    )
+  }
+  // 裸 /reader（首页卡片、旧书签、浏览器历史回退）不带 ?story：有进度就继续最近读过的那篇，
+  // 否则回档案库 —— 不让入口停在「未选择篇目」的死页上
+  if (storyId === null) {
+    const ids = new Set(storyIndexData.map((r) => r.id))
+    let resume: string | null = null
+    let resumeAt = -1
+    for (const [id, p] of Object.entries(progress)) {
+      if (!ids.has(id) || p.updatedAt <= resumeAt) continue
+      resume = id
+      resumeAt = p.updatedAt
+    }
+    return <Navigate to={resume !== null ? `/reader?story=${resume}` : '/library'} replace />
+  }
   if (storyQuery.error !== null) {
     return (
       <div className="space-y-4">
@@ -234,7 +257,12 @@ export function ReaderPage() {
     return (
       <div className="space-y-4">
         <PageBanner title={READER_TITLE} />
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">未选择篇目，请从档案库进入。</GamePanel>
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">
+          篇目「{storyId}」不在当前数据包里，可能已随游戏版本下架。
+          <Link to="/library" className="ml-1 text-ss-primary hover:underline">
+            去档案库 →
+          </Link>
+        </GamePanel>
       </div>
     )
   }

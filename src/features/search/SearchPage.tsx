@@ -8,7 +8,7 @@ import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { pageTitle } from '@/app/nav-items'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Combobox } from '@/components/ui/combobox'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/core/ui/primitives/need-source'
@@ -25,6 +25,7 @@ import {
   computeFacets,
   filterHits,
   groupHits,
+  hasFilters,
   snippetFor,
   type ResultFilters,
   type StoryGroup,
@@ -224,7 +225,7 @@ export function SearchPage() {
     () => groupHits(hits, titleOf, (id) => orderById.get(id) ?? Number.MAX_SAFE_INTEGER),
     [hits, titleOf, orderById],
   )
-  const filtering = filters.category !== '' || filters.speaker !== '' || filters.storyId !== ''
+  const filtering = hasFilters(filters)
 
   const updateQuery = (v: string): void => {
     // 换关键词等于换一次检索，旧的二次筛选不再有意义（选项也整套换掉）
@@ -299,23 +300,29 @@ export function SearchPage() {
 
         {/* 二次筛选：选项都取自当前命中集 */}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <FilterSelect
-            value={filters.category}
-            onChange={(v) => updateFilters({ category: v })}
-            allLabel="全部分类"
-            options={facets.categories.map((c) => [c.name, categoryLabel(c.name) + ' (' + c.count + ')'])}
+          <Combobox
+            values={filters.categories}
+            onChange={(v) => updateFilters({ categories: v })}
+            placeholder="全部分类"
+            options={facets.categories.map((c) => ({
+              value: c.name,
+              label: categoryLabel(c.name) + ' (' + c.count + ')',
+            }))}
           />
-          <FilterSelect
-            value={filters.speaker}
-            onChange={(v) => updateFilters({ speaker: v })}
-            allLabel="全部说话人"
-            options={facets.speakers.map((s) => [s.name, s.name + ' (' + s.count + ')'])}
+          <Combobox
+            values={filters.speakers}
+            onChange={(v) => updateFilters({ speakers: v })}
+            placeholder="全部说话人"
+            options={facets.speakers.map((s) => ({ value: s.name, label: s.name + ' (' + s.count + ')' }))}
           />
-          <FilterSelect
-            value={filters.storyId}
-            onChange={(v) => updateFilters({ storyId: v })}
-            allLabel="全部篇目"
-            options={facets.stories.map((s) => [s.storyId, s.title + ' (' + s.count + ')'])}
+          <Combobox
+            values={filters.storyIds}
+            onChange={(v) => updateFilters({ storyIds: v })}
+            placeholder="全部篇目"
+            options={facets.stories.map((s) => ({
+              value: s.storyId,
+              label: s.title + ' (' + s.count + ')',
+            }))}
           />
           {filtering && (
             <button
@@ -485,30 +492,6 @@ function SnippetRow(props: { doc: SearchDoc; mode: ViewMode; query: string; play
     <span className="break-all text-ss-ink-soft">
       <Highlight text={d.text} query={props.query} />
     </span>
-  )
-}
-
-function FilterSelect(props: {
-  value: string
-  onChange: (v: string) => void
-  allLabel: string
-  options: Array<[string, string]>
-}) {
-  const display = props.value === '' ? 'all' : props.value
-  return (
-    <Select value={display} onValueChange={(v) => props.onChange(v === 'all' ? '' : v)}>
-      <SelectTrigger className="h-8 w-auto min-w-32 rounded-pill px-3 text-xs">
-        <SelectValue placeholder={props.allLabel} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all">{props.allLabel}</SelectItem>
-        {props.options.map(([v, label]) => (
-          <SelectItem key={v} value={v}>
-            {label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 

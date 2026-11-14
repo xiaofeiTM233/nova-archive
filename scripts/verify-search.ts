@@ -73,12 +73,18 @@ check(facets.categories.reduce((n, c) => n + c.count, 0) === hits.length, '分�
 check(facets.stories.reduce((n, s) => n + s.count, 0) === hits.length, '篇目选项计数之和应等于命中数')
 
 const speaker = facets.speakers[0]?.name ?? ''
-const filtered = filterHits(hits, { ...EMPTY_FILTERS, speaker })
+const filtered = filterHits(hits, { ...EMPTY_FILTERS, speakers: [speaker] })
 check(
   filtered.every((d) => d.speaker === speaker),
   `按说话人「${speaker}」筛选后不应混入其他说话人`,
 )
 check(filtered.length === facets.speakers[0]?.count, '筛选后的条数应等于该说话人的计数')
+const two = facets.speakers.slice(0, 2).map((s) => s.name)
+const merged = filterHits(hits, { ...EMPTY_FILTERS, speakers: two })
+check(
+  merged.length === facets.speakers.slice(0, 2).reduce((n, s) => n + s.count, 0),
+  '多选说话人是并集，条数应等于各自计数之和',
+)
 check(filterHits(hits, EMPTY_FILTERS).length === hits.length, '空筛选不应改变命中集')
 
 const categories = [...new Set(hits.map((d) => d.category))].sort()

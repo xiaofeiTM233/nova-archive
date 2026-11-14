@@ -39,22 +39,26 @@ function categoryRank(category: string): number {
   return CATEGORY_RANK[category] ?? 99
 }
 
-/** 前端二次筛选：说话人 / 篇目 / 分类，空串表示不限。 */
+/** 前端二次筛选：分类 / 说话人 / 篇目，每个维度可多选，空数组表示不限。 */
 export interface ResultFilters {
-  category: string
-  speaker: string
-  storyId: string
+  categories: readonly string[]
+  speakers: readonly string[]
+  storyIds: readonly string[]
 }
 
-export const EMPTY_FILTERS: ResultFilters = { category: '', speaker: '', storyId: '' }
+export const EMPTY_FILTERS: ResultFilters = { categories: [], speakers: [], storyIds: [] }
+
+export function hasFilters(f: ResultFilters): boolean {
+  return f.categories.length > 0 || f.speakers.length > 0 || f.storyIds.length > 0
+}
 
 export function filterHits(hits: readonly SearchDoc[], f: ResultFilters): SearchDoc[] {
-  if (f.category === '' && f.speaker === '' && f.storyId === '') return hits.slice()
+  if (!hasFilters(f)) return hits.slice()
   return hits.filter(
     (h) =>
-      (f.category === '' || h.category === f.category) &&
-      (f.speaker === '' || h.speaker === f.speaker) &&
-      (f.storyId === '' || h.storyId === f.storyId),
+      (f.categories.length === 0 || f.categories.includes(h.category)) &&
+      (f.speakers.length === 0 || f.speakers.includes(h.speaker)) &&
+      (f.storyIds.length === 0 || f.storyIds.includes(h.storyId)),
   )
 }
 

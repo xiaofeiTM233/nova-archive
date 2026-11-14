@@ -152,12 +152,16 @@ export function PlayMode(props: {
   const done = session.finished
 
   return (
-    <Card className="overflow-hidden rounded-game border-0 bg-white shadow-pop">
-      {/* 播放控制条 */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-ss-row-line bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-4 py-2">
-        <span className="text-sm font-bold tracking-wide text-white">▶ 播放</span>
+    <>
+      {/* 播放控制条：白底工具条 + 下细线，青色只留给上面的「剧情记录」标题栏；再套自己的 Card 会变成卡中卡 */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-ss-row-line bg-white px-4 py-2">
+        <span className="text-xs font-bold tracking-wide text-ss-ink-faint">▶ 播放</span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <PlayBtn onClick={() => (done ? replay() : setAuto(!auto))} title={done ? '重新播放' : auto ? '暂停' : '播放'}>
+          <PlayBtn
+            onClick={() => (done ? replay() : setAuto(!auto))}
+            title={done ? '重新播放' : auto ? '暂停' : '播放'}
+            tone="primary"
+          >
             {done ? '↻' : auto ? '❚❚' : '▶'}
           </PlayBtn>
           <PlayBtn onClick={step} title="下一句" disabled={session.pendingChoice !== null || done}>
@@ -178,20 +182,20 @@ export function PlayMode(props: {
             onValueChange={(v) => {
               if (v !== '') useReaderStore.getState().setSpeed(Number(v))
             }}
-            className="rounded-pill border border-white/30 bg-white/10 p-0.5"
+            className="rounded-pill border border-ss-row-line bg-ss-tint p-0.5"
           >
             {[1, 2, 4].map((s) => (
               <ToggleGroupItem
                 key={s}
                 value={String(s)}
                 size="sm"
-                className="px-1.5 py-0 text-white data-[state=on]:bg-white data-[state=on]:text-ss-cyan-deep"
+                className="px-1.5 py-0 text-ss-ink-soft data-[state=on]:bg-white data-[state=on]:text-ss-primary-deep data-[state=on]:shadow-game"
               >
                 ×{s}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <span className="text-xs text-white/85">
+          <span className="text-xs text-ss-ink-soft">
             {session.pendingChoice !== null
               ? '请做出选择…'
               : done
@@ -353,7 +357,7 @@ export function PlayMode(props: {
           return null
         })}
       </div>
-    </Card>
+    </>
   )
 }
 
@@ -361,6 +365,8 @@ function PlayBtn(props: {
   onClick: () => void
   title: string
   disabled?: boolean
+  // 主操作（播放/暂停）用主色，其余用浅底
+  tone?: 'primary'
   children: React.ReactNode
 }) {
   return (
@@ -369,7 +375,12 @@ function PlayBtn(props: {
       onClick={props.onClick}
       disabled={props.disabled === true}
       title={props.title}
-      className="grid h-7 min-w-7 place-items-center rounded-pill bg-white/15 px-1.5 text-xs font-bold text-white transition-colors hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-40"
+      className={
+        'grid h-7 min-w-7 place-items-center rounded-pill px-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ' +
+        (props.tone === 'primary'
+          ? 'bg-ss-primary text-white hover:brightness-110'
+          : 'bg-ss-tint text-ss-primary-ink hover:bg-ss-tint-deep')
+      }
     >
       {props.children}
     </button>

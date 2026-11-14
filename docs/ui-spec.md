@@ -762,3 +762,19 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 **分类切换条**八个分类（含兜底的「其它」）全部平铺、**不做「更多」折叠**——总数固定，塞进下拉框只多一次点击；窄屏整条横向滚动。`?kind=` 寻址可直接分享某个分类。
 
 
+**与 §12.10 的边界**：合集页同样不写解释性文案。页脚的「数据来自本地目录/远程数据包」属于**数据溯源**而非实现说明——本项目不内置任何游戏数据，策展页把篇目重新编排后更像「我们提供的内容」，所以必须点明来源。这条豁免仅限溯源，不要推广成可以在别处写说明文字。
+
+### 12.15 阅读器「剧情记录」卡：青色只给标题栏（2026-11-14 修）
+
+**规则**：`ss-cyan → ss-cyan-deep` 这条青渐变在游戏里是**记录弹窗的标题栏**（§2 色板表：「图3 记录弹窗标题栏」）。阅读器的「剧情记录」卡里，**青渐变只能出现一次**——标题栏那条。
+
+| 位置 | 视觉 | 说明 |
+|---|---|---|
+| 标题栏 | `bg-gradient-to-r from-ss-cyan to-ss-cyan-deep`，白字 + 定位针图标 + 右端「全文/播放」胶囊 | 与 `RecordDialog` 标题栏同规格 |
+| 播放控制条 | **白底 + 下细线** `border-b border-ss-row-line bg-white` | 不再是第二条青渐变 |
+| 控制按钮 | `bg-ss-tint` + `text-ss-primary-ink`，hover `bg-ss-tint-deep` | 白底上不能再用 `bg-white/15` + 白字 |
+| 倍速胶囊 | `bg-ss-tint` + `border-ss-row-line`，选中态 `bg-white` + `text-ss-primary-deep` | |
+| 状态文案 | `text-ss-ink-soft`（「播放中…」/「已暂停」/「已播完」） | |
+
+- **不要卡中卡**：`PlayMode` 不再自带 `Card`（`shadow-pop` + `rounded-game`）——外层「剧情记录」卡已经是 `overflow-hidden rounded-game bg-white shadow-pop`，再套一层会出现双层阴影和内圈圆角线。
+- 两条青条上下贴着会糊成一整块青色，且 `bg-white/15` 的白按钮在白底上直接消失——这是「样式不太对」的根因。

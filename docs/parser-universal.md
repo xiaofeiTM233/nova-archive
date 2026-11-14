@@ -1,6 +1,6 @@
 # 通用解析器切换与 LuaS 标题提取（2026-10-25）
 
-> 承接 [parser-bytes.md](parser-bytes.md)（旧解析器验证报告）。游戏更新版本后数据格式未变，
+> 承接 [archive/parser-bytes.md](archive/parser-bytes.md)（旧解析器验证报告）。游戏更新版本后数据格式未变，
 > 但借机把解析器通用化，并解决了字节码剧本的标题提取问题。
 
 ## 1. 通用 .bytes 表解析器（src/core/parse/table-bytes.ts）

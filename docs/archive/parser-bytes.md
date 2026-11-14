@@ -1,5 +1,7 @@
 # 数值表 `.bytes` 解包器解析与正确性验证报告
 
+> 状态：已归档。通用 `.bytes` 解析器已上线，接手记录见 [`../parser-universal.md`](../parser-universal.md)；本文只留作旧解析器的正确性论证。
+
 > 对象：`scripts/build-data-package.ts` 的 `pbReadVarint` / `parseTableBytes`（`scripts/build-data-package.ts:262`、`scripts/build-data-package.ts:275`）
 > 验证数据：`E:\文档\WorkBuddy\2026-10-07-00-56-19\unpacked\data\bin\`（369 张 `.bytes` 表）
 > 验证日期：2026-10-24　验证脚本：`verify-tmp/_parse-check.ts`、`verify-tmp/_final2.ts`、`verify-tmp/_cross-check.ts`

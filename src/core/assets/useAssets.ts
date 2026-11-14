@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import { enneadAssetUrl } from '@/core/assets/cdn'
 import { EMOJI_FILES, PIC_FILES } from '@/core/assets/catalog'
-import { useReaderStore, type PlayerGender } from '@/core/store/readerStore'
+import { useReaderStore, type PlayerGender } from '@/core/store/reader-store'
 
 export interface AssetResolver {
   /**

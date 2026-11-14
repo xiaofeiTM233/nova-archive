@@ -16,8 +16,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { DatabaseZap, HardDrive, Trash2 } from 'lucide-react'
 
 import { cacheClearAll, cacheClearSource, cacheStats, type CacheStats } from '@/core/data/cache'
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { useReaderStore } from '@/core/store/readerStore'
+import { useDataSourceStore } from '@/core/store/data-source-store'
+import { useReaderStore } from '@/core/store/reader-store'
 import { cn } from '@/lib/cn'
 
 import {

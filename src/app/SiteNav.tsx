@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { LayoutGrid, Menu, Sparkle, X } from 'lucide-react'
 
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { useDataSourceStore } from '@/core/store/data-source-store'
 import { AssetImage } from '@/core/ui/primitives/asset-image'
 import { cn } from '@/lib/cn'
 import { NAV_ITEMS, type NavItemDef } from './nav-items'

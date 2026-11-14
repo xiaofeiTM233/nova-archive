@@ -20,7 +20,7 @@ import { Database, HardDrive, Info, SlidersHorizontal, Type } from 'lucide-react
 
 import { pageTitle } from '@/app/nav-items'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { useDataSourceStore } from '@/core/store/data-source-store'
 import { cn } from '@/lib/cn'
 
 import { AboutPanel } from './about-panel'

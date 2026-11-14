@@ -14,11 +14,11 @@ import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { indexSpeakerNames, relabelPlayerSpeaker } from '@/core/data/speakers'
 import { useSpeakers, useStoryIndex } from '@/core/queries/useLibrary'
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { usePlayerName } from '@/core/store/readerStore'
+import { useDataSourceStore } from '@/core/store/data-source-store'
+import { usePlayerName } from '@/core/store/reader-store'
 import type { MainlineTopo, StoryRef } from '@/core/data/types'
 import { cacheGetSearch, cachePutSearch } from '@/core/data/cache'
-import { finalizeIndex, runSearch, type SearchDoc, type SearchIndex } from './searchIndex'
+import { finalizeIndex, runSearch, type SearchDoc, type SearchIndex } from './search-index'
 import {
   EMPTY_FILTERS,
   categoryLabel,

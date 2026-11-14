@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { applyMiSansMirror } from '@/core/fonts/misans'
-import { useFontStore } from '@/core/store/fontStore'
+import { useFontStore } from '@/core/store/font-store'
 
 /**
  * 启动时把 MiSans 的 `<link>` 挂上，并在设置页切换镜像源后立即重挂。

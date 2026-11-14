@@ -18,7 +18,7 @@ import {
   type MiSansMirror,
 } from '@/core/fonts/mirrors'
 import { miSansCssUrl } from '@/core/fonts/misans'
-import { useFontStore } from '@/core/store/fontStore'
+import { useFontStore } from '@/core/store/font-store'
 
 import { SetNotice, SetRow, SetSection, SetSelect, SetTag } from './ui'
 

@@ -5,9 +5,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { useReaderStore } from '@/core/store/readerStore'
+import { useReaderStore } from '@/core/store/reader-store'
 import { parseMarkup, type RtkNode } from '@/core/parse/markup'
-import { useMarkupPlaceholders } from './markup-placeholders'
+import { useMarkupPlaceholders } from '@/core/ui/hooks/use-markup-placeholders'
 
 interface Tok {
   ch: string

@@ -3,8 +3,8 @@
 import { useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { useReaderStore } from '@/core/store/readerStore'
+import { useDataSourceStore } from '@/core/store/data-source-store'
+import { useReaderStore } from '@/core/store/reader-store'
 import type { Collection, MainlineChapter, MainlineChapterRef, MainlineNode, Story, StoryRef } from '@/core/data/types'
 
 function useSourceReady(): boolean {

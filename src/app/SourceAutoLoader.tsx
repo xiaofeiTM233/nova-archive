@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { BUILTIN_PREFIX, useDataSourceStore } from '@/core/store/dataSourceStore'
+import { BUILTIN_PREFIX, useDataSourceStore } from '@/core/store/data-source-store'
 
 /**
  * 启动时自动恢复上次使用的数据源。

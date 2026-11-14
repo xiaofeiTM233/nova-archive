@@ -1,8 +1,8 @@
 import { memo, useMemo, type ReactNode } from 'react'
 
-import { useReaderStore } from '@/core/store/readerStore'
+import { useReaderStore } from '@/core/store/reader-store'
 import { parseMarkup, type MarkupPlaceholders, type RtkNode } from '@/core/parse/markup'
-import { useMarkupPlaceholders } from './markup-placeholders'
+import { useMarkupPlaceholders } from '@/core/ui/hooks/use-markup-placeholders'
 
 function sizePx(v: number): string {
   return Math.max(12, Math.min(30, Math.round(v / 2))) + 'px'

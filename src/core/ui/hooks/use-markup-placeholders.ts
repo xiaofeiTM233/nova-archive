@@ -4,7 +4,7 @@
  */
 import { useMemo } from 'react'
 
-import { useReaderStore } from '@/core/store/readerStore'
+import { useReaderStore } from '@/core/store/reader-store'
 import type { MarkupPlaceholders } from '@/core/parse/markup'
 
 export function useMarkupPlaceholders(playerName: string): MarkupPlaceholders {

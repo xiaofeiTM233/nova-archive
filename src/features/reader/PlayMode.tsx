@@ -20,7 +20,7 @@ import {
   type PlaybackSession,
 } from '@/core/player/session'
 import { pickKey, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
-import { useReaderStore } from '@/core/store/readerStore'
+import { useReaderStore } from '@/core/store/reader-store'
 import { useAssetResolver } from '@/core/assets/useAssets'
 
 /** 自动播放时非台词事件的停留毫秒（除以倍速）。 */

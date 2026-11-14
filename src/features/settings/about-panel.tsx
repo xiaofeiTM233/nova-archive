@@ -5,14 +5,14 @@
  *   - 身份：名称 / 版本 / schema / 游戏版本 / 生成时间 / 来源声明
  *   - 规模：分类数、篇目数、章节数（按分类折算）——数字来自**目录树**而非清单
  *   - 能力：manifest.capabilities 九项，缺失的能力会直接导致某个功能不可用
- *   - 诊断：`dataSourceStore.diagnostics` 累计告警（渲染 / 解析层发现的问题）
+ *   - 诊断：`data-source-store` 的 diagnostics 累计告警（渲染 / 解析层发现的问题）
  *
  * 全部只读：修复是打包侧的事，这里只负责让用户看得见。
  */
 import { AlertTriangle, CircleCheck, FolderTree, Package, Sparkles } from 'lucide-react'
 
 import type { DataPackageManifest } from '@/core/data/types'
-import { useDataSourceStore } from '@/core/store/dataSourceStore'
+import { useDataSourceStore } from '@/core/store/data-source-store'
 import { useCollectionTree } from '@/core/queries/useLibrary'
 
 import { SetGroupTitle, SetNotice, SetSection, SetTag } from './ui'

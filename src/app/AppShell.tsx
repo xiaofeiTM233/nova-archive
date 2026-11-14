@@ -12,7 +12,7 @@
  */
 import { useEffect } from 'react'
 
-import { BUILTIN_PREFIX, useDataSourceStore } from '@/core/store/dataSourceStore'
+import { BUILTIN_PREFIX, useDataSourceStore } from '@/core/store/data-source-store'
 import { LG_SLOT, MD_SLOT, NAV_ITEMS } from './nav-items'
 import { MobileNav, NavItem, OverflowMenu, SiteBrand, SourceStatusDot } from './SiteNav'
 

@@ -36,7 +36,7 @@ import {
   selectEntries,
   useDataSourceStore,
   type SourceEntry,
-} from '@/core/store/dataSourceStore'
+} from '@/core/store/data-source-store'
 
 import {
   CurrentBadge,

@@ -6,7 +6,7 @@
  */
 import { RotateCcw, SlidersHorizontal, UserRound } from 'lucide-react'
 
-import { DEFAULT_PLAYER_NAME, useReaderStore } from '@/core/store/readerStore'
+import { DEFAULT_PLAYER_NAME, useReaderStore } from '@/core/store/reader-store'
 
 import { SetButton, SetGroupTitle, SetInput, SetRow, SetSection, SetSegmented, SetSwitch } from './ui'
 

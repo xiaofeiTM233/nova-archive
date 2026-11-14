@@ -25,7 +25,7 @@ import {
   Unplug,
 } from 'lucide-react'
 
-import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
+import { BUILTIN_SOURCES } from '@/core/data/sources/builtin'
 import {
   createFileMapSource,
   pickLocalDirectory,

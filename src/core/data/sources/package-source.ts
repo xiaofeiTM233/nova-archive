@@ -1,0 +1,200 @@
+// 数据包源基类：本地导入与远程配置共用同一套「读 JSON + 校验 + 缓存」管线，
+// 差异只在「如何按路径拿到文件内容」，读取/校验/缓存逻辑全部复用。
+import {
+  cacheGet,
+  cacheGetStory,
+  cachePut,
+  cachePutStory,
+} from '@/core/data/cache'
+import {
+  checkSchemaVersion,
+  validateManifest,
+  validateStory,
+} from '@/core/data/schema'
+import type {
+  AvgCharacterDoc,
+  Collection,
+  ContactsDoc,
+  DataPackageManifest,
+  DataSource,
+  Locale,
+  MainlineChapter,
+  MainlineTopo,
+  SexWordsDoc,
+  SpeakersDoc,
+  Story,
+  StoryRef,
+} from '@/core/data/types'
+
+export type ReadJson = (path: string) => Promise<unknown>
+export type ReadText = (path: string) => Promise<string>
+
+export interface PackageSourceOptions {
+  id: string
+  name: string
+  kind: 'remote' | 'local'
+  readJson: ReadJson
+  readText?: ReadText
+}
+
+export function normalizePath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '')
+}
+
+export class PackageSource implements DataSource {
+  readonly kind: 'remote' | 'local'
+  readonly id: string
+  readonly name: string
+
+  private readonly readJson: ReadJson
+  private readonly readText?: ReadText
+  private manifestPromise: Promise<DataPackageManifest> | null = null
+
+  constructor(opts: PackageSourceOptions) {
+    this.id = opts.id
+    this.name = opts.name
+    this.kind = opts.kind
+    this.readJson = opts.readJson
+    this.readText = opts.readText
+  }
+
+  private async fetchJsonCached(path: string): Promise<unknown> {
+// 缓存 key 掺入数据包版本/构建时间：数据包重建后自动失效，不再吃到旧 JSON
+
+    const manifest = await this.getManifest()
+    const key = `${this.id}:${manifest.version}:${manifest.generatedAt}:${path}`
+    const cached = await cacheGet<unknown>(key)
+    if (cached !== undefined) return cached
+    const json = await this.readJson(path)
+    await cachePut(key, json)
+    return json
+  }
+
+  async getManifest(): Promise<DataPackageManifest> {
+    this.manifestPromise ??= (async () => {
+      let json: unknown
+      try {
+        json = await this.readJson('manifest.json')
+      } catch (err) {
+        throw new Error(
+          `无法读取 manifest.json：${err instanceof Error ? err.message : String(err)}`,
+          { cause: err },
+        )
+      }
+      const result = validateManifest(json)
+      if (!result.ok) {
+        throw new Error(`manifest.json 校验失败：\n- ${result.errors.join('\n- ')}`)
+      }
+      const versionError = checkSchemaVersion(result.value)
+      if (versionError) throw new Error(versionError)
+      return result.value
+    })()
+    try {
+      return await this.manifestPromise
+    } catch (err) {
+// 失败不缓存，允许重试
+      this.manifestPromise = null
+      throw err
+    }
+  }
+
+  async getCollections(): Promise<Collection[]> {
+    const manifest = await this.getManifest()
+    const json = await this.fetchJsonCached(manifest.paths.collections)
+    return (json as { collections?: Collection[] }).collections ?? []
+  }
+
+  async getStoryIndex(): Promise<StoryRef[]> {
+    const manifest = await this.getManifest()
+    const json = await this.fetchJsonCached(manifest.paths.storyIndex)
+    return (json as { stories?: StoryRef[] }).stories ?? []
+  }
+
+  async getStory(idOrRef: string | StoryRef): Promise<Story> {
+    const ref = typeof idOrRef === 'string' ? await this.resolveRef(idOrRef) : idOrRef
+    const file = normalizePath(ref.file)
+
+    const cached = await cacheGetStory<Story>(this.id, ref.id)
+    if (cached) return cached
+
+    const json = await this.readJson(file)
+    const result = validateStory(json)
+    if (!result.ok) {
+      throw new Error(`剧本 ${ref.id}（${file}）校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    await cachePutStory(this.id, ref.id, result.value)
+    return result.value
+  }
+
+  async getSpeakers(): Promise<SpeakersDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.speakers) throw new Error('该数据包不含说话人名字表')
+    return (await this.fetchJsonCached(manifest.paths.speakers)) as SpeakersDoc
+  }
+
+  async getAvgCharacter(): Promise<AvgCharacterDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.avgCharacter) throw new Error('该数据包不含 AvgCharacter 角色表')
+    const doc = (await this.fetchJsonCached(manifest.paths.avgCharacter)) as AvgCharacterDoc
+    return { records: Array.isArray(doc.records) ? doc.records : [] }
+  }
+
+  async getContacts(): Promise<ContactsDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.contacts) throw new Error('该数据包不含联系人表')
+    return (await this.fetchJsonCached(manifest.paths.contacts)) as ContactsDoc
+  }
+
+  async getSexWords(): Promise<SexWordsDoc> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.sexWords) throw new Error('该数据包不含性别代词表')
+    return (await this.fetchJsonCached(manifest.paths.sexWords)) as SexWordsDoc
+  }
+
+  async getTextTable(locale: Locale, name: string): Promise<Record<string, string>> {
+    const manifest = await this.getManifest()
+    if (!manifest.paths.textDir) throw new Error('该数据包不含文本表')
+    const base = manifest.paths.textDir.replace(/\/$/, '')
+    return (await this.fetchJsonCached(
+      `${base}/${locale}/${name}.json`,
+    )) as Record<string, string>
+  }
+
+  async getMainlineTopo(): Promise<MainlineTopo> {
+    try {
+      const json = await this.fetchJsonCached('catalog/mainline-topo.json')
+      return (json as { chapters?: MainlineChapter[] }).chapters !== undefined
+        ? (json as MainlineTopo)
+        : { chapters: [] }
+    } catch {
+// 数据包不含线路图时优雅降级
+      return { chapters: [] }
+    }
+  }
+
+  async getSearchIndex(): Promise<{ docs: unknown[] } | null> {
+    const manifest = await this.getManifest()
+    if (!manifest.capabilities.search || !manifest.paths.searchIndex) return null
+    try {
+      const json = await this.fetchJsonCached(manifest.paths.searchIndex)
+      const docs = (json as { docs?: unknown[] }).docs
+      return Array.isArray(docs) && docs.length > 0 ? { docs } : null
+    } catch {
+// 预置索引缺失时回退运行时建索引
+      return null
+    }
+  }
+
+  //  预留给 Lua 输入源（Phase 1 解析器接入）
+  readRaw(path: string): Promise<string> {
+    if (!this.readText) throw new Error('该数据源不支持读取原始文本')
+    return this.readText(path)
+  }
+
+  private async resolveRef(id: string): Promise<StoryRef> {
+    const index = await this.getStoryIndex()
+    const ref = index.find((r) => r.id === id)
+    if (!ref) throw new Error(`篇目不存在：${id}`)
+    return ref
+  }
+}

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-import { BUILTIN_SOURCES } from '@/core/data/builtin-sources'
+import { BUILTIN_SOURCES } from '@/core/data/sources/builtin'
 import { createRemoteSource } from '@/core/data/sources'
 import type {
   DataPackageManifest,

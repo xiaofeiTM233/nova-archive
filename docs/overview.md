@@ -39,6 +39,8 @@
 ┌───────────────────────────────────────────────────────────┐
 │ UI 层 features/*（阅读器 / 心链 / 档案库 / 主线 / 线路图 / 检索）│
 ├───────────────────────────────────────────────────────────┤
+│ 查询层 core/queries（共享查询 hooks，绑定数据源与 React Query）│
+├───────────────────────────────────────────────────────────┤
 │ 状态层 core/store（Zustand：数据源 / 阅读器 / 素材）        │
 ├───────────────────────────────────────────────────────────┤
 │ 解析/派生层 core/parse + core/passes（Lua → 命令 IR → Beat[]）│
@@ -65,10 +67,11 @@
 nova-archive/
 ├─ src/
 │  ├─ app/                  # 应用壳：路由 / Provider / 布局 / 启动重连
-│  ├─ features/             # UI 层页面（home library collections reader heartlink
-│  │                        #  mainline topo search settings style）
+│  ├─ features/             # UI 层页面（home collections reader heartlink mainline
+│  │                        #  topo search mapping settings style）
 │  ├─ core/
 │  │  ├─ data/              # schema(zod) + sources(远程/本地) + cache + 内置源
+│  │  ├─ queries/           # 跨页面共享的数据查询 hooks（React Query 绑定数据源）
 │  │  ├─ parse/             # lua-lexer / lua-parser / command-ir / markup / text-rules
 │  │  ├─ passes/            # beats(帧栈) / forks(四套选项方言) / fold-animations
 │  │  ├─ player/            # 解释器 + 共享播放会话（阅读器与心链共用）
@@ -79,7 +82,9 @@ nova-archive/
 │  └─ lib/
 ├─ scripts/
 │  ├─ build-data-package.ts # Lua → 数据包（含 protobuf 表解码）
-│  └─ serve-data.mjs        # 本地数据包静态服务（CORS）
+│  ├─ build-pipeline.mjs     # 解包 → 反编译 → 出包 → 验收的一键流水线
+│  ├─ serve-data.mjs        # 本地数据包静态服务（CORS，支持 --root/--port）
+│  └─ verify-*.ts           # 数据包自检（分组、检索索引）
 ├─ docs/                    # 文档（入口 README.md）
 └─ public/                  # PWA 图标等（游戏素材一律不入库）
 ```

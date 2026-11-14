@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { useCollections } from '@/features/library/useLibrary'
+import { useCollections } from '@/core/queries/useLibrary'
 import {
   buildAvgCharacterRows,
   buildChapterRows,

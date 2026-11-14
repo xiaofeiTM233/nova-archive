@@ -13,7 +13,7 @@ import { AlertTriangle, CircleCheck, FolderTree, Package, Sparkles } from 'lucid
 
 import type { DataPackageManifest } from '@/core/data/types'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { useCollectionTree } from '@/features/library/useLibrary'
+import { useCollectionTree } from '@/core/queries/useLibrary'
 
 import { SetGroupTitle, SetNotice, SetSection, SetTag } from './ui'
 

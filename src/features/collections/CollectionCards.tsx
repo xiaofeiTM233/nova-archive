@@ -10,7 +10,7 @@ import { BannerImage } from '@/core/ui/primitives/banner-image'
 import { enneadAssetUrl } from '@/core/assets/cdn'
 
 import type { CollectionGroups, StorySet, StorySetItem } from './story-groups'
-import type { MainlineNodeInfo } from '@/features/library/useLibrary'
+import type { MainlineNodeInfo } from '@/core/queries/useLibrary'
 import { useHoverAnchor } from './useHoverAnchor'
 
 /**

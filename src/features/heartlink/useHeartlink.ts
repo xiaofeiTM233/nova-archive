@@ -1,7 +1,7 @@
 ﻿import { useMemo } from 'react'
 
 import type { Contact, StoryRef } from '../../core/data/types'
-import { useContacts, useStoryIndex } from '../library/useLibrary'
+import { useContacts, useStoryIndex } from '@/core/queries/useLibrary'
 
 export interface HeartlinkChapter {
   storyId: string

@@ -1,3 +1,5 @@
+// 跨页面共享的数据查询 hooks：把数据源的读取能力绑定到 React Query，供 features 各页直接消费。
+// 放在 core 而非 features，是因为这些 hooks 被 collections / heartlink / reader / search / settings / mapping 共同使用。
 import { useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 

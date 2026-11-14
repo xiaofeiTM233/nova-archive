@@ -13,7 +13,7 @@ import { PhoneChoicePanel, TypingBubble } from '@/core/ui/primitives/phone-choic
 import { PinIcon } from '@/core/ui/primitives/pin-icon'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/core/ui/primitives/need-source'
-import { useSexWordsSync, useStory, useSpeakers } from '@/features/library/useLibrary'
+import { useSexWordsSync, useStory, useSpeakers } from '@/core/queries/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { usePlayerName } from '@/core/store/readerStore'
 import { computeSkipSet } from '@/core/passes/fold-animations'

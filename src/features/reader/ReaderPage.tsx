@@ -12,7 +12,7 @@ import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useSexWordsSync, useSpeakers, useStory, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { useReaderStore } from '@/core/store/readerStore'
+import { usePlayerName, useReaderStore } from '@/core/store/readerStore'
 import { speakerNames } from '@/core/data/speakers'
 import { useAssetResolver } from '@/core/assets/useAssets'
 import { extractBeats } from '@/core/passes/beats'
@@ -39,7 +39,7 @@ export function ReaderPage() {
   const story = storyQuery.data
   const speakersQ = useSpeakers()
   // 主角默认名固定「魔王」（游戏中主角的称呼）；用户可在设置里改
-  const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
+  const playerName = usePlayerName()
   // 玩家行的说话人名跟随主角名：立绘 id（avg3_100/101）与占位 id「1」都算玩家
   const speakers = useMemo(
     () => speakerNames(speakersQ.data, playerName),

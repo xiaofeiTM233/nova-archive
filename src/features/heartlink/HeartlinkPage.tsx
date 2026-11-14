@@ -15,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useSexWordsSync, useStory, useSpeakers } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { useReaderStore } from '@/core/store/readerStore'
+import { usePlayerName } from '@/core/store/readerStore'
 import { computeSkipSet } from '@/core/passes/fold-animations'
 import type { Story, StoryCommand } from '@/core/data/types'
 import {
@@ -64,7 +64,7 @@ export function HeartlinkPage() {
   // 素材解析（头像等，CDN 镜像可在设置中切换）
   const assets = useAssetResolver()
   // 主角默认名固定「魔王」（游戏中主角的称呼）
-  const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
+  const playerName = usePlayerName()
   // 玩家行判定：主角立绘 id + 剧本里的玩家占位 id（"1"）都算玩家
   const playerSpeakers = useMemo(() => {
     const p = speakersQ.data?.player

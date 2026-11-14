@@ -3,6 +3,14 @@ import { persist } from 'zustand/middleware'
 
 import type { SexWordsDoc } from '@/core/data/types'
 
+/** 玩家没取名时的主角显示名（游戏里主角默认就叫这个）。 */
+export const DEFAULT_PLAYER_NAME = '魔王'
+
+/** 主角显示名：取过名用玩家的，没取过回兜底名。 */
+export function usePlayerName(): string {
+  return useReaderStore((s) => (s.playerName !== '' ? s.playerName : DEFAULT_PLAYER_NAME))
+}
+
 export interface ReaderProgress {
   /** 全文模式 = 滚动位置；播放模式 = 最后一个事件的命令 idx */
   idx: number

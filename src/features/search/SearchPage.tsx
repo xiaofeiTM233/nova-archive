@@ -12,9 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/core/ui/primitives/need-source'
+import { indexSpeakerNames, relabelPlayerSpeaker } from '@/core/data/speakers'
 import { useSpeakers, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import { useReaderStore } from '@/core/store/readerStore'
+import { usePlayerName } from '@/core/store/readerStore'
 import type { MainlineTopo, StoryRef } from '@/core/data/types'
 import { cacheGetSearch, cachePutSearch } from '@/core/data/cache'
 import { finalizeIndex, runSearch, type SearchDoc, type SearchIndex } from './searchIndex'
@@ -147,8 +148,9 @@ export function SearchPage() {
   const storyIndexQ = useStoryIndex()
   const refs = useMemo(() => storyIndexQ.data ?? [], [storyIndexQ.data])
   const speakersQ = useSpeakers()
-  const speakerNames = useMemo(() => speakersQ.data?.names ?? {}, [speakersQ.data])
-  const playerName = useReaderStore((s) => s.playerName)
+  // 索引里主角行落的是哨兵（见 indexSpeakerNames），改名不会让缓存失效
+  const indexNames = useMemo(() => indexSpeakerNames(speakersQ.data), [speakersQ.data])
+  const playerName = usePlayerName()
   const topoTitles = useTopoStoryTitles()
 
   const [index, setIndex] = useState<SearchIndex | null>(null)
@@ -166,7 +168,7 @@ export function SearchPage() {
     const t = window.setTimeout(() => {
       if (!alive) return
       setProgress({ done: 0, total: refs.length })
-      void ensureSearchIndex(source, refs, speakerNames, (done, total) => {
+      void ensureSearchIndex(source, refs, indexNames, (done, total) => {
         if (alive) setProgress({ done, total })
       })
         .then((idx) => {
@@ -182,7 +184,7 @@ export function SearchPage() {
       alive = false
       window.clearTimeout(t)
     }
-  }, [source, refs, speakerNames, status])
+  }, [source, refs, indexNames, status])
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -211,11 +213,13 @@ export function SearchPage() {
     () => (index !== null ? runSearch(index, deferredQuery) : null),
     [index, deferredQuery],
   )
-  const facets = useMemo(
-    () => computeFacets(result?.hits ?? [], titleOf),
-    [result, titleOf],
+  // 索引只存哨兵/原始名，展示前统一换成玩家当前取名，筛选与统计都按展示名走
+  const labelled = useMemo(
+    () => relabelPlayerSpeaker(result?.hits ?? [], speakersQ.data, playerName),
+    [result, speakersQ.data, playerName],
   )
-  const hits = useMemo(() => filterHits(result?.hits ?? [], filters), [result, filters])
+  const facets = useMemo(() => computeFacets(labelled, titleOf), [labelled, titleOf])
+  const hits = useMemo(() => filterHits(labelled, filters), [labelled, filters])
   const groups = useMemo(
     () => groupHits(hits, titleOf, (id) => orderById.get(id) ?? Number.MAX_SAFE_INTEGER),
     [hits, titleOf, orderById],

@@ -15,6 +15,7 @@ import { isLuasBytes, extractIntroFromLuas } from '../src/core/parse/luas-string
 import { parseTableBytes } from '../src/core/parse/table-bytes'
 import { decodeBytes, plainText } from '../src/core/parse/text-rules'
 import { extractDocs } from '../src/core/passes/beats'
+import { indexSpeakerNames } from '../src/core/data/speakers'
 
 // __PART2__
 
@@ -976,7 +977,8 @@ function main() {
   // 随包预置检索索引（capabilities.search）：运行时免解析直读
   const searchDocs = []
   if (speakers !== null && storiesForSearch.length > 0) {
-    const names = speakers.names
+    // 主角行落哨兵而不是当前取名，索引才能跨改名复用（展示时再替换）
+    const names = indexSpeakerNames(speakers)
     for (const it of storiesForSearch) {
       try {
         searchDocs.push(...extractDocs(it.ref, it.commands, names))

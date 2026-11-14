@@ -6,12 +6,9 @@
  */
 import { RotateCcw, SlidersHorizontal, UserRound } from 'lucide-react'
 
-import { useReaderStore } from '@/core/store/readerStore'
+import { DEFAULT_PLAYER_NAME, useReaderStore } from '@/core/store/readerStore'
 
 import { SetButton, SetGroupTitle, SetInput, SetRow, SetSection, SetSegmented, SetSwitch } from './ui'
-
-/** 数据包缺省主角名（`speakers.player.defaultName` 没拿到时的兜底，与阅读器一致）。 */
-const FALLBACK_PLAYER_NAME = '魔王'
 
 export function ReadingPanel() {
   const playerName = useReaderStore((s) => s.playerName)
@@ -33,7 +30,7 @@ export function ReadingPanel() {
             <SetInput
               aria-label="主角名"
               className="max-w-60"
-              placeholder={FALLBACK_PLAYER_NAME}
+              placeholder={DEFAULT_PLAYER_NAME}
               value={playerName}
               maxLength={24}
               onChange={(e) => setPlayerName(e.target.value)}

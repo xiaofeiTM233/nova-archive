@@ -1,3 +1,4 @@
+// src/core/data/types.ts
 /**
  * 领域类型 —— 与 docs/data-model.md §4 对齐（数据包契约）。
  * 软件不内置任何游戏内容；一切文本/目录/角色名/联系人来自数据包。
@@ -198,9 +199,14 @@ export interface SceneHeading {
 export interface SpeakersDoc {
   /** 说话人 id → 显示名，含主角（"avg1_103": "琥珀"） */
   names: Record<string, string>
+  /** 旁白 id（游戏里名字为空、不画名牌）；缺省视为没有 */
+  narrationIds?: string[]
   /** 主角名可被玩家改写；正文占位符在渲染时替换 */
   player?: {
+    /** 主角立绘 id（avg3_100 女 / avg3_101 男），显示玩家昵称 */
     speakerIds: string[]
+    /** 剧本里的玩家占位 id（"1"），同样显示玩家昵称 */
+    talkIds?: string[]
     defaultName: string
     placeholders: string[]
   }

@@ -1,3 +1,4 @@
+// src/features/reader/ReaderPage.tsx
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useSexWordsSync, useSpeakers, useStory, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
+import { speakerNames } from '@/core/data/speakers'
 import { useAssetResolver } from '@/core/assets/useAssets'
 import { extractBeats } from '@/core/passes/beats'
 import {
@@ -38,15 +40,11 @@ export function ReaderPage() {
   const speakersQ = useSpeakers()
   // 主角默认名固定「魔王」（游戏中主角的称呼）；用户可在设置里改
   const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
-  // 玩家行的说话人名跟随主角名（数据包里 avg3_100 的「塞拉」只是内部占位名）
-  const speakers = useMemo(() => {
-    const base = speakersQ.data?.names ?? {}
-    const ids = speakersQ.data?.player?.speakerIds ?? []
-    if (ids.length === 0) return base
-    const out = { ...base }
-    for (const id of ids) out[id] = playerName
-    return out
-  }, [speakersQ.data, playerName])
+  // 玩家行的说话人名跟随主角名：立绘 id（avg3_100/101）与占位 id「1」都算玩家
+  const speakers = useMemo(
+    () => speakerNames(speakersQ.data, playerName),
+    [speakersQ.data, playerName],
+  )
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
   const source = useDataSourceStore((s) => s.activeSource)
@@ -495,18 +493,24 @@ const BeatCard = memo(function BeatCard(props: {
     if (b.channel === 'msg') tags.push('短信')
     if (b.sticker) tags.push('表情')
     const stickerUrl = b.sticker ? assets.phoneSticker(b.sticker) : null
+    // 旁白行（说话人为空）游戏里就不画名牌，这里也整行不渲染，避免顶出一条空隙
+    const showName = b.speaker !== ''
     return (
       <Card className="animate-fade-in px-4 py-3">
-        <div className="mb-1 flex flex-wrap items-center gap-1.5">
-          <span
-            className={'text-sm font-bold ' + (b.thought ? 'text-ss-ink-soft' : 'text-ss-primary')}
-          >
-            {b.speaker}
-          </span>
-          {tags.map((t) => (
-            <LineTag key={t} text={t} />
-          ))}
-        </div>
+        {(showName || tags.length > 0) && (
+          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+            {showName && (
+              <span
+                className={'text-sm font-bold ' + (b.thought ? 'text-ss-ink-soft' : 'text-ss-primary')}
+              >
+                {b.speaker}
+              </span>
+            )}
+            {tags.map((t) => (
+              <LineTag key={t} text={t} />
+            ))}
+          </div>
+        )}
         {stickerUrl !== null ? (
           // 表情包本身即消息（实机不套气泡/白底）：只留图片，去掉白框与内边距。
           // 阅读器这一层已有 Card 底，所以这里不再叠一层 white。

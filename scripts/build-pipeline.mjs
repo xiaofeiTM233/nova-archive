@@ -259,6 +259,17 @@ for (const [k, v] of Object.entries({ avg3_133: '波西亚', avg1_103: '琥珀' 
 // 而联系人/speakers 的 avg1_133=夏花 是另一套编号空间的人，绝不能互串。
 if (names.avg3_133 === names.avg1_133) die('avg3_133 与 avg1_133 同名——NPC/联系人编号空间串了')
 
+// 空名角色的归类回归：剧本里的 id "0"（旁白）与 "1"（玩家）没有任何名字，
+// 只能靠 AvgCharacter 的 surfix 区分；漏了它们阅读器会渲染空白说话人
+// （2026-11-14 用户发现的 STm10001_20「有话说但没说话人」）。
+const speakersDoc = readJson('speakers.json')
+const narrationIds = speakersDoc.narrationIds ?? []
+const playerTalkIds = speakersDoc.player?.talkIds ?? []
+if (!narrationIds.includes('0') || !playerTalkIds.includes('1')) {
+  die(`说话人旁白/玩家归类丢失（narrationIds=${JSON.stringify(narrationIds)} talkIds=${JSON.stringify(playerTalkIds)}）——AvgCharacter surfix 解析失效？`)
+}
+console.log(`旁白 id ${narrationIds.join('/')}、玩家占位 id ${playerTalkIds.join('/')} ✓`)
+
 const diags = readJson('diagnostics.json')
 const diagCount = Array.isArray(diags) ? diags.length : (diags.diagnostics?.length ?? 0)
 if (diagCount !== 0) die(`diagnostics 非零：${diagCount} 条`)

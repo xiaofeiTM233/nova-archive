@@ -63,7 +63,7 @@
 `{ id:"avg1_103", name:"琥珀", name_bg_color:"#99d2d9", reuse:"avg1_133", surfix:"玩家" }`
 
 **本工具是纯文本剧情站，只需要其中的 `id → name`**：剧本里台词只带 `avg1_103` 这类 id，要显示「琥珀」就必须有一张名字表。除此之外的字段（`name_bg_color` 名牌底色 / `reuse` 立绘复用 / `surfix` / 立绘 / 头像 / 表情 / 皮肤）**一律不用**——纯文本站不涉及图片与演出。
-> 因此不设「角色实体」，只保留一张扁平 **说话人名字表** `speakers.json`（见 §4.5）。`avg3_100` 为主角。
+> 因此不设「角色实体」，只保留一张扁平 **说话人名字表** `speakers.json`（见 §4.5）。主角立绘为 `avg3_100`（女）/ `avg3_101`（男）。
 
 ### 2.3 手机联系人（`AvgContacts.lua`）
 ```
@@ -448,15 +448,21 @@ export interface BranchEdge {
 ```ts
 /** speakers.json —— 扁平的「说话人 id → 显示名」映射（剧本里台词只带 id） */
 export interface SpeakersDoc {
-  names: Record<string, string>;         // "avg1_103": "琥珀"、"avg3_100": "主角"
+  names: Record<string, string>;         // "avg1_103": "琥珀"
+  narrationIds?: string[];               // ["0"] 旁白：名字为空，游戏不画名牌
   /** 主角名可被玩家改写；正文中的占位符在渲染时替换 */
   player?: {
-    speakerIds: string[];                // ["avg3_100"]
+    speakerIds: string[];                // ["avg3_100","avg3_101"] 主角立绘（女/男），显示玩家昵称
+    talkIds?: string[];                  // ["1"] 剧本里的玩家占位 id，同样显示玩家昵称
     defaultName: string;                 // "主角"
     placeholders: string[];              // ["==PLAYER_NAME=="]
   };
 }
 ```
+
+> `AvgCharacter` 有两条**空名**记录，运行时取名只读 `name`（不读 `surfix`），因此空名即「不画名牌」；
+> 两者靠构建期读 `surfix` 区分：`surfix="旁白"` 的 id `"0"` 是旁白行，`surfix="玩家"` 的 id `"1"` 是玩家台词。
+> 剧本里 `"0"` 约 2878 行（多为叙述）、`"1"` 约 548 行；漏归类会让阅读器渲染空白说话人。
 
 ```ts
 /** contacts.json —— AvgContacts 归一化（含群聊）；只保留文本字段 */

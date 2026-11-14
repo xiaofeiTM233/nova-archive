@@ -1,3 +1,4 @@
+// src/features/heartlink/HeartlinkPage.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
@@ -26,6 +27,7 @@ import {
 import { advance, pickKey, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
+import { speakerNames } from '@/core/data/speakers'
 import { cn } from '@/lib/cn'
 import { useDragScroll } from '@/features/topo/useDragScroll'
 import {
@@ -63,22 +65,16 @@ export function HeartlinkPage() {
   const assets = useAssetResolver()
   // 主角默认名固定「魔王」（游戏中主角的称呼）
   const playerName = useReaderStore((s) => (s.playerName !== '' ? s.playerName : undefined)) ?? '魔王'
-  const playerSpeakerIds = useMemo(
-    () => speakersQ.data?.player?.speakerIds ?? ['avg3_100'],
-    [speakersQ.data],
-  )
-  const playerSpeakers = useMemo(
-    () => new Set(playerSpeakerIds),
-    [playerSpeakerIds],
-  )
+  // 玩家行判定：主角立绘 id + 剧本里的玩家占位 id（"1"）都算玩家
+  const playerSpeakers = useMemo(() => {
+    const p = speakersQ.data?.player
+    return new Set([...(p?.speakerIds ?? ['avg3_100']), ...(p?.talkIds ?? [])])
+  }, [speakersQ.data])
   // 玩家行的说话人名跟随主角名
-  const speakers = useMemo(() => {
-    const base = speakersQ.data?.names ?? {}
-    if (playerSpeakers.size === 0) return base
-    const out = { ...base }
-    for (const id of playerSpeakers) out[id] = playerName
-    return out
-  }, [speakersQ.data, playerSpeakers, playerName])
+  const speakers = useMemo(
+    () => speakerNames(speakersQ.data, playerName),
+    [speakersQ.data, playerName],
+  )
   const story = useStory(chapter !== null ? chapter.storyId : null).data
 
   // 当前话按 SetGroupId 切成的话题段，以及选中的那一个（一次只放一个话题）

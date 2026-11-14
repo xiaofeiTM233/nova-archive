@@ -1,3 +1,4 @@
+// scripts/build-data-package.ts
 /**
  * 数据包构建脚本雏形（Phase 0）—— 用软件内同一套解析器（lua-lexer/parser/command-ir）
  * 把原始解包 Lua 组装成 docs/data-model.md 定义的数据包。
@@ -163,19 +164,36 @@ function loadPresetRecords(file) {
 
 // __PART4__
 
+// AvgCharacter 有两条空名记录，靠 surfix 区分角色（运行时取名只读 name，空名 = 不画名牌）：
+// surfix「旁白」是剧本里的 id "0"，surfix「玩家」是 id "1"。不归类的话两套 id 都会渲染空白说话人。
 function buildSpeakers(presetDir) {
   if (presetDir === undefined) return null
   try {
     const records = loadPresetRecords(join(presetDir, 'AvgCharacter.lua'))
     const names = {}
+    const narrationIds = []
+    const talkIds = []
     for (const r of records) {
       const id = r.get('id')
       const name = r.get('name')
-      if (typeof id === 'string' && typeof name === 'string') names[id] = decodeBytes(name)
+      if (typeof id !== 'string' || typeof name !== 'string') continue
+      const decoded = decodeBytes(name)
+      names[id] = decoded
+      if (decoded !== '') continue
+      const surfix = typeof r.get('surfix') === 'string' ? decodeBytes(r.get('surfix')) : ''
+      if (surfix === '旁白') narrationIds.push(id)
+      else if (surfix === '玩家') talkIds.push(id)
     }
     return {
       names,
-      player: { speakerIds: ['avg3_100'], defaultName: '主角', placeholders: ['==PLAYER_NAME=='] },
+      narrationIds,
+      // 引擎取名对 avg3_100（女）/ avg3_101（男）都返回玩家昵称
+      player: {
+        speakerIds: ['avg3_100', 'avg3_101'],
+        talkIds,
+        defaultName: '主角',
+        placeholders: ['==PLAYER_NAME=='],
+      },
     }
   } catch {
     return null

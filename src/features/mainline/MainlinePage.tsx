@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
-import { GamePanel } from '@/core/ui/primitives/panel'
+import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { pageTitle } from '@/app/nav-items'
 import { StoryCard } from '@/core/ui/primitives/story-card'

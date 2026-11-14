@@ -5,7 +5,7 @@ import { BookOpen, GitBranch, Library, Route, Search, Smartphone } from 'lucide-
 import { pageTitle, READER_TITLE, type NavRoute } from '@/app/nav-items'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { AssetImage } from '@/core/ui/primitives/asset-image'
-import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/panel'
+import { GamePanel, GamePanelHeader, GamePanelTitle } from '@/core/ui/primitives/game-panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 
 /**

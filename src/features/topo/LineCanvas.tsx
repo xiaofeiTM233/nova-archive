@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 
-import { TopoNode, TimePill } from '@/core/ui/primitives/topo-node'
+import { TopoNode } from '@/core/ui/primitives/topo-node'
+import { TimePill } from '@/core/ui/primitives/time-pill'
 import { StoryTooltip } from '@/core/ui/primitives/story-tooltip'
 import { enneadAssetUrl } from '@/core/assets/cdn'
 import { useDragScroll } from './useDragScroll'

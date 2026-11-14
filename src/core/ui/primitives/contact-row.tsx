@@ -1,4 +1,4 @@
-import { ChatAvatar } from '@/core/ui/primitives/chat-bubble'
+import { ChatAvatar } from '@/core/ui/primitives/chat-avatar'
 import { cn } from '@/lib/cn'
 
 /**

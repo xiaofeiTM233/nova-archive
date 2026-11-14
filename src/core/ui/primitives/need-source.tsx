@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-import { GamePanel } from '@/core/ui/primitives/panel'
+import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 
 /**

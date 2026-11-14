@@ -1,18 +1,23 @@
 ﻿import { useState } from 'react'
 
-import { GamePanel } from '@/core/ui/primitives/panel'
+import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { pageTitle } from '@/app/nav-items'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { PhoneFrame } from '@/core/ui/primitives/phone-frame'
 import { ContactRow } from '@/core/ui/primitives/contact-row'
 import { ChatBubble } from '@/core/ui/primitives/chat-bubble'
-import { TimePill, TopoNode, TopoLink } from '@/core/ui/primitives/topo-node'
+import { TimePill } from '@/core/ui/primitives/time-pill'
+import { TopoNode } from '@/core/ui/primitives/topo-node'
+import { TopoLink } from '@/core/ui/primitives/topo-link'
 import { RecordDialog } from '@/core/ui/primitives/record-dialog'
 import { SceneHeadingCard } from '@/core/ui/primitives/scene-heading-card'
-import { TypingBubble, PhoneChoicePanel } from '@/core/ui/primitives/phone-choice'
+import { PhoneChoicePanel } from '@/core/ui/primitives/phone-choice'
+import { TypingBubble } from '@/core/ui/primitives/typing-bubble'
 import { SideTabs } from '@/core/ui/primitives/side-tabs'
-import { SectionBar, Chip, StoryCard } from '@/core/ui/primitives/story-card'
+import { SectionBar } from '@/core/ui/primitives/section-bar'
+import { Chip } from '@/core/ui/primitives/chip'
+import { StoryCard } from '@/core/ui/primitives/story-card'
 
 const DEMO_ENTRIES = [
   { speaker: '联系人甲', text: '这是对话记录里的一条样例文本，用于检查排版与行距。' },

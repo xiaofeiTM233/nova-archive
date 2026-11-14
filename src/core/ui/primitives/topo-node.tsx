@@ -1,15 +1,6 @@
 import { cn } from '@/lib/cn'
 import { enneadAssetUrl } from '@/core/assets/cdn'
 
-/** 拓扑图时间胶囊（灰色半透明）。 */
-export function TimePill(props: { text: string }) {
-  return (
-    <span className="inline-block rounded-pill bg-ss-deep/45 px-3 py-1 text-xs text-white/95">
-      {props.text}
-    </span>
-  )
-}
-
 export type TopoVariant = 'story' | 'battle'
 
 function DocIcon(props: { className?: string }) {
@@ -87,17 +78,6 @@ export function TopoNode(props: { code: string; title: string; variant?: TopoVar
       >
         {props.title}
       </div>
-    </div>
-  )
-}
-
-/** 节点连接线：细亮线 + 两端圆珠。 */
-export function TopoLink(props: { className?: string }) {
-  return (
-    <div className={cn('flex shrink-0 items-center self-center', props.className ?? 'w-12')}>
-      <span className="size-2 rounded-pill bg-white/80 shadow-game" aria-hidden />
-      <span className="h-0.5 flex-1 bg-white/70" aria-hidden />
-      <span className="size-2 rounded-pill bg-white/80 shadow-game" aria-hidden />
     </div>
   )
 }

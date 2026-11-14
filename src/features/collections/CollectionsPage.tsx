@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { PageBanner } from '@/core/ui/primitives/page-banner'
-import { GamePanel } from '@/core/ui/primitives/panel'
+import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { pageTitle } from '@/app/nav-items'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useCollectionTree, useContacts, useMainlineNodeInfo, useSpeakers, useStoryChapterText, useStoryIndex, useStorySetChapterText } from '@/core/queries/useLibrary'

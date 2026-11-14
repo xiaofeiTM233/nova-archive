@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
 import { pageTitle } from '@/app/nav-items'
-import { GamePanel } from '@/core/ui/primitives/panel'
+import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { NeedSource } from '@/core/ui/primitives/need-source'

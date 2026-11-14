@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { enneadAssetUrl } from '@/core/assets/cdn'
 import { BannerImage } from './banner-image'
-import { TimePill } from './topo-node'
+import { TimePill } from './time-pill'
 
 /**
  * 全站唯一的篇目/节点 hover 浮层。

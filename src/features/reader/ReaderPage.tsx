@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { GamePanel } from '@/core/ui/primitives/panel'
+import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { READER_TITLE } from '@/app/nav-items'
 import { MarkupText } from '@/core/ui/primitives/markup-text'

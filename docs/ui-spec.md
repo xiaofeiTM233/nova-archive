@@ -420,9 +420,9 @@ NeedSource({ error, status, title }: { error: string | null; status: string; tit
 - 心链：「当前数据包中没有 entry=phone 的短信篇目（需要包含 pm 剧本与 contacts.json）」→「当前数据包中没有短信篇目。」
 - 阅读器：错误面板底部「若为『数据校验失败』，请检查数据包该篇 JSON 是否符合 docs/data-model.md 契约」。
 - 主线 / 线路图：`catalog/mainline-topo.json`、`--data/--lang` 这些构建命令从空态文案里删掉，只留「数据包不含线路图数据。」「该线路图暂无数据。」
-- `BuiltinSource` 的 `note` 字段删除（`src/core/data/builtin-sources.ts`）——它只用于显示「npm run serve:data 提供的 story-data（596 篇剧本）」，唯一消费者消失后成死字段。
+- `BuiltinSource` 的 `note` 字段删除（`src/core/data/sources/builtin.ts`）——它只用于显示「npm run serve:data 提供的 story-data（596 篇剧本）」，唯一消费者消失后成死字段。
 
-**唯一保留的异常**：`src/core/data/sources/index.ts:162` 的 `catalog/mainline-topo.json` 是真实请求路径（`fetchJsonCached`），不是文案。
+**唯一保留的异常**：`src/core/data/sources/package-source.ts:165` 的 `catalog/mainline-topo.json` 是真实请求路径（`fetchJsonCached`），不是文案。
 
 ### 12.11 页首标题必须等于顶栏 tab 标签
 

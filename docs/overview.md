@@ -70,14 +70,15 @@ nova-archive/
 │  ├─ features/             # UI 层页面（home collections reader heartlink mainline
 │  │                        #  topo search mapping settings style）
 │  ├─ core/
-│  │  ├─ data/              # schema(zod) + sources(远程/本地) + cache + 内置源
+│  │  ├─ data/              # schema(zod) + cache + sources/(远程/本地/内置源)
 │  │  ├─ queries/           # 跨页面共享的数据查询 hooks（React Query 绑定数据源）
 │  │  ├─ parse/             # lua-lexer / lua-parser / command-ir / markup / text-rules
 │  │  ├─ passes/            # beats(帧栈) / forks(四套选项方言) / fold-animations
 │  │  ├─ player/            # 解释器 + 共享播放会话（阅读器与心链共用）
 │  │  ├─ store/             # Zustand stores
 │  │  ├─ assets/            # ennead 素材源：catalog 清单 + URL 拼接 + resolver
-│  │  └─ ui/primitives/     # 游戏语义原语（PhoneFrame/ChatBubble/TopoNode/…）
+│  │  ├─ ui/primitives/     # 游戏语义原语（PhoneFrame/ChatBubble/TopoNode/…）
+│  │  └─ ui/hooks/          # 与原语配套的 React hooks
 │  ├─ components/ui/        # shadcn/ui（深度覆写样式）
 │  └─ lib/
 ├─ scripts/

@@ -66,7 +66,7 @@
 - 私有原语 `src/features/settings/ui.tsx`（`Set` 前缀 15 个）+ `data-table.tsx`（`DataTable` / `DataRow` / `EditField` / `CurrentBadge` / `RowActions`）+ `hooks.ts`（`useTransientNotice`，success/info 3.2s 自动消失、error 常驻；`useSingleFlight` + `BLOCKED` 哨兵；独立成文件避开 `react-refresh/only-export-components`）。
 - 破坏性操作一律行内二次确认（断开 / 删除源 / 三档清理），`Esc` 取消；异步动作统一过 `runTask(label, fn)`，成功失败都有 `SetNotice` 反馈，`busyRef` 同步闸门防连点。
 - 新增能力：数据源「重新加载」（`useDataSourceStore.reconnect()`）、数据源表支持内置源地址覆盖（`builtinOverrides` / `setBuiltinOverride`）、缓存统计与三档清理（`cacheStats()` / `cacheClearSource()` / `cacheClearAll()`，`src/core/data/cache.ts`）、字体加载页内自检（`document.fonts.check` 轮询）、数据包能力与诊断集中展示。
-- 行为变更：`dataSourceStore.activate()` 失败由**静默吞掉**改为置 `status:'error'` 并**抛出**，调用方必须 `.catch()`（`SourceAutoLoader` / `AppShell` 已补）。
+- 行为变更：`data-source-store` 的 activate() 失败由**静默吞掉**改为置 `status:'error'` 并**抛出**，调用方必须 `.catch()`（`SourceAutoLoader` / `AppShell` 已补）。
 - 删除死代码：`src/components/ui/field.tsx`（随旧设置页一并移除，已无引用）。
 - 验证：`tsc -b` 0 error、`eslint src` 0 problem、`npm run build` 通过；另用 CDP 驱动 headless Chrome 在 1280 / 420 两档宽度实测连接、新增、编辑、还原、删除、清缓存全流程（SSR 只验空态——zustand 的 `useSyncExternalStore` 在 SSR 下恒取 `getInitialState()`，切换状态也验不出 ready 分支）。
 

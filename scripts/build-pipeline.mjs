@@ -270,6 +270,16 @@ if (!narrationIds.includes('0') || !playerTalkIds.includes('1')) {
 }
 console.log(`旁白 id ${narrationIds.join('/')}、玩家占位 id ${playerTalkIds.join('/')} ✓`)
 
+// 性别代词表回归：值全空会让所有 ==SEXn== 掉到「TA」兜底（2026-11-14 用户第十章报告）。
+// SEX1 固定是「她/他」，也拿它当性别取向的哨兵。
+const sexWords = readJson('sex-words.json').words ?? {}
+const sex1 = sexWords['1']
+if (Object.keys(sexWords).length < 20 || sex1 === undefined || sex1.female === '' || sex1.male === '') {
+  die(`sex-words.json 不全：${Object.keys(sexWords).length} 条，SEX1=${JSON.stringify(sex1)}——AvgUIText.SEX 解析失效？`)
+}
+if (sex1.female === sex1.male) die(`sex-words.json SEX1 男女词相同（${sex1.female}）——女主词/男主词取反了`)
+console.log(`性别代词 ${Object.keys(sexWords).length} 条，SEX1 女=${sex1.female} 男=${sex1.male} ✓`)
+
 const diags = readJson('diagnostics.json')
 const diagCount = Array.isArray(diags) ? diags.length : (diags.diagnostics?.length ?? 0)
 if (diagCount !== 0) die(`diagnostics 非零：${diagCount} 条`)

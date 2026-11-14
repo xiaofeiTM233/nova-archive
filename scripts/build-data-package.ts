@@ -200,7 +200,10 @@ function buildSpeakers(presetDir) {
   }
 }
 
-/** ==SEXn== 性别代词表（AvgUIText.SEX）：每条 { 女主词[], 男主词[] }，取各数组首个非空值。 */
+/**
+ * ==SEXn== 性别代词表（AvgUIText.SEX）：每条是 { 女主词, 男主词 } 两字符串（不是嵌套语言槽数组，
+ * 按嵌套数组取会把 21 条全解成空串，阅读器只剩 TА 兜底）。
+ */
 function buildSexWords(presetDir) {
   if (presetDir === undefined) return null
   try {
@@ -212,17 +215,17 @@ function buildSexWords(presetDir) {
     const sex = root instanceof LuaTable ? root.get('SEX') : null
     if (!(sex instanceof LuaTable)) return null
     const words = {}
-    for (const key of ['==SEX1==', '==SEX2==', '==SEX3==', '==SEX4==', '==SEX5==', '==SEX6==', '==SEX7==', '==SEX8==', '==SEX9==', '==SEX10==', '==SEX11==', '==SEX12==', '==SEX13==', '==SEX14==', '==SEX15==', '==SEX16==', '==SEX17==', '==SEX18==', '==SEX19==', '==SEX20==', '==SEX21==', '==SEX22==']) {
+    const keys = ['==SEX==']
+    for (let i = 1; i <= 22; i++) keys.push(`==SEX${i}==`)
+    for (const key of keys) {
       const entry = sex.get(key)
       if (!(entry instanceof LuaTable)) continue
-      const firstOf = (t) => {
-        if (!(t instanceof LuaTable)) return ''
-        for (const v of t) if (typeof v === 'string' && v !== '') return decodeBytes(v)
-        return ''
-      }
-      const subs = [...entry].filter((x) => x instanceof LuaTable)
-      const n = key.slice(5, -2)
-      words[n] = { female: firstOf(subs[0]), male: firstOf(subs[1] !== undefined ? subs[1] : subs[0]) }
+      const vals = [...entry].filter((x) => typeof x === 'string' && x !== '')
+      const female = vals[0] !== undefined ? decodeBytes(vals[0]) : ''
+      const male = vals[1] !== undefined ? decodeBytes(vals[1]) : female
+      if (female === '' && male === '') continue
+      // 裸 ==SEX== 在占位符层是 ph.SEX（n 为空串），带编号的是 ph.SEX<n>
+      words[key === '==SEX==' ? '' : key.slice(5, -2)] = { female, male }
     }
     return Object.keys(words).length > 0 ? { words } : null
   } catch {

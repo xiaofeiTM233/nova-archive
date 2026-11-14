@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
-import type { Collection, MainlineChapter, MainlineNode, Story, StoryRef } from '@/core/data/types'
+import type { Collection, MainlineChapter, MainlineChapterRef, MainlineNode, Story, StoryRef } from '@/core/data/types'
 
 function useSourceReady(): boolean {
   return useDataSourceStore((s) => s.status === 'ready' && s.activeSource !== null)
@@ -74,12 +74,10 @@ export function useContacts() {
 }
 
 /**
- * 章名文本表（`StoryChapter`）：把 `{ 'StoryChapter.1.1': '第一章', 'StoryChapter.1.2': '没有记忆的生物' }`
- * 折成 `{ 'StoryChapter.1': { title, subtitle } }`，供合集页主线卡片当档名 / 副标。
- *
+ * 章名文本表（`StoryChapter`）：把 `{ 'StoryChapter.1.1': '第一章', 'StoryChapter.1.2': '没有记忆的生物' }` 折成 `{ 'StoryChapter.1': { title, subtitle, era } }`，供合集页主线卡片当档名 / 副标 / 纪年。
  * 数据包不含该表（或无 `getTextTable`）时优雅降级为空表，卡片退回「第 N 章」。
  */
-export function useStoryChapterText(): Record<string, { title?: string; subtitle?: string }> {
+export function useStoryChapterText(): Record<string, { title?: string; subtitle?: string; era?: string }> {
   return useChapterTable('StoryChapter')
 }
 
@@ -95,17 +93,13 @@ export interface MainlineNodeInfo {
 }
 
 /**
- * 主线篇目 id → 节点旁证（编号 / 简介 / 横幅 / 时间）+ 章号 → 章横幅。
- * 供卡片墙的 hover 浮层使用，两个返回值一起给，免得页面再拉一次同一份 JSON。
- *
- * 为什么不塞进 `story-groups.ts`：那里是纯函数分组（`verify-groups.ts` 用桩数据测），
- * 让它依赖线路图 JSON 会把「分组」和「素材元数据」两条线缠死；
- * 这里取到后由页面直接交给卡片墙。数据包不含线路图 / 取失败时给空表，浮层退化成「只有标题」。
+ * 主线篇目 id → 节点旁证（编号 / 简介 / 横幅 / 时间）+ 篇目 id → 所属章节旁证。
+ * 章节旁证按**篇目 id**索引（键统一小写）：线路图的 `chapter` 把插在中间的特别篇也算一章，和目录组号不是一套编号，章与组只能靠两边都有的篇目 id 认；不塞进 `story-groups.ts`（那里是纯函数分组，依赖线路图 JSON 会把「分组」和「素材元数据」两条线缠死）。
  */
 export function useMainlineNodeInfo(): {
   nodeById: Readonly<Record<string, MainlineNodeInfo>>
-  /** 章号（`00`…`09`）→ 该章在篇目表里的横幅名 */
-  bannerByChapter: Readonly<Record<string, string>>
+  // 主线篇目 id（小写）→ 所属章节旁证（章名 / 副题 / 章节竖版图 / 预览横幅）
+  chapterByStoryId: Readonly<Record<string, MainlineChapterRef>>
 } {
   const ready = useSourceReady()
   const source = useDataSourceStore((s) => s.activeSource)
@@ -117,29 +111,43 @@ export function useMainlineNodeInfo(): {
 
   return useMemo(() => {
     const nodeById: Record<string, MainlineNodeInfo> = {}
-    const bannerByChapter: Record<string, string> = {}
+    const chapterByStoryId: Record<string, MainlineChapterRef> = {}
     for (const ch of q.data?.chapters ?? []) {
-      const info = walkChapter(ch, nodeById)
-      // 目录组 id 就是章号（`00`…`09`），见 `story-groups.ts` 的 `mainlineSet`
-      if (info !== null) bannerByChapter[String(ch.chapter - 1).padStart(2, '0')] = info
+      const { banner, storyIds } = walkChapter(ch, nodeById)
+      const ref: MainlineChapterRef = {
+        chapter: ch.chapter,
+        label: ch.label,
+        name: ch.name,
+        ...(ch.era !== '' ? { era: ch.era } : {}),
+        ...(ch.image !== undefined ? { image: ch.image } : {}),
+        ...(banner !== null ? { banner } : {}),
+      }
+      for (const id of storyIds) chapterByStoryId[id.toLowerCase()] = ref
     }
-    return { nodeById, bannerByChapter }
+    return { nodeById, chapterByStoryId }
   }, [q.data])
 }
 
-/** 递归摊平一章的节点（含 `be` 里嵌的分支小卡），返回该章第一条带横幅的节点横幅名。 */
-function walkChapter(ch: MainlineChapter, out: Record<string, MainlineNodeInfo>): string | null {
+/** 递归摊平一章的节点（含 `be` 里嵌的分支小卡），返回该章的横幅名与篇目 id 列表。 */
+function walkChapter(
+  ch: MainlineChapter,
+  out: Record<string, MainlineNodeInfo>,
+): { banner: string | null; storyIds: string[] } {
   let chapterBanner: string | null = null
+  const storyIds: string[] = []
   const walk = (n: MainlineNode): void => {
-    if (n.storyId !== undefined && out[n.storyId] === undefined) {
-      const info: MainlineNodeInfo = { code: n.code, desc: n.desc, banner: n.banner, time: n.time }
-      out[n.storyId] = info
+    if (n.storyId !== undefined) {
+      if (out[n.storyId] === undefined) {
+        const info: MainlineNodeInfo = { code: n.code, desc: n.desc, banner: n.banner, time: n.time }
+        out[n.storyId] = info
+      }
+      storyIds.push(n.storyId)
     }
     if (chapterBanner === null && n.banner !== undefined) chapterBanner = n.banner
     for (const b of n.be ?? []) walk(b)
   }
   for (const n of ch.nodes) walk(n)
-  return chapterBanner
+  return { banner: chapterBanner, storyIds }
 }
 
 /**
@@ -152,8 +160,8 @@ export function useStorySetChapterText(): Record<string, { title?: string; subti
   return useChapterTable('StorySetChapter')
 }
 
-/** 章名表通用折叠：`<Table>.<id>.<field>` → `{ '<Table>.<id>': { title, subtitle } }`（1=名称，2=副题）。 */
-function useChapterTable(table: string): Record<string, { title?: string; subtitle?: string }> {
+/** 章名表通用折叠：`<Table>.<id>.<field>` → `{ '<Table>.<id>': { title, subtitle, era } }`（1=名称，2=副题，3=纪年）。 */
+function useChapterTable(table: string): Record<string, { title?: string; subtitle?: string; era?: string }> {
   const ready = useSourceReady()
   const source = useDataSourceStore((s) => s.activeSource)
   const q = useQuery({
@@ -163,15 +171,16 @@ function useChapterTable(table: string): Record<string, { title?: string; subtit
   })
 
   return useMemo(() => {
-    const out: Record<string, { title?: string; subtitle?: string }> = {}
+    const out: Record<string, { title?: string; subtitle?: string; era?: string }> = {}
     const re = new RegExp('^(' + table + '\\.\\d+)\\.(\\d+)$')
     for (const [key, value] of Object.entries(q.data ?? {})) {
-      // key 形如 `StoryChapter.3.1`：最后一节是字段号（1=章名，2=副题）
+      // key 形如 `StoryChapter.3.1`：最后一节是字段号（1=章名，2=副题，3=纪年「星塔历 996 年」）
       const m = re.exec(key)
       if (m === null || typeof value !== 'string') continue
       const entry = out[m[1]] ?? {}
       if (m[2] === '1') entry.title = value
       else if (m[2] === '2') entry.subtitle = value
+      else if (m[2] === '3') entry.era = value
       out[m[1]] = entry
     }
     return out

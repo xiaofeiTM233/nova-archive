@@ -345,6 +345,23 @@ export interface MainlineTopo {
   chapters: MainlineChapter[]
 }
 
+// 线路图一章的旁证（`mainline-topo.json` 一章一份，界面按篇目 id 反查）。
+// 档案库的主线卡要「章名 + 副题 + 章节竖版海报」，这三样都在线路图的一章里，横幅取该章第一个节点的。
+export interface MainlineChapterRef {
+  // 章号（线路图里的编号，1 起；插在中间的特别篇也占一号）
+  chapter: number
+  // 章名（第一章 / 特别篇）
+  label: string
+  // 副题（没有记忆的生物）
+  name: string
+  // 年份（时代纪年，如「星塔历 996 年」；卡头「N 篇」前面显示的就是它）
+  era?: string
+  // 章节竖版图名（chapter_stage_01），卡片侧边海报用
+  image?: string
+  // 该章关卡预览横幅名（banner_avg_chapter1），hover 浮层兜底图
+  banner?: string
+}
+
 export interface DataSource {
   readonly kind: 'remote' | 'local'
   readonly id: string

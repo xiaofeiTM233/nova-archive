@@ -17,9 +17,50 @@ const contacts = j<{ contacts: Array<{ id: string; name: string; signature?: str
 const contactById: Record<string, { name: string; signature?: string }> = {}
 for (const c of contacts.contacts ?? []) contactById[c.id] = { name: c.name, signature: c.signature }
 
-const fold = (file: string, table: string): Record<string, { title?: string; subtitle?: string }> => {
+// 主线章节旁证：与 `useMainlineNodeInfo()` 同一套逻辑（篇目 id → 章节）离线复刻一份，
+// 让自检能看出主线各组的章名 / 副题 / 竖版海报（chapter_stage_XX）认得对不对。
+// 目录组 id 与线路图 chapter 不是一套编号，唯一能认的是两边都有的篇目 id。
+interface TopoNode {
+  storyId?: string
+  banner?: string
+  be?: TopoNode[]
+}
+interface TopoChapter {
+  chapter: number
+  label: string
+  name: string
+  era?: string
+  image?: string
+  nodes: TopoNode[]
+}
+const topo = j<{ chapters: TopoChapter[] }>('catalog/mainline-topo.json')
+const mainlineChapterByStoryId: Record<
+  string,
+  { chapter: number; label: string; name: string; era?: string; image?: string; banner?: string }
+> = {}
+for (const ch of topo.chapters) {
+  let banner: string | undefined
+  const ids: string[] = []
+  const walk = (n: TopoNode): void => {
+    if (n.storyId !== undefined) ids.push(n.storyId)
+    if (banner === undefined && n.banner !== undefined) banner = n.banner
+    for (const b of n.be ?? []) walk(b)
+  }
+  for (const n of ch.nodes) walk(n)
+  const ref = {
+    chapter: ch.chapter,
+    label: ch.label,
+    name: ch.name,
+    ...(ch.era !== undefined ? { era: ch.era } : {}),
+    ...(ch.image !== undefined ? { image: ch.image } : {}),
+    ...(banner !== undefined ? { banner } : {}),
+  }
+  for (const id of ids) mainlineChapterByStoryId[id.toLowerCase()] = ref
+}
+
+const fold = (file: string, table: string): Record<string, { title?: string; subtitle?: string; era?: string }> => {
   const raw = j<Record<string, string>>(file)
-  const out: Record<string, { title?: string; subtitle?: string }> = {}
+  const out: Record<string, { title?: string; subtitle?: string; era?: string }> = {}
   const re = new RegExp('^(' + table + '\\.\\d+)\\.(\\d+)$')
   for (const [k, v] of Object.entries(raw)) {
     const m = re.exec(k)
@@ -27,6 +68,7 @@ const fold = (file: string, table: string): Record<string, { title?: string; sub
     const e = out[m[1]] ?? {}
     if (m[2] === '1') e.title = v
     else if (m[2] === '2') e.subtitle = v
+    else if (m[2] === '3') e.era = v
     out[m[1]] = e
   }
   return out
@@ -39,6 +81,7 @@ const groups = buildAllGroups({
   contactById,
   chapterById: fold('text/zh-CN/StoryChapter.json', 'StoryChapter'),
   novaChapterById: fold('text/zh-CN/StorySetChapter.json', 'StorySetChapter'),
+  mainlineChapterByStoryId,
 })
 const baseGroups = groups
 
@@ -56,6 +99,7 @@ const withOrphans = buildAllGroups({
   contactById,
   chapterById: fold('text/zh-CN/StoryChapter.json', 'StoryChapter'),
   novaChapterById: fold('text/zh-CN/StorySetChapter.json', 'StorySetChapter'),
+  mainlineChapterByStoryId,
 })
 const otherG = withOrphans.get('other')
 const otherReal = baseGroups.get('other') ?? null
@@ -101,12 +145,17 @@ const show = (k: string, n = 4): void => {
   }
   console.log(`\n== ${g.label} 前 ${n} 组 ==`)
   for (const s of g.sets.slice(0, n)) {
-    console.log(`- [${s.key}] ${s.title}${s.subtitle ? ` / ${s.subtitle}` : ''}（${s.items.length}）`)
+    console.log(
+      `- [${s.key}] ${s.title}${s.subtitle ? ` / ${s.subtitle}` : ''}（${s.items.length}）` +
+        `${s.era !== undefined ? `  年份=${s.era}` : ''}` +
+        `${s.stageImage !== undefined ? `  竖版图=${s.stageImage}` : ''}` +
+        `${s.banner !== undefined ? `  卡面图=${s.banner}` : ''}`,
+    )
     for (const it of s.items.slice(0, 4)) console.log(`    · ${it.name}${it.lines ? `  ${it.lines}句` : ''}`)
     if (s.items.length > 4) console.log(`    · …另 ${s.items.length - 4} 篇`)
   }
 }
-show('mainline')
+show('mainline', 12)
 show('nova')
 show('heartlink')
 show('cg')

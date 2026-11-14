@@ -676,6 +676,17 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
    - 实测三列顺序 `0,3,6,9 / 1,4,7 / 2,5,8` 变成按行的 `00 01 02 / 03 04 05 …`（每列仍是"哪列最短放哪列"，所以不是机械的三角形排布，而是既保阅读顺序又少留白）。
 4. **点整行进阅读器**，行右侧显示句子数（`commandCount`），静态白底 + `ss-row-line` 分隔（`divide-y divide-ss-row-line`，行 hover 才上 `ss-tint` 底色）；行首圆点用家族色。
 
+**主线分组怎么对上线路图章节（2026-11-14 修）**
+
+主线卡片的章名、章图、横幅都来自 `mainline-topo.json` 的章节，而卡片单位是**目录树里的一组**——两者不是一对一：
+
+- **关联键是篇目 id，不是组号**：章节里的每个节点都带 `storyId`（篇目 id），组里的每篇也有 id。用 id join（`useMainlineNodeInfo` 把拓扑摊成 `chapterByStoryId: Record<string, MainlineChapterRef>`，`story-groups.ts` 的 `joinMainlineChapter` 按组内篇目投票取章）才是可靠映射。
+  > 组号与章号**算术对不上**：拓扑把两个「特别篇」插在中间（第 7 章是特别篇、第 11 章是第二特别篇），所以「第 N 组 = 第 N 章」的规律不成立。老实现用 `Number(group.id)+1` 去拼 `StoryChapter.N`，**章名整整差一位**（组 01 显示成「第二章」）；章节表也因为特别篇占号而不能反查。
+- **一个组可能横跨两章 → 一章一卡**（2026-11-14 修）：目录 `06` 组里既有第六章正篇（19 篇 `stm06_*`）、又有特别篇（10 篇 `STm06x5_*`），而拓扑把它们算**两章**（chapter 6 与 chapter 7「特别篇 · 谜影的序曲」）。以前一组一卡 + 多数票 → 那张特别篇卡整章被吞掉（用户看不到这张卡，也少了 `chapter_stage_SP1` 竖图）。现在 `splitMainlineByChapter` 按章拆：组内每篇各自认章，认不出的按 id 前缀族回退（`stm06_05_a` → `stm06` 那章），一章一张卡，主线因此从 11 张变 12 张。
+  - 章名**用数据原文**（拓扑 `label`）：那张卡叫「特别篇 / 谜影的序曲」。不自己拼「6.5」——数据包全文搜 `"6.5"` 零命中（章名表写「特别篇」、拓扑 `chapter` 是 7），「6.5」只是选章页 `MainlinePage.posterNo` 里为了模仿游戏写死的显示值，不该当成数据引用到档案库。代价：两张特别篇卡标题同名，靠副题区分。
+- **第零章接不上线路图**：拓扑从第一章起，`stm00_*` 落在**兜底**（`fallbackChapterTitle`）→ 章名「第零章」、无侧图（该组走 `plain` 形态）。
+- `scripts/verify-groups.ts` 里做了同一份旁证（离线读拓扑 + 同样的 join），章名/竖图/横图逐组打印，改规则先跑它。
+
 **hover 浮层**（`src/core/ui/primitives/story-tooltip.tsx` 的 `StoryTooltip` + `preview-assets.ts` + `useHoverAnchor.ts`）：
 
 浮层**只有一份实现**，线路图节点卡 `NodeTooltip` 与档案库行预览共用它：`fixed w-48`、`rounded-card bg-ss-deep/95`、白字、`shadow-pop` + `ring-white/20`、`backdrop-blur-sm`，内容顺序也是「16:9 图 → 编号 → 标题 → 简介 → 时间胶囊」。先做过白色卡片的版本，比深色卡更像侧栏表单、也更抢主角，所以回退到线路图那一套——**两处浮层长得一样，用户不必学两遍**。
@@ -698,7 +709,7 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
 - `cg_npc{owner}_{n}` 同属第一族，但**只放行实测有素材的所有者**（`NPC_OWNERS_WITH_EP = {'133'}`）。`npc172/173/174` 实测 404，是 NPC 路人 CG。新增所有者前先 HEAD 一把 URL。
 - 实测分布：596 篇里 202 篇有按 id 推导的预览（CG 剧情 120/120（含 `npc133` 2 篇）、CG 立绘 24/24、诺瓦异闻 56/56）；主线 / 心链 / 活动 / 委托 / 气泡 / 其它没有按 id 的素材。
-- **主线行靠线路图数据补**：`useMainlineNodeInfo()`（`useLibrary.ts`）把 `mainline-topo.json` 的节点摊平成 `nodeById`（含 `n.be` 分支），浮层拿 `code`（编号）、`title`/`desc`、`time`（游戏内时间）和 `banner`；章里第一个有横幅的节点同时记进 `bannerByChapter`，由 `mainlineSet` 挂到该组卡片的 `banner` 上，行浮层用它当预览图。
+- **主线行靠线路图数据补**：`useMainlineNodeInfo()`（`useLibrary.ts`）把 `mainline-topo.json` 的节点摊平成 `nodeById`（含 `n.be` 分支），浮层拿 `code`（编号）、`title`/`desc`、`time`（游戏内时间）和 `banner`；同时把每个章节摊成 `chapterByStoryId`（篇目 id 小写 → `{chapter, label, name, image, banner}`），供主线卡片取章名、竖版章图与组横幅（见上文「主线分组怎么对上线路图章节」）。
 - **线路图没收全的主线篇目**：`collections.json` 的主线有 **227** 篇，`mainline-topo.json` 只有 **154** 篇，**73 篇不在图里**（含整个第零章 `stm00_*`，线路图从第一章起；还有 `stm01_08_b`、`stm02_02_c` 这类分支篇）。这些行**不编编号、不编时间**，浮层退化成「篇名 + 摘要（没有就写上级章名）」，图仍借该章横幅。新增章节时若线路图没跟上，表现就是这几行"差点东西"，不是 bug。
 - 浮层是 `fixed`：卡片有 `overflow-hidden`，`absolute` 会被裁掉。
 - 图片在固定的 `aspect-video` 框里铺满：浮层宽度固定，图高固定才能保证上/下翻边、左右夹边都在预算内；图没加载完先 `opacity-0`，`onError` 整块不渲染，不留破图占位。
@@ -716,4 +727,3 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 **分类切换条**八个分类（含兜底的「其它」）全部平铺、**不做「更多」折叠**——总数固定，塞进下拉框只多一次点击；窄屏整条横向滚动。`?kind=` 寻址可直接分享某个分类。
 
 
-**与 §12.10 的边界**：合集页同样不写解释性文案。页脚的「数据来自本地目录/远程数据包」属于**数据溯源**而非实现说明——本项目不内置任何游戏数据，策展页把篇目重新编排后更像「我们提供的内容」，所以必须点明来源。这条豁免仅限溯源，不要推广成可以在别处写说明文字。

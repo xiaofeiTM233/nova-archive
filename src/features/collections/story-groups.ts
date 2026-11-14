@@ -22,7 +22,7 @@
  * 分组**不读单篇正文**：id/标题/目录树/统计字段就够，因此卡片列表一次渲染完，不必等 596 篇 IO。
  * 每篇的「句子数」取 `StoryRef.commandCount`（构建数据包时已预算，非运行时统计）。
  */
-import type { Collection, StoryRef } from '@/core/data/types'
+import type { Collection, MainlineChapterRef, StoryRef } from '@/core/data/types'
 
 import { claimsStory, collectionMeta, keyOfCollection, type CollectionKey } from './collection-meta'
 import { previewAssetName } from './preview-assets'
@@ -57,8 +57,13 @@ export interface StorySet {
   title: string
   /** 卡片头副标（章副题、CG 张数等；留空不渲染） */
   subtitle?: string
+  // 年份（纪年，如「星塔历 996 年」；主线章卡「N 篇」前面显示）
+  era?: string
   /** 整组共用的 hover 预览图（主线章横幅；组内各篇没有自己的素材时用它） */
   banner?: string
+  // 章节竖版海报素材名（`chapter_stage_01`，主线选章同款竖图）：只有主线组有，
+  // 卡片左侧用它当侧边海报（纯图，素材自带的边框由卡片裁掉）
+  stageImage?: string
   items: StorySetItem[]
 }
 
@@ -140,16 +145,15 @@ export interface BuildInput {
   speakerNames: Record<string, string>
   /** 手机联系人 id → 联系人（档名与签名优先来源） */
   contactById: Record<string, { name: string; signature?: string }>
-  /** 章名文本表：`StoryChapter.1` → { title: '第一章', subtitle: '没有记忆的生物' } */
-  chapterById: Record<string, { title?: string; subtitle?: string }>
+  // 章名文本表：`StoryChapter.1` → { title: '第一章', subtitle: '没有记忆的生物', era: '星塔历 996 年' }
+  chapterById: Record<string, { title?: string; subtitle?: string; era?: string }>
   /** 诺瓦异闻章表：`StorySetChapter.1001` → { title: '#01', subtitle: '刀尖之寒，掌心之暖' } */
   novaChapterById?: Record<string, { title?: string; subtitle?: string }>
   /**
-   * 章号（`00`…`09`，即主线目录组 id）→ 该章横幅素材名（`banner_avg_chapterX`）。
-   * 主线没有按篇的素材，同一章共用这张横幅，所以补在**组**上（`StorySet.banner`）而不是每篇重复。
-   * 来源是 `useMainlineNodeInfo()`；缺省时主线行 hover 只有文字、没有图。
+   * 主线篇目 id（小写）→ 所属章节旁证（章名 / 副题 / 章节竖版图 / 预览横幅）；来源是 `useMainlineNodeInfo()` 的 `chapterByStoryId`，缺省时主线组没有竖版海报，章名退回 `StoryChapter` 文本表。
+   * 不按章号直接取：目录组 id 与线路图的 `chapter` 不是一套编号（线路图把插在中间的特别篇也算一章），两边唯一共有的键是篇目 id。
    */
-  mainlineBannerByChapter?: Record<string, string>
+  mainlineChapterByStoryId?: Record<string, MainlineChapterRef>
 }
 
 type DirGroup = { id: string; title: string; subtitle?: string; refs: GroupingStoryRef[] }
@@ -307,7 +311,14 @@ function buildSetsFor(
 ): StorySet[] {
   const meta = collectionMeta(key)
   if (meta.useCollectionGroups) {
-    // 主线 / 心链：目录树已经切好组，沿用分组与顺序（跨分类认领出来的按前缀补成新组）
+    if (key === 'mainline') {
+      // 主线：一个目录组可能横跨**两个线路图章节**（组 `06` = 第六章正篇 + 组里那 10 篇特别篇），
+      // 一组一卡会把其中一整章吞掉（那张特别篇卡就是这么没的），所以按章拆卡。
+      const sets = groups.flatMap((g) => splitMainlineByChapter(g, input))
+      if (extra.length > 0) sets.push(...regroupByStoryFacts(key, extra, input))
+      return sets
+    }
+    // 心链：目录树已经切好组，沿用分组与顺序（跨分类认领出来的按前缀补成新组）
     const sets = groups.map((g) => buildSet(key, g, input))
     if (extra.length > 0) sets.push(...regroupByStoryFacts(key, extra, input))
     return sets
@@ -618,27 +629,162 @@ function stripOwner(title: string, prefixes: Array<string | undefined>): string 
 }
 
 /**
- * 主线：目录组 id 是章号（`00`…`09`）。
- * 章名取自 `StoryChapter` 文本表（`第一章` / 副题 `没有记忆的生物`）；拿不到就退回「第 N 章」。
- * 篇名之间没有公共前缀（实测同章是「梦醒时分 / 过去的痕迹 / …」），所以行内保持完整篇名。
+ * 主线：目录组 id 是章号（`00`…`09`），章名 / 副题 / 章节竖版海报都取自**线路图的一章**；组与章节按**篇目 id** 对应，不拿组号当章号算（线路图把插在中间的特别篇也算一章，`07` 之后组号与 chapter 号差一位）。
+ * 没有线路图时退到 `StoryChapter` 文本表（按章名里的中文数字反查），再拿不到写「第 N 章」。
  */
 function mainlineSet(group: DirGroup, input: BuildInput): StorySet {
-  const numbered = /^\d+$/.test(group.id)
-  const chapterId = numbered ? `StoryChapter.${Number(group.id) + 1}` : undefined
-  const chap = chapterId !== undefined ? input.chapterById[chapterId] : undefined
-  // 章横幅：目录组 id 是补零的章号（`00`），线路图里的 chapter 字段从 1 起，键在 hook 里已对齐成补零形式
-  const banner = numbered ? input.mainlineBannerByChapter?.[group.id] : undefined
+  return mainlineSetOf(group, group.refs, input)
+}
+
+/** 同 `mainlineSet`，但只针对给定的一批篇目（拆卡后剩下没认到章的那部分用）。 */
+function mainlineSetOf(group: DirGroup, refs: GroupingStoryRef[], input: BuildInput): StorySet {
+  const chapter = joinMainlineChapter(refs, input.mainlineChapterByStoryId)
+  const chap = chapter !== undefined ? undefined : chapterByGroupNumber(input.chapterById, group.id)
   // 非章号组（`sp` 特殊篇）：旧数据是主线特殊篇章，标题不能再用「主线剧情」——
   // 卡头本身就有分类名，同词拼接只会出现「主线剧情-主线剧情」这种无信息标题
   // （2026-10-27 用户指出的就是它）。特殊篇之间没有公共章名，直接用「特殊篇」。
   const spTitle = '特殊篇'
   return {
     key: group.id,
-    title: chap?.title ?? (numbered ? `第 ${Number(group.id) + 1} 章` : spTitle),
-    subtitle: chap?.subtitle,
-    banner,
-    items: group.refs.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
+    title: chapter?.label ?? chap?.title ?? (/^\d+$/.test(group.id) ? fallbackChapterTitle(group.id) : spTitle),
+    subtitle: chapter?.name ?? chap?.subtitle,
+    era: chapter?.era ?? chap?.era,
+    banner: chapter?.banner,
+    stageImage: chapter?.image,
+    items: refs.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
   }
+}
+
+/**
+ * 主线卡 = **线路图的一章**；目录组横跨多章时拆成多张卡（组 `06` = 第六章正篇 19 篇 + 组里那 10 篇特别篇，在线路图里是两章，一组一卡会把特别篇整章吞掉）。
+ * 组内每篇各自认章，认不出的按 id 前缀族回退到同族章；一章一张卡，只有一章时维持原样。
+ */
+function splitMainlineByChapter(group: DirGroup, input: BuildInput): StorySet[] {
+  const table = input.mainlineChapterByStoryId
+  if (table === undefined) return [mainlineSet(group, input)]
+
+  const buckets = new Map<number, { ref: MainlineChapterRef; refs: GroupingStoryRef[] }>()
+  const loose: GroupingStoryRef[] = []
+  for (const r of group.refs) {
+    const ch = table[r.id.toLowerCase()]
+    if (ch === undefined) {
+      loose.push(r)
+      continue
+    }
+    const b = buckets.get(ch.chapter)
+    if (b === undefined) buckets.set(ch.chapter, { ref: ch, refs: [r] })
+    else b.refs.push(r)
+  }
+  // 只有一章（或一章都没认到）：走老路，一张卡 = 一个目录组
+  if (buckets.size <= 1) return [mainlineSet(group, input)]
+
+  // 认不出章的篇目：按 id 前缀族回退到同族的章（`stm06_05_a` → `stm06` 那一章）
+  const chapterOfPrefix = new Map<string, number>()
+  for (const [no, b] of buckets) {
+    for (const r of b.refs) {
+      const p = storyPrefix(r.id)
+      if (p !== null && !chapterOfPrefix.has(p)) chapterOfPrefix.set(p, no)
+    }
+  }
+  const leftovers: GroupingStoryRef[] = []
+  for (const r of loose) {
+    const p = storyPrefix(r.id)
+    const no = p !== null ? chapterOfPrefix.get(p) : undefined
+    if (no === undefined) leftovers.push(r)
+    else buckets.get(no)!.refs.push(r)
+  }
+
+  const sets = [...buckets.values()]
+    .sort((a, b) => a.ref.chapter - b.ref.chapter)
+    .map((b) => mainlineChapterSet(group, b.ref, b.refs))
+  if (leftovers.length > 0) sets.push(mainlineSetOf(group, leftovers, input))
+  return sets
+}
+
+/** 一章一卡：卡头（章名 / 副题）、竖版海报、卡面横幅都取那一章的。 */
+function mainlineChapterSet(
+  group: DirGroup,
+  chapter: MainlineChapterRef,
+  refs: GroupingStoryRef[],
+): StorySet {
+  return {
+    key: `${group.id}#${chapter.chapter}`,
+    // 章名用数据里的原文（线路图 `label`），不自己加编号：chapter 7 的 label 就是「特别篇」，
+    // 副题「谜影的序曲」已经能区分，硬凑一个「6.5」属于自造
+    title: chapter.label,
+    subtitle: chapter.name,
+    era: chapter.era,
+    banner: chapter.banner,
+    stageImage: chapter.image,
+    items: refs.map((r) => ({ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary })),
+  }
+}
+
+/** 篇目 id 的「族」前缀：`STm06x5_01` → `stm06x5`，`stm06_05_a` → `stm06`。 */
+function storyPrefix(id: string): string | null {
+  const m = /^([a-z]+\d+(?:x\d+)?)/i.exec(id)
+  return m !== null ? m[1].toLowerCase() : null
+}
+
+/**
+ * 一组篇目归属哪一章：组内每篇在表里查一次，命中就给它所属的章投票，票数最多的章胜出。
+ * 平票取章号小的（正章优先于特别篇）。
+ */
+function joinMainlineChapter(
+  refs: GroupingStoryRef[],
+  chapterByStoryId: Record<string, MainlineChapterRef> | undefined,
+): MainlineChapterRef | undefined {
+  if (chapterByStoryId === undefined) return undefined
+  const votes = new Map<number, { ref: MainlineChapterRef; n: number }>()
+  for (const r of refs) {
+    const ch = chapterByStoryId[r.id.toLowerCase()]
+    if (ch === undefined) continue
+    const cur = votes.get(ch.chapter)
+    if (cur === undefined) votes.set(ch.chapter, { ref: ch, n: 1 })
+    else cur.n += 1
+  }
+  if (votes.size === 0) return undefined
+  let best = votes.values().next().value as { ref: MainlineChapterRef; n: number }
+  for (const v of votes.values()) {
+    if (v.n > best.n || (v.n === best.n && v.ref.chapter < best.ref.chapter)) best = v
+  }
+  return best.ref
+}
+
+/** 中文数字（第零…第九）→ 数值。 */
+const CN_DIGITS: Record<string, number> = {
+  零: 0,
+  一: 1,
+  二: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+}
+
+/**
+ * 没有线路图时的章名兜底：按**章名里的中文数字**反查 `StoryChapter` 表；不能拿目录组号直接当表编号（`StoryChapter` 的编号把插在中间的特别篇也算一章，组 `07`（第七章）在表里是 `StoryChapter.8`）。
+ */
+function chapterByGroupNumber(
+  chapterById: Record<string, { title?: string; subtitle?: string; era?: string }>,
+  groupId: string,
+): { title?: string; subtitle?: string; era?: string } | undefined {
+  if (!/^\d+$/.test(groupId)) return undefined
+  const n = Number(groupId)
+  for (const v of Object.values(chapterById)) {
+    const m = v.title !== undefined ? /^第([零一二三四五六七八九])章$/.exec(v.title) : null
+    if (m !== null && CN_DIGITS[m[1]] === n) return v
+  }
+  return undefined
+}
+
+/** 连文本表都没有时的最后兜底章名（`00` → `第零章`，`01` → `第 1 章`）。 */
+function fallbackChapterTitle(groupId: string): string {
+  const n = Number(groupId)
+  return n === 0 ? '第零章' : `第 ${n} 章`
 }
 
 /**

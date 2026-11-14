@@ -50,9 +50,9 @@ export function CollectionsPage() {
       contactById,
       chapterById,
       novaChapterById,
-      mainlineBannerByChapter: mainlineInfo.bannerByChapter,
+      mainlineChapterByStoryId: mainlineInfo.chapterByStoryId,
     })
-  }, [collections, indexQ.data, speakersQ.data, contactsQ.data, chapterById, novaChapterById, mainlineInfo.bannerByChapter])
+  }, [collections, indexQ.data, speakersQ.data, contactsQ.data, chapterById, novaChapterById, mainlineInfo.chapterByStoryId])
 
   const available = COLLECTION_META.filter((m) => (groups.get(m.key)?.storyCount ?? 0) > 0)
   const current =

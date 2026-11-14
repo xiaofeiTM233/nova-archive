@@ -274,12 +274,12 @@
 
 | 档位 | 宽度 | 一级可见 | 收进 `⋯` | 收进 `☰` |
 |---|---|---|---|---|
-| lg | ≥1024px | 7 项全展开 | 风格 / 设置 | — |
-| md | 768–1023px | 4 项（首页/档案库/阅读器/心链） | 主线/线路图/搜索/风格/设置 | — |
-| sm | <768px | — | — | 全部 9 项 |
+| lg | ≥1024px | 6 项全展开（首页/档案库/心链/主线/线路图/搜索） | 映射 / 风格 / 设置 | — |
+| md | 768–1023px | 3 项（首页/档案库/心链） | 主线/线路图/搜索/映射/风格/设置 | — |
+| sm | <768px | — | — | 全部 10 项 |
 
 - 槽位由 `src/app/nav-items.ts` 的 `LG_SLOT` / `MD_SLOT` 派生，**不是两份手写列表**：
-  `MD_SLOT.primary` 取 `tier === 'primary' && keepOnTablet === true`，两档并集都恰好等于全部 9 项。
+  `MD_SLOT.primary` 取 `tier === 'primary' && keepOnTablet === true`，两档并集都恰好等于全部 10 项。
 - 新增页面只需往 `NAV_ITEMS` 加一条并标 `tier`（平板是否常驻再加 `keepOnTablet`），两档自动跟随。
 
 ### 12.3 选中态：底部青色下划线
@@ -358,7 +358,7 @@ PageBanner({
 
 标题长时 `truncate` 收尾，不挤压 `actions`（`min-w-0` 链路已打通）。
 
-### 12.8 全部 9 个页面必现页首标题条
+### 12.8 全部 10 个页面必现页首标题条
 
 **规则**：`PageBanner` 是**页面级**元素，不是可选装饰。每个页面在**所有 return 分支**上都必须渲染它——包括数据源未就绪、加载失败、无内容这几条早返回路径。判据来自这几次返工：只要有一条分支漏了，用户就会在页间跳转时看到页头忽隐忽现（m00762）。
 
@@ -373,6 +373,7 @@ PageBanner({
 | `/mainline` 主线 | `MainlinePage.tsx` | 本就始终渲染（`chapters.length === 0` 分支在 banner 之后），未改 |
 | `/graph` 线路图 | `GraphPage.tsx` | 同上，未改；顶部图例说明行已删除（见 §12.9） |
 | `/search` 搜索 | `SearchPage.tsx` | `NeedSource` 传 `title={pageTitle('/search')}` |
+| `/mapping` 映射 | `MappingPage.tsx` | 单页双 Tab（AvgCharacter / 章节）；`NeedSource` 传 `title={pageTitle('/mapping')}` |
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
 | `/settings` 设置 | `SettingsPage.tsx` | 无早返回；分区导航 + 单面板布局（见 §12.12） |
 
@@ -439,7 +440,7 @@ export function pageTitle(to: NavRoute): string
 
 1. **单一真源**——改顶栏标签，页首自动跟着改，不会脱钩；
 2. **编译期校验**——参数是 `NavRoute` 联合，写错路由（如 `'/setting'`）直接报 TS 错误；
-3. **9 页天然一致**——不需要靠人记住"今天 tab 到底叫搜索还是检索"。
+3. **10 页天然一致**——不需要靠人记住"今天 tab 到底叫搜索还是检索"。
 
 `NAV_ITEMS` 加了 `as const` 后有个陷阱：`as const` 让**缺省键**的成员（如 `keepOnTablet` 未写的 `mainline`）变成没有该属性的字面量类型，直接 `NAV_ITEMS.filter(i => i.keepOnTablet === true)` 会报「属性不存在」。解法是先收宽：`const ALL_ITEMS: readonly NavItemDef[] = NAV_ITEMS`，再用 `ALL_ITEMS` 切 `LG_SLOT` / `MD_SLOT`。
 
@@ -454,7 +455,7 @@ export function pageTitle(to: NavRoute): string
 - `src/features/library/LibraryPage.tsx` 的 `KIND_LABEL` 标签表里有 `mainline: '主线剧情'`——那是**档案分类名**（主线/心链/活动剧情…），不是页面标题；
 - `index.html` 与 PWA manifest 的 `description` 里「星塔旅人粉丝剧情阅读器与心链短信模拟器」是**软件自述**，把软件称作"剧情阅读器"，与页面标题无关。
 
-**验证方式（可复用）**：用 esbuild 把 9 个页面 SSR 成静态 HTML（`--bundle --platform=node --format=cjs --alias:@=./src`，必须带 alias，esbuild 不认 tsconfig 的 `@/*`），断言每页**第一个 `<h1>` 的文本 === `pageTitle(route)`**。取「第一个」而不是「唯一一个」，是因为风格页的组件样例本身也会渲染成 `<h1>`。
+**验证方式（可复用）**：用 esbuild 把 10 个页面 SSR 成静态 HTML（`--bundle --platform=node --format=cjs --alias:@=./src`，必须带 alias，esbuild 不认 tsconfig 的 `@/*`），断言每页**第一个 `<h1>` 的文本 === `pageTitle(route)`**。取「第一个」而不是「唯一一个」，是因为风格页的组件样例本身也会渲染成 `<h1>`。
 
 ### 12.12 设置页：分区导航 + 单面板
 

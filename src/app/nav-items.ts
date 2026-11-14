@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   Smartphone,
+  Waypoints,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -35,6 +36,7 @@ export const NAV_ITEMS = [
   { to: '/mainline', label: '主线', icon: Route, tier: 'primary' },
   { to: '/graph', label: '线路图', icon: GitBranch, tier: 'primary' },
   { to: '/search', label: '搜索', icon: Search, tier: 'primary' },
+  { to: '/mapping', label: '映射', icon: Waypoints, tier: 'overflow' },
   { to: '/style', label: '风格', icon: Palette, tier: 'overflow' },
   { to: '/settings', label: '设置', icon: Settings, tier: 'overflow' },
 ] as const satisfies readonly NavItemDef[]
@@ -63,7 +65,7 @@ export function pageTitle(to: NavRoute): string {
 
 /**
  * 断点槽位：同一套 NAV_ITEMS 按宽度档切成两条导航带。
- * - lg（≥1024px）：primary 全展开 6 项，overflow 是「风格/设置」
+ * - lg（≥1024px）：primary 全展开 6 项，overflow 是「映射/风格/设置」
  * - md（768–1023px）：只留 keepOnTablet 的 3 项，其余全部进「⋯」
  *
  * 先收宽成 NavItemDef[] 再切：`as const` 会让缺省键的成员变成没有该属性的

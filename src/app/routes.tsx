@@ -9,6 +9,7 @@ import { SearchPage } from '@/features/search/SearchPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { MainlinePage } from '@/features/mainline/MainlinePage'
 import { GraphPage } from '@/features/topo/GraphPage'
+import { MappingPage } from '@/features/mapping/MappingPage'
 
 export function AppRoutes() {
   return (
@@ -20,6 +21,7 @@ export function AppRoutes() {
       <Route path="/mainline" element={<MainlinePage />} />
       <Route path="/graph" element={<GraphPage />} />
       <Route path="/search" element={<SearchPage />} />
+      <Route path="/mapping" element={<MappingPage />} />
       <Route path="/style" element={<StylePage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />

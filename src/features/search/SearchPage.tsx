@@ -237,6 +237,11 @@ export function SearchPage() {
     setFilters((f) => ({ ...f, ...patch }))
     setExpanded(new Set())
   }
+  const shownIds = useMemo(() => groups.slice(0, MAX_GROUPS).map((g) => g.storyId), [groups])
+  const allExpanded = shownIds.length > 0 && shownIds.every((id) => expanded.has(id))
+  const toggleAll = (): void => {
+    setExpanded(allExpanded ? new Set() : new Set(shownIds))
+  }
   const toggleGroup = (storyId: string): void => {
     setExpanded((prev) => {
       const next = new Set(prev)
@@ -333,6 +338,15 @@ export function SearchPage() {
               清除筛选
             </button>
           )}
+          {groups.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="rounded-pill px-2 py-1 font-semibold text-ss-ink-soft hover:bg-ss-tint-deep"
+            >
+              {allExpanded ? '全部收起' : '全部展开'}
+            </button>
+          )}
           {searching && <span className="text-ss-ink-faint">检索中…</span>}
           {result !== null && result.total > 0 && (
             <span className="ml-auto text-ss-ink-faint">
@@ -421,9 +435,12 @@ function StoryGroupPanel(props: {
           {g.title}
         </button>
         <Badge variant="outline">{categoryLabel(g.category)}</Badge>
-        {g.hits.length > 1 && (
-          <span className="shrink-0 text-xs text-ss-ink-faint">命中 {g.hits.length} 条</span>
-        )}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {g.hits.length > 1 && (
+            <span className="text-xs text-ss-ink-faint">命中 {g.hits.length} 条</span>
+          )}
+          <span className="font-mono text-xs text-ss-ink-faint/80">{g.storyId}</span>
+        </span>
       </div>
       <ul className="divide-y divide-ss-row-line">
         {rows.map((d, i) => (

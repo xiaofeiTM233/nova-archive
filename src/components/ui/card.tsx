@@ -1,6 +1,6 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/cn'
 
 /**
  * shadcn/ui Card（new-york v4 结构语义 + 游戏令牌皮肤）。

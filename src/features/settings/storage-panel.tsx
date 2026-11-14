@@ -18,7 +18,7 @@ import { DatabaseZap, HardDrive, Trash2 } from 'lucide-react'
 import { cacheClearAll, cacheClearSource, cacheStats, type CacheStats } from '@/core/data/cache'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
 import { useReaderStore } from '@/core/store/readerStore'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/cn'
 
 import {
   SetButton,

@@ -3,7 +3,7 @@ import { Check, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/cn'
 
 export interface ComboOption {
   value: string

@@ -30,28 +30,18 @@ export function finalizeIndex(docs: SearchDoc[]): SearchIndex {
   }
 }
 
-export interface SearchFilters {
-  category: string
-  speaker: string
-}
-
-/** 简单包含匹配（数据规模 ~10^5，线性扫描足够快）。 */
-export function runSearch(
-  index: SearchIndex,
-  query: string,
-  filters: SearchFilters,
-  limit = 300,
-): { hits: SearchDoc[]; total: number; truncated: boolean } {
+/**
+ * 简单包含匹配（数据规模 ~10^5，线性扫描足够快）。
+ *
+ * 不在这里截断：页面要按篇目归组、给出每篇命中数与筛选选项，必须先拿到命中全集；
+ * 元素只是索引里的引用，留全集不额外占多少内存，真正控量交给分组折叠。
+ */
+export function runSearch(index: SearchIndex, query: string): { hits: SearchDoc[]; total: number } {
   const q = query.trim().toLowerCase()
-  if (q === '') return { hits: [], total: 0, truncated: false }
+  if (q === '') return { hits: [], total: 0 }
   const hits: SearchDoc[] = []
-  let total = 0
   for (const d of index.docs) {
-    if (filters.category !== '' && d.category !== filters.category) continue
-    if (filters.speaker !== '' && d.speaker !== filters.speaker) continue
-    if (d.lower.includes(q) === false) continue
-    total++
-    if (hits.length < limit) hits.push(d)
+    if (d.lower.includes(q)) hits.push(d)
   }
-  return { hits, total, truncated: total > hits.length }
+  return { hits, total: hits.length }
 }

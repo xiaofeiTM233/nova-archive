@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+// src/features/search/SearchPage.tsx
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 
 import { GamePanel } from '@/core/ui/primitives/panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
@@ -7,12 +9,25 @@ import { pageTitle } from '@/app/nav-items'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useSpeakers, useStoryIndex } from '@/features/library/useLibrary'
 import { useDataSourceStore } from '@/core/store/dataSourceStore'
-import type { StoryRef } from '@/core/data/types'
+import { useReaderStore } from '@/core/store/readerStore'
+import type { MainlineTopo, StoryRef } from '@/core/data/types'
 import { cacheGetSearch, cachePutSearch } from '@/core/data/cache'
-import { finalizeIndex, runSearch, type SearchDoc, type SearchFilters, type SearchIndex } from './searchIndex'
+import { finalizeIndex, runSearch, type SearchDoc, type SearchIndex } from './searchIndex'
+import {
+  EMPTY_FILTERS,
+  categoryLabel,
+  computeFacets,
+  filterHits,
+  groupHits,
+  snippetFor,
+  type ResultFilters,
+  type StoryGroup,
+} from './results'
 
 /** IndexedDB 中持久化的索引（含数据包指纹，重建后自动失效）。 */
 interface CachedSearch {
@@ -21,6 +36,10 @@ interface CachedSearch {
 }
 
 const BATCH_SIZE = 20
+/** 每篇默认露几条命中，其余折叠 */
+const PREVIEW_ROWS = 3
+/** 篇目分组上限：再多就没有「翻」的意义了，提示细化关键词 */
+const MAX_GROUPS = 60
 
 /**
  * 索引获取管线（三级）：
@@ -97,6 +116,28 @@ async function ensureSearchIndex(
   }
 }
 
+/** 线路图节点名（战斗气泡等篇目在篇目表里标题就是 id，靠节点名补上可读标题）。 */
+function useTopoStoryTitles(): ReadonlyMap<string, string> {
+  const status = useDataSourceStore((s) => s.status)
+  const source = useDataSourceStore((s) => s.activeSource)
+  const q = useQuery({
+    queryKey: ['mainline-topo', source?.id ?? 'none'],
+    queryFn: () => source!.getMainlineTopo!(),
+    enabled: status === 'ready' && source?.getMainlineTopo !== undefined,
+  })
+  return useMemo(() => {
+    const out = new Map<string, string>()
+    const walk = (n: MainlineTopo['chapters'][number]['nodes'][number]): void => {
+      if (n.storyId !== undefined && n.title !== '' && !out.has(n.storyId)) out.set(n.storyId, n.title)
+      for (const b of n.be ?? []) walk(b)
+    }
+    for (const ch of q.data?.chapters ?? []) for (const n of ch.nodes) walk(n)
+    return out
+  }, [q.data])
+}
+
+type ViewMode = 'rendered' | 'raw'
+
 export function SearchPage() {
   const status = useDataSourceStore((s) => s.status)
   const error = useDataSourceStore((s) => s.error)
@@ -107,11 +148,15 @@ export function SearchPage() {
   const refs = useMemo(() => storyIndexQ.data ?? [], [storyIndexQ.data])
   const speakersQ = useSpeakers()
   const speakerNames = useMemo(() => speakersQ.data?.names ?? {}, [speakersQ.data])
+  const playerName = useReaderStore((s) => s.playerName)
+  const topoTitles = useTopoStoryTitles()
 
   const [index, setIndex] = useState<SearchIndex | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState<SearchFilters>({ category: '', speaker: '' })
+  const [filters, setFilters] = useState<ResultFilters>(EMPTY_FILTERS)
+  const [mode, setMode] = useState<ViewMode>('rendered')
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   // 索引获取（缓存/预置/Worker 三级管线）；数据源或说话人表变化时重建
@@ -143,12 +188,65 @@ export function SearchPage() {
     inputRef.current?.focus()
   }, [])
 
-  const result = useMemo(
-    () => (index !== null ? runSearch(index, query, filters) : null),
-    [index, query, filters],
+  const orderById = useMemo(() => {
+    const m = new Map<string, number>()
+    refs.forEach((r, i) => m.set(r.id, i))
+    return m
+  }, [refs])
+
+  const titleOf = useCallback(
+    (storyId: string, fallback: string): string => {
+      const fromTopo = topoTitles.get(storyId)
+      if (fromTopo !== undefined) return fromTopo
+      if (fallback !== '' && fallback !== storyId) return fallback
+      return storyId
+    },
+    [topoTitles],
   )
 
+  // 命中可能上千条、几百篇，渲染比扫描贵得多：让输入框先响应，结果稍后跟上
+  const deferredQuery = useDeferredValue(query)
+  const searching = deferredQuery !== query
+  const result = useMemo(
+    () => (index !== null ? runSearch(index, deferredQuery) : null),
+    [index, deferredQuery],
+  )
+  const facets = useMemo(
+    () => computeFacets(result?.hits ?? [], titleOf),
+    [result, titleOf],
+  )
+  const hits = useMemo(() => filterHits(result?.hits ?? [], filters), [result, filters])
+  const groups = useMemo(
+    () => groupHits(hits, titleOf, (id) => orderById.get(id) ?? Number.MAX_SAFE_INTEGER),
+    [hits, titleOf, orderById],
+  )
+  const filtering = filters.category !== '' || filters.speaker !== '' || filters.storyId !== ''
+
+  const updateQuery = (v: string): void => {
+    // 换关键词等于换一次检索，旧的二次筛选不再有意义（选项也整套换掉）
+    setQuery(v)
+    setFilters(EMPTY_FILTERS)
+    setExpanded(new Set())
+  }
+  const updateFilters = (patch: Partial<ResultFilters>): void => {
+    setFilters((f) => ({ ...f, ...patch }))
+    setExpanded(new Set())
+  }
+  const toggleGroup = (storyId: string): void => {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(storyId)) next.delete(storyId)
+      else next.add(storyId)
+      return next
+    })
+  }
+  const openHit = (d: SearchDoc): void => {
+    navigate('/reader?story=' + d.storyId + '&at=' + d.beatIdx)
+  }
+
   if (status !== 'ready') return <NeedSource error={error} status={status} title={pageTitle('/search')} />
+
+  const shown = groups.slice(0, MAX_GROUPS)
 
   return (
     <div className="space-y-4">
@@ -156,39 +254,79 @@ export function SearchPage() {
       <GamePanel className="p-4">
         {/* 查询输入 */}
         <div className="flex items-center gap-2">
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索任意台词 / 选项文案…"
-            className="min-w-0 flex-1 rounded-pill border border-ss-card-border bg-ss-tint px-4 py-2 text-sm text-ss-ink outline-none placeholder:text-ss-ink-faint focus:border-ss-primary"
-          />
-          <button
-            type="button"
-            onClick={() => setFilters({ category: '', speaker: '' })}
-            className="rounded-pill bg-ss-tint px-3 py-2 text-xs font-semibold text-ss-ink-soft hover:bg-ss-tint-deep"
+          <div className="relative min-w-0 flex-1">
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => updateQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') updateQuery('')
+              }}
+              placeholder="搜索台词 / 选项 / 内心独白…"
+              className="w-full rounded-pill border border-ss-card-border bg-ss-tint px-4 py-2 text-sm text-ss-ink outline-none placeholder:text-ss-ink-faint focus:border-ss-primary"
+            />
+            {query !== '' && (
+              <button
+                type="button"
+                onClick={() => updateQuery('')}
+                aria-label="清空关键词"
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-ss-ink-faint hover:text-ss-ink"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          <ToggleGroup
+            type="single"
+            value={mode}
+            onValueChange={(v) => {
+              if (v !== '') setMode(v as ViewMode)
+            }}
+            className="gap-1 rounded-pill bg-ss-tint p-1"
           >
-            清空
-          </button>
+            <ToggleGroupItem value="rendered" size="sm">
+              渲染文
+            </ToggleGroupItem>
+            <ToggleGroupItem value="raw" size="sm">
+              原文
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
 
-        {/* 筛选行 */}
+        {/* 二次筛选：选项都取自当前命中集 */}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <FilterSelect
             value={filters.category}
-            onChange={(v) => setFilters((f) => ({ ...f, category: v }))}
+            onChange={(v) => updateFilters({ category: v })}
             allLabel="全部分类"
-            options={(index?.categories ?? []).map((c) => [c.name, c.name + ' (' + c.count + ')'])}
+            options={facets.categories.map((c) => [c.name, categoryLabel(c.name) + ' (' + c.count + ')'])}
           />
           <FilterSelect
             value={filters.speaker}
-            onChange={(v) => setFilters((f) => ({ ...f, speaker: v }))}
+            onChange={(v) => updateFilters({ speaker: v })}
             allLabel="全部说话人"
-            options={(index?.speakers.slice(0, 120) ?? []).map((s) => [s.name, s.name + ' (' + s.count + ')'])}
+            options={facets.speakers.map((s) => [s.name, s.name + ' (' + s.count + ')'])}
           />
-          {result !== null && query.trim() !== '' && (
+          <FilterSelect
+            value={filters.storyId}
+            onChange={(v) => updateFilters({ storyId: v })}
+            allLabel="全部篇目"
+            options={facets.stories.map((s) => [s.storyId, s.title + ' (' + s.count + ')'])}
+          />
+          {filtering && (
+            <button
+              type="button"
+              onClick={() => updateFilters(EMPTY_FILTERS)}
+              className="rounded-pill px-2 py-1 font-semibold text-ss-ink-soft hover:bg-ss-tint-deep"
+            >
+              清除筛选
+            </button>
+          )}
+          {searching && <span className="text-ss-ink-faint">检索中…</span>}
+          {result !== null && result.total > 0 && (
             <span className="ml-auto text-ss-ink-faint">
-              共 {result.total} 条命中{result.truncated ? '，仅显示前 ' + result.hits.length + ' 条' : ''}
+              共 {result.total} 条命中 · {groupCountLabel(facets.stories.length)}
+              {filtering && '（筛选后 ' + hits.length + ' 条 · ' + groupCountLabel(groups.length) + '）'}
             </span>
           )}
         </div>
@@ -199,39 +337,150 @@ export function SearchPage() {
             <p className="mb-1 text-xs text-ss-ink-soft">
               正在建立索引… {progress.done}/{progress.total} 篇
             </p>
-            <Progress
-              value={progress.total > 0 ? (progress.done / progress.total) * 100 : 0}
-            />
+            <Progress value={progress.total > 0 ? (progress.done / progress.total) * 100 : 0} />
           </div>
         )}
       </GamePanel>
 
-      {/* 结果列表 */}
-      {result !== null && result.hits.length > 0 && (
-        <GamePanel className="divide-y divide-ss-row-line p-0">
-          {result.hits.map((h, i) => (
-            <button
-              key={h.storyId + ':' + h.beatIdx + ':' + i}
-              type="button"
-              onClick={() => navigate('/reader?story=' + h.storyId + '&at=' + h.beatIdx)}
-              className="block w-full px-4 py-2.5 text-left transition-colors hover:bg-ss-tint"
-            >
-              <div className="mb-0.5 flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-semibold text-ss-primary">{h.storyTitle}</span>
-                <Badge variant="outline">{h.category}</Badge>
-                {h.speaker !== '' && <span className="font-medium text-ss-ink-strong">{h.speaker}</span>}
-              </div>
-              <p className="truncate font-story text-sm text-ss-ink">
-                <Highlight text={h.text} query={query} />
-              </p>
-            </button>
-          ))}
-        </GamePanel>
-      )}
-      {result !== null && query.trim() !== '' && result.hits.length === 0 && (
+      {/* 结果：按篇目归组，篇目内按剧情顺序 */}
+      {shown.map((g) => (
+        <StoryGroupPanel
+          key={g.storyId}
+          group={g}
+          mode={mode}
+          query={deferredQuery}
+          playerName={playerName}
+          expanded={expanded.has(g.storyId)}
+          onToggle={() => toggleGroup(g.storyId)}
+          onOpenStory={() => navigate('/reader?story=' + g.storyId)}
+          onOpenHit={openHit}
+        />
+      ))}
+
+      {result !== null && deferredQuery.trim() !== '' && result.total === 0 && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">没有命中的台词，换个说法试试。</GamePanel>
       )}
+      {result !== null && result.total > 0 && hits.length === 0 && (
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">当前筛选下没有命中，放宽条件或清除筛选。</GamePanel>
+      )}
+      {groups.length > shown.length && (
+        <p className="px-1 text-xs text-ss-ink-faint">
+          还有 {groups.length - shown.length} 篇未列出，缩小关键词或用筛选定位。
+        </p>
+      )}
+      {result === null && progress === null && (
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">索引导入中，稍候即可检索。</GamePanel>
+      )}
+      {result !== null && deferredQuery.trim() === '' && (
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">
+          输入关键词开始检索：台词、选项、内心独白都在索引里；命中的句子按篇目归组，点句可跳到原文位置。
+        </GamePanel>
+      )}
     </div>
+  )
+}
+
+function groupCountLabel(n: number): string {
+  return n + ' 篇'
+}
+
+/** 一个篇目的命中卡片：标题行 + 前几条命中，其余折叠。 */
+function StoryGroupPanel(props: {
+  group: StoryGroup
+  mode: ViewMode
+  query: string
+  playerName: string
+  expanded: boolean
+  onToggle: () => void
+  onOpenStory: () => void
+  onOpenHit: (d: SearchDoc) => void
+}) {
+  const g = props.group
+  const rows = props.expanded ? g.hits : g.hits.slice(0, PREVIEW_ROWS)
+  const rest = g.hits.length - rows.length
+  return (
+    <GamePanel className="overflow-hidden p-0">
+      <div className="flex items-center gap-2 border-b border-ss-card-border px-4 py-2">
+        <button
+          type="button"
+          onClick={props.onOpenStory}
+          title={g.storyId}
+          className="min-w-0 truncate text-left text-sm font-semibold text-ss-primary hover:underline"
+        >
+          {g.title}
+        </button>
+        <Badge variant="outline">{categoryLabel(g.category)}</Badge>
+        {g.hits.length > 1 && (
+          <span className="shrink-0 text-xs text-ss-ink-faint">命中 {g.hits.length} 条</span>
+        )}
+      </div>
+      <ul className="divide-y divide-ss-row-line">
+        {rows.map((d, i) => (
+          <li key={d.storyId + ':' + d.beatIdx + ':' + i}>
+            <button
+              type="button"
+              onClick={() => props.onOpenHit(d)}
+              className="flex w-full items-start gap-3 px-4 py-2 text-left transition-colors hover:bg-ss-tint"
+            >
+              <span
+                className={
+                  d.speaker === ''
+                    ? 'w-20 shrink-0 truncate pt-0.5 text-xs text-ss-ink-faint'
+                    : 'w-20 shrink-0 truncate pt-0.5 text-xs font-medium text-ss-ink-strong'
+                }
+              >
+                {d.speaker === '' ? '旁白' : d.speaker}
+              </span>
+              <span className="line-clamp-2 min-w-0 flex-1 font-story text-sm leading-relaxed text-ss-ink">
+                <SnippetRow doc={d} mode={props.mode} query={props.query} playerName={props.playerName} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {rest > 0 && (
+        <button
+          type="button"
+          onClick={props.onToggle}
+          className="block w-full px-4 py-2 text-left text-xs font-semibold text-ss-primary hover:bg-ss-tint"
+        >
+          展开全部 {g.hits.length} 条
+        </button>
+      )}
+      {rest === 0 && props.expanded && (
+        <button
+          type="button"
+          onClick={props.onToggle}
+          className="block w-full px-4 py-2 text-left text-xs font-semibold text-ss-ink-soft hover:bg-ss-tint"
+        >
+          收起
+        </button>
+      )}
+    </GamePanel>
+  )
+}
+
+/** 一行命中：长句只截命中附近，短句按所选视图整句渲染。 */
+function SnippetRow(props: { doc: SearchDoc; mode: ViewMode; query: string; playerName: string }) {
+  const d = props.doc
+  const snip = snippetFor(d, props.query, props.mode)
+  if (snip !== null) {
+    return (
+      <span className={props.mode === 'raw' ? 'break-all text-ss-ink-soft' : undefined}>
+        {snip.lead && '…'}
+        <Highlight text={snip.text} query={props.query} />
+        {snip.tail && '…'}
+      </span>
+    )
+  }
+  if (props.mode === 'rendered') {
+    // 列表用紧凑排法：合并换行、不按 <size=> 放大，一篇里的演出排版留给阅读器
+    return <MarkupText raw={d.text} playerName={props.playerName} highlight={props.query} compact />
+  }
+  return (
+    <span className="break-all text-ss-ink-soft">
+      <Highlight text={d.text} query={props.query} />
+    </span>
   )
 }
 
@@ -243,11 +492,8 @@ function FilterSelect(props: {
 }) {
   const display = props.value === '' ? 'all' : props.value
   return (
-    <Select
-      value={display}
-      onValueChange={(v) => props.onChange(v === 'all' ? '' : v)}
-    >
-      <SelectTrigger className="h-8 w-auto min-w-36 rounded-pill px-3 text-xs">
+    <Select value={display} onValueChange={(v) => props.onChange(v === 'all' ? '' : v)}>
+      <SelectTrigger className="h-8 w-auto min-w-32 rounded-pill px-3 text-xs">
         <SelectValue placeholder={props.allLabel} />
       </SelectTrigger>
       <SelectContent>
@@ -262,7 +508,7 @@ function FilterSelect(props: {
   )
 }
 
-/** 命中高亮（大小写不敏感的整段拆分）。 */
+/** 原文模式的命中高亮（渲染模式的高亮在 MarkupText 里按文本节点做）。 */
 function Highlight(props: { text: string; query: string }) {
   const q = props.query.trim()
   if (q === '') return <>{props.text}</>

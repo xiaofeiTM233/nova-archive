@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "build:data": "tsx scripts/build-data-package.ts",
     "pipeline": "node scripts/build-pipeline.mjs",
-    "serve:data": "node scripts/serve-data.mjs"
+    "serve:data": "node scripts/serve-data.mjs",
+    "verify:search": "tsx --tsconfig tsconfig.app.json scripts/verify-search.ts"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.17",

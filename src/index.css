@@ -218,24 +218,26 @@
 
   /* Ruby 注音（<r=注音>本体</r>）：绝对定位悬浮于字上方，完全不参与排版
      （不撑行高、不占宽度、不影响字距）；注音可能盖到上一行，属预期效果。
-     空体（<r=注音></r>，位置型）以 1lh 高、行底对齐为锚，锚顶与有本体注音的锚顶
-     都落在行框顶，两种注音的垂直位置因此一致。 */
+     锚点用字体内容盒（基线上 1em 到基线以下 0.27em），不用行框：行框高度随
+     line-height 变，注音就会跟着漂；空体锚也按同一尺度给 1em 高，两种注音等高。 */
   .ss-ruby {
     position: relative;
-    display: inline-block;
   }
-  /* 锚上不要再加位移：1lh 高 + 行底对齐已把锚顶放到行框顶，
-     再下移半行距会多算行距（行框顶到字墨顶只有半行距加字身留白），把注音压进字顶。 */
+  /* 空体（<r=注音></r>，位置型）：无内联内容的内联块基线即盒底，
+     盒高 1em 正好与有本体注音的字体内容盒同高，故锚顶都在基线上 1em。 */
   .ss-ruby-empty {
-    height: 1lh;
-    vertical-align: bottom;
+    display: inline-block;
+    width: 0;
+    height: 1em;
+    vertical-align: baseline;
   }
   .ss-ruby-note {
     position: absolute;
     left: 50%;
     bottom: 100%;
-    /* 贴近字面：note 往下收（em 相对 note 自身字号 0.5em） */
-    transform: translateX(-50%) translateY(0.15em);
+    /* 字体升部比 CJK 字面高约 0.2 正文字号（em 相对 note 自身 0.5 字号，故 0.4em），
+       下收这么多才刚好贴住字顶而非悬空。 */
+    transform: translateX(-50%) translateY(0.4em);
     font-size: 0.5em;
     line-height: 1.15;
     color: var(--color-ss-cyan-deep);

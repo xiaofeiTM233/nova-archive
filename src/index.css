@@ -218,16 +218,17 @@
 
   /* Ruby 注音（<r=注音>本体</r>）：绝对定位悬浮于字上方，完全不参与排版
      （不撑行高、不占宽度、不影响字距）；注音可能盖到上一行，属预期效果。
-     空体（<r=注音></r>，位置型）以 1lh 高、行底对齐为锚 → 注音悬浮在行顶而非字身。 */
+     空体（<r=注音></r>，位置型）以 1lh 高、行底对齐为锚，锚顶与有本体注音的锚顶
+     都落在行框顶，两种注音的垂直位置因此一致。 */
   .ss-ruby {
     position: relative;
     display: inline-block;
   }
+  /* 锚上不要再加位移：1lh 高 + 行底对齐已把锚顶放到行框顶，
+     再下移半行距会多算行距（行框顶到字墨顶只有半行距加字身留白），把注音压进字顶。 */
   .ss-ruby-empty {
     height: 1lh;
     vertical-align: bottom;
-    /* 锚整体下移半行距（此处 1lh/1em 相对正文行高与字号）→ note 底边贴到字顶 */
-    transform: translateY(calc((1lh - 1em) / 2));
   }
   .ss-ruby-note {
     position: absolute;

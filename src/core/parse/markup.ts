@@ -5,6 +5,7 @@
  *   按设置页「主角性别」取词，缺失编号回退「TA」）
  * - _NOT_IN_LOG_ 非入日志帧前缀（裸标记、无 ==，动画帧折叠用）——解析前先剥掉
  * - 可忽略标记：==A<n>== 一族（==A1== ==A2== ==A4== ==A0.5== ==A0.03==，演出/透明度参数）
+ *   以及负数形态（==A-1== ==A-2== ==A-0.5==，全屏字幕自动播放/停留时长标记）
  *   以及 ==B== ==P== ==Off== ==NOT_IN_LOG==
  * - <r=注音>本体</r> Ruby 注音（魔术字，位置型：注音从标记位置居中上浮，
  *   不包裹/抓取周围文字；本体可为空，此时注音悬于标记点正上方）；
@@ -24,8 +25,8 @@ export type RtkNode =
   | { t: 'sex'; n: number }
 
 const IGNORABLE = new Set(['B', 'P', 'Off', 'NOT_IN_LOG'])
-/** ==A<n>== 一族（A1 / A2 / A4 / A0.5 / A0.03…）都是演出参数标记，一律忽略 */
-const IGNORABLE_A = /^A\d/
+/** ==A<n>== 一族（A1 / A2 / A4 / A0.5 / A0.03 / A-1 / A-2…）都是演出参数标记，一律忽略 */
+const IGNORABLE_A = /^A-?\d/
 
 export interface MarkupPlaceholders {
   PLAYER_NAME?: string
@@ -33,7 +34,7 @@ export interface MarkupPlaceholders {
 }
 
 const TAG = /<(\/?)(r|size|color|align|alpha|margin-left|margin-right|margin|b|i)(?:=([^>]*))??>/g
-const MARK = /==([A-Za-z_][A-Za-z0-9_.]*)==/g
+const MARK = /==([A-Za-z_][A-Za-z0-9_.-]*)==/g
 const WRAP = new Set(['alpha', 'margin', 'margin-left', 'margin-right', 'b', 'i'])
 
 interface Frame {

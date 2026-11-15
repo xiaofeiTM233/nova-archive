@@ -10,7 +10,14 @@ import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { READER_TITLE } from '@/app/nav-items'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { NeedSource } from '@/core/ui/primitives/need-source'
-import { useSexWordsSync, useSpeakers, useStory, useStoryIndex } from '@/core/queries/useLibrary'
+import {
+  useCollectionTree,
+  useContacts,
+  useSexWordsSync,
+  useSpeakers,
+  useStory,
+  useStoryIndex,
+} from '@/core/queries/useLibrary'
 import { useDataSourceStore } from '@/core/store/data-source-store'
 import { usePlayerName, useReaderStore } from '@/core/store/reader-store'
 import { speakerNames } from '@/core/data/speakers'
@@ -23,6 +30,14 @@ import {
   nextStoryUrl,
   type MainlineSource,
 } from '@/features/topo/next-story'
+import { buildAllGroups } from '@/features/collections/story-groups'
+import {
+  buildEpisodeSlots,
+  episodeBackUrl,
+  episodeNextLabel,
+  episodeNextUrl,
+  type EpisodeSlot,
+} from './next-episode'
 import { PlayMode } from './PlayMode'
 
 export function ReaderPage() {
@@ -38,6 +53,9 @@ export function ReaderPage() {
   const storyQuery = useStory(ref)
   const story = storyQuery.data
   const speakersQ = useSpeakers()
+  // 多集故事的接续靠档案库的卡片分组（目录树 + 篇目索引），先把这两份数据拉起来
+  const { collections } = useCollectionTree()
+  const contactsQ = useContacts()
   // 主角默认名固定「魔王」（游戏中主角的称呼）；用户可在设置里改
   const playerName = usePlayerName()
   // 玩家行的说话人名跟随主角名：立绘 id（avg3_100/101）与占位 id「1」都算玩家
@@ -86,6 +104,68 @@ export function ReaderPage() {
   const [mode, setMode] = useState<'full' | 'play'>(() =>
     params.get('mode') === 'play' ? 'play' : 'full',
   )
+
+  // ── 多集故事的接续出口：主线按**拓扑**接「下一话」（features/topo/next-story.ts），
+  //    其它多集故事（诺瓦异闻 / 心链 / CG 剧情 / NPC 杂谈 / 活动期 …）没有拓扑图，
+  //    它们的顺序就是档案库那张卡片里的篇目顺序 —— 分组规则只有一份
+  //    （features/collections/story-groups.ts），这里直接消费那份产物，不重写一遍。
+  const episodeSlot = useMemo<EpisodeSlot | null>(() => {
+    if (storyIndexData === undefined || collections.length === 0 || storyId === null) {
+      return null
+    }
+    const contactById: Record<string, { name: string; signature?: string }> = {}
+    for (const c of contactsQ.data?.contacts ?? []) {
+      contactById[c.id] = { name: c.name, signature: c.signature }
+    }
+    const titleById = new Map(storyIndexData.map((r) => [r.id, r.title]))
+    const groups = buildAllGroups({
+      collections,
+      storyIndex: storyIndexData,
+      speakerNames: speakersQ.data?.names ?? {},
+      contactById,
+      // 章名 / 诺瓦异闻章表只影响卡片标题，不影响组内顺序 —— 这里不拉，省一次读包
+      chapterById: {},
+    })
+    const slot = buildEpisodeSlots(groups, (id) => titleById.get(id)).get(storyId) ?? null
+    // 主线里能在线路图上定位到的一律按拓扑走（拓扑说没有下一话就是没有——
+    // 分支结局 / BE 之后不该被卡片顺序硬接上）；卡片顺序只兜底拓扑没收录的篇目。
+    if (slot !== null && slot.collectionKey === 'mainline' && located !== null) return null
+    return slot
+  }, [collections, storyIndexData, speakersQ.data, contactsQ.data, storyId, located])
+
+  // ── 读完的出口（全文末尾 / 播放「— 完 —」共用）
+  //    下一话：主线优先用拓扑推导的结果，没有再退回卡片里的下一篇
+  const episodeNext = episodeSlot?.next ?? null
+  const nextLabel =
+    next !== null
+      ? nextStoryLabel(next)
+      : episodeNext !== null
+        ? episodeNextLabel(episodeNext)
+        : undefined
+  const nextUrl =
+    next !== null
+      ? nextStoryUrl(next, backSource ?? 'mainline', mode === 'play' ? 'play' : 'full')
+      : episodeNext !== null
+        ? episodeNextUrl(episodeNext, mode === 'play' ? 'play' : 'full')
+        : undefined
+  // 返回：主线回线路图；多集故事回档案库对应分类（那张卡片墙）
+  const backUrl =
+    backSource !== null
+      ? backToGraphUrl(backSource, backChapter)
+      : episodeSlot !== null
+        ? episodeBackUrl(episodeSlot)
+        : null
+  const backLabel =
+    backSource !== null
+      ? from === 'graph'
+        ? '返回线路图（整图）'
+        : '返回本章线路图'
+      : '返回档案库'
+  // 「下一话」按钮的悬停说明：多集故事给出下一话在卡片里的位置（主线拓扑不给，那是唯一真源）
+  const nextTitle =
+    episodeSlot !== null && episodeNext !== null
+      ? `${episodeSlot.seriesTitle} · 第 ${episodeNext.index}/${episodeSlot.total} 话`
+      : undefined
 
   const ft = useMemo(
     () => (story !== undefined ? extractBeats(story.commands, { speakers }) : null),
@@ -348,19 +428,16 @@ export function ReaderPage() {
             speakers={speakers}
             playerName={playerName}
             storyId={story?.id ?? ref?.id ?? ''}
-            nextLabel={next !== null ? nextStoryLabel(next) : undefined}
+            nextLabel={nextLabel}
+            nextTitle={nextTitle}
             /* replace：连播多话时不让历史堆成一串，返回仍直接回到线路图 */
             onNext={
-              next !== null
-                ? () => void navigate(nextStoryUrl(next, backSource ?? 'mainline'), { replace: true })
+              nextUrl !== undefined
+                ? () => void navigate(nextUrl, { replace: true })
                 : undefined
             }
-            backLabel={from === 'graph' ? '返回线路图（整图）' : '返回本章线路图'}
-            onBack={
-              backSource !== null
-                ? () => void navigate(backToGraphUrl(backSource, backChapter))
-                : undefined
-            }
+            backLabel={backUrl !== null ? backLabel : undefined}
+            onBack={backUrl !== null ? () => void navigate(backUrl) : undefined}
             fresh={params.get('fresh') === '1'}
           />
         ) : (
@@ -414,27 +491,26 @@ export function ReaderPage() {
           {ft !== null && ft.beats.length === 0 && (
             <p className="p-4 text-sm text-ss-ink-soft">本篇没有可读台词。</p>
           )}
-          {/* 全文模式末尾的主线出口：读完正文同样要能回到线路图 / 接下一话 */}
-          {ft !== null && ft.beats.length > 0 && (next !== null || backSource !== null) && (
+          {/* 全文模式末尾的出口：读完正文同样要能回去 / 接下一话（主线回线路图，多集故事回卡片） */}
+          {ft !== null && ft.beats.length > 0 && (nextUrl !== undefined || backUrl !== null) && (
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              {backSource !== null && (
+              {backUrl !== null && (
                 <button
                   type="button"
-                  onClick={() => void navigate(backToGraphUrl(backSource, backChapter))}
+                  onClick={() => void navigate(backUrl)}
                   className="rounded-pill bg-white px-4 py-1.5 text-xs font-semibold text-ss-primary-ink shadow-game transition-[filter] hover:brightness-105"
                 >
-                  {from === 'graph' ? '返回线路图（整图）' : '返回本章线路图'}
+                  {backLabel}
                 </button>
               )}
-              {next !== null && (
+              {nextUrl !== undefined && nextLabel !== undefined && (
                 <button
                   type="button"
-                  onClick={() =>
-                    void navigate(nextStoryUrl(next, backSource ?? 'mainline', 'full'))
-                  }
+                  onClick={() => void navigate(nextUrl)}
+                  title={nextTitle}
                   className="rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-semibold text-white shadow-game transition-[filter] hover:brightness-110"
                 >
-                  {nextStoryLabel(next)} ›
+                  {nextLabel} ›
                 </button>
               )}
             </div>

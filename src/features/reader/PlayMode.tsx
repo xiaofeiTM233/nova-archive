@@ -37,8 +37,10 @@ export function PlayMode(props: {
   speakers: Record<string, string>
   playerName: string
   storyId: string
-  /** 主线来源：有值时播完给「返回线路图 / 下一话」出口（普通篇目为 undefined） */
+  /** 有值时播完给出口（主线：返回线路图 / 下一话；多集故事：返回卡片 / 下一话）；普通篇目为 undefined */
   nextLabel?: string
+  /** 「下一话」按钮的悬停说明（多集故事：所在卡片 + 第几话） */
+  nextTitle?: string
   onNext?: () => void
   onBack?: () => void
   backLabel?: string
@@ -330,8 +332,9 @@ export function PlayMode(props: {
                 <p className="rounded-pill bg-white px-4 py-2 text-center text-sm font-bold text-ss-primary-ink shadow-game">
                   — 完 —
                 </p>
-                {/* 主线来源：播完给出口（返回线路图 / 接下一话），不让读者自己去找入口 */}
-                {props.onBack !== undefined && (
+                {/* 播完给出口（主线：返回线路图 / 接下一话；多集故事：返回卡片 / 接下一话），
+                    不让读者自己去找入口 */}
+                {(props.onBack !== undefined || props.onNext !== undefined) && (
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
@@ -344,6 +347,7 @@ export function PlayMode(props: {
                       <button
                         type="button"
                         onClick={props.onNext}
+                        title={props.nextTitle}
                         className="rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-semibold text-white shadow-game transition-[filter] hover:brightness-110"
                       >
                         {props.nextLabel} ›

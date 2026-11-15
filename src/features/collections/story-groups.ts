@@ -125,7 +125,7 @@ function partRank(title: string): number {
  * 卡片头已经写了合集名，行内再重复一次合集名反而累赘也更长，所以只动后缀：
  * `寻猫记 上` → `寻猫记 · 其一`。没有分篇后缀的篇名原样返回。
  */
-function partName(title: string): string {
+export function partName(title: string): string {
   const t = title.trim()
   const m = t.match(PART_RE)
   if (m === null) return t

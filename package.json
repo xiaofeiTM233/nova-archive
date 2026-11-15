@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "verify:search": "tsx --tsconfig tsconfig.app.json scripts/verify-search.ts",
-    "verify:groups": "tsx --tsconfig tsconfig.app.json scripts/verify-groups.ts"
+    "verify:groups": "tsx --tsconfig tsconfig.app.json scripts/verify-groups.ts",
+    "verify:next": "tsx --tsconfig tsconfig.app.json scripts/verify-next-episode.ts"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.17",

@@ -1,6 +1,6 @@
-// 映射页：一张页面两个 Tab。
-// 「AvgCharacter」是角色 id → 显示名的原表映射，附后缀 / 复用关系 / 名牌底色 / 资源版本；「章节」是章 id → 章名/副题（以及纪元），并挂该章的篇目列表。
-// 两个 Tab 各带一个搜索框（状态互不干扰）：映射表条目多（角色 600+），搜索是主要用法。
+// 映射页：一张页面三个 Tab。
+// 「AvgCharacter」是角色 id → 显示名的原表映射，附后缀 / 复用关系 / 名牌底色 / 资源版本；「章节」是章 id → 章名/副题（以及纪元），并挂该章的篇目列表；「魔术字」是引擎台词里的魔术字 / 占位符 / 富文本标签对照表。
+// 每个 Tab 各带一个搜索框（状态互不干扰）：映射表条目多（角色 600+），搜索是主要用法。
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -12,10 +12,11 @@ import { PillTabs } from '@/core/ui/primitives/pill-tabs'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useDataSourceStore } from '@/core/store/data-source-store'
 import { filterAvgCharacterRows, filterChapterRows, type ChapterRow } from './mapping-data'
+import { filterMarkupMappings, MARKUP_MAPPINGS } from './markup-data'
 import { Dash, MappingRow, MappingTable, Mono } from './mapping-table'
 import { useAvgCharacterData, useChapterRows } from './useMapping'
 
-type MappingTab = 'character' | 'chapter'
+type MappingTab = 'character' | 'chapter' | 'markup'
 
 export function MappingPage() {
   const [tab, setTab] = useState<MappingTab>('character')
@@ -27,12 +28,50 @@ export function MappingPage() {
           items={[
             { value: 'character', label: 'AvgCharacter' },
             { value: 'chapter', label: '章节' },
+            { value: 'markup', label: '魔术字' },
           ]}
           value={tab}
           onChange={setTab}
         />
       </div>
-      {tab === 'character' ? <AvgCharacterPanel /> : <ChapterPanel />}
+      {tab === 'character' ? <AvgCharacterPanel /> : tab === 'chapter' ? <ChapterPanel /> : <MarkupPanel />}
+    </div>
+  )
+}
+
+// Tab 3：魔术字
+function MarkupPanel() {
+  const [query, setQuery] = useState('')
+  const deferred = useDeferredValue(query)
+
+  const rows = useMemo(() => filterMarkupMappings(MARKUP_MAPPINGS, deferred), [deferred])
+
+  return (
+    <div className="space-y-3">
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        placeholder="搜索标记 / 引擎含义 / 本项目处理…"
+        count={rows.length}
+        total={MARKUP_MAPPINGS.length}
+      />
+      <MappingTable
+        label="魔术字映射"
+        head={['类别', '标记', '引擎含义', '本项目处理']}
+        track="minmax(0,0.7fr) minmax(0,1.3fr) minmax(0,2.2fr) minmax(0,1.4fr)"
+      >
+        {rows.map((r) => (
+          <MappingRow
+            key={`${r.group}-${r.mark}`}
+            cells={[
+              <span className="text-xs text-ss-ink-faint">{r.group}</span>,
+              <Mono>{r.mark}</Mono>,
+              r.meaning,
+              r.reader,
+            ]}
+          />
+        ))}
+      </MappingTable>
     </div>
   )
 }

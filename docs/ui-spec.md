@@ -220,6 +220,8 @@
 ## 9. 魔术字 / 占位符解析
 
 > **已迁至 [`parser.md`](../../nova-archive-data/docs/parser.md) §7**（解析层权威，含 `==SEXn==` 代词语义与注音定位规则）。本处不再重复维护。
+>
+> 映射页「魔术字」Tab（`src/features/mapping/markup-data.ts`）是同一套语义的**可查表**版本：逐条列出引擎标记、引擎含义与本项目处理方式。
 
 ## 10. 素材政策（ennead 源）
 
@@ -373,7 +375,7 @@ PageBanner({
 | `/mainline` 主线 | `MainlinePage.tsx` | 本就始终渲染（`chapters.length === 0` 分支在 banner 之后），未改 |
 | `/graph` 线路图 | `GraphPage.tsx` | 同上，未改；顶部图例说明行已删除（见 §12.9） |
 | `/search` 搜索 | `SearchPage.tsx` | `NeedSource` 传 `title={pageTitle('/search')}` |
-| `/mapping` 映射 | `MappingPage.tsx` | 单页双 Tab（AvgCharacter / 章节）；`NeedSource` 传 `title={pageTitle('/mapping')}` |
+| `/mapping` 映射 | `MappingPage.tsx` | 单页三 Tab（AvgCharacter / 章节 / 魔术字）；「魔术字」Tab 是引擎魔术字 / 占位符 / 富文本标签对照表（数据见 `src/features/mapping/markup-data.ts`）；`NeedSource` 传 `title={pageTitle('/mapping')}` |
 | `/style` 风格 | `StylePage.tsx` | 本就始终渲染，未改 |
 | `/settings` 设置 | `SettingsPage.tsx` | 无早返回；分区导航 + 单面板布局（见 §12.12） |
 

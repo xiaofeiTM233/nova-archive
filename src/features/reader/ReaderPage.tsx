@@ -128,7 +128,7 @@ export function ReaderPage() {
     })
     const slot = buildEpisodeSlots(groups, (id) => titleById.get(id)).get(storyId) ?? null
     // 主线里能在线路图上定位到的一律按拓扑走（拓扑说没有下一话就是没有——
-    // 分支结局 / BE 之后不该被卡片顺序硬接上）；卡片顺序只兜底拓扑没收录的篇目。
+    // 终局 BE 也由拓扑给出，不该被卡片顺序硬接上）；卡片顺序只兜底拓扑没收录的篇目。
     if (slot !== null && slot.collectionKey === 'mainline' && located !== null) return null
     return slot
   }, [collections, storyIndexData, speakersQ.data, contactsQ.data, storyId, located])

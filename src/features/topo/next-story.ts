@@ -7,15 +7,19 @@
  * （边 = 父关卡 → 子关卡，见 docs/data-model.md §4.11）。
  *
  * 规则（按优先级，逐条确定性）：
- * 1. **沿出边前进**：一个节点有多条出边（分叉）时，选与当前卡**车道最近**的那条
+ * 1. **终局 BE 优先**：当前卡挂着终局小卡（`be`）→ 先播终局（场景结局就在这一卡之后）；
+ *    一张卡挂多张终局时按挂载顺序依次播完，再接该卡的后继。
+ * 2. **沿出边前进**：一个节点有多条出边（分叉）时，选与当前卡**车道最近**的那条
  *    （|lane − lane| 最小，同距取上侧 lane 小者），即「在 B 线上就继续走 B 线」；
  *    出边指向的关卡若没有剧本（战斗关 / 无存档），继续沿它的出边下探（最多 12 层）。
- * 2. **线尾回退**：没有可读后继（分支读完、BE 之后）→ 按「阅读序」(depth, lane)
+ * 3. **线尾回退**：没有可读后继（分支读完、终局播完）→ 按「阅读序」(depth, lane)
  *    取本章下一张可读卡。
- * 3. **跨章**：本章再无可读卡 → 下一章阅读序最前的一张（按钮文案改「下一章」）。
- * 4. 都没有 → null（不渲染「下一话」）。
+ * 4. **跨章**：本章再无可读卡 → 下一章阅读序最前的一张（按钮文案改「下一章」）。
+ * 5. 都没有 → null（不渲染「下一话」）。
  *
- * BE/终局小卡不参与：它是该场景的分支结局，入口在线路图（BeCard）上，不是顺序阅读的一环。
+ * BE/终局小卡是**阅读顺序的一环**：它挂在所属卡正下方（同一列），播完所属卡就该接它
+ * （如第八章 15B《蝴蝶效应》→ 终局《妈妈》）。终局卡自己不出边，播完最后一张终局后
+ * 回到所属卡的后继（沿出边 → 阅读序 → 跨章）。
  */
 import type { MainlineChapter, MainlineNode, MainlineTopo } from '@/core/data/types'
 
@@ -98,6 +102,15 @@ function indexScripts(ch: MainlineChapter): Map<string, MainlineNode> {
   return map
 }
 
+/** BE 小卡 → 挂载它的所属卡（终局播完后回到所属卡的后继）。 */
+function indexBeParents(ch: MainlineChapter): Map<string, MainlineNode> {
+  const map = new Map<string, MainlineNode>()
+  for (const n of ch.nodes) {
+    for (const b of n.be ?? []) map.set(b.script, n)
+  }
+  return map
+}
+
 function childrenOf(
   ch: MainlineChapter,
   node: MainlineNode,
@@ -163,6 +176,31 @@ function afterInOrder(order: MainlineNode[], cur: MainlineNode): MainlineNode | 
 }
 
 /**
+ * 当前卡的下一条剧情（终局优先，出边次之，线尾回退兜底）。
+ *
+ * 终局小卡挂在所属卡正下方，属同一列：所属卡播完就接它的终局，一张卡挂多张终局时
+ * 按挂载顺序播完，最后一张终局之后回到所属卡的后继（沿出边 → 阅读序 → 跨章）。
+ */
+function successorOf(
+  ch: MainlineChapter,
+  cur: MainlineNode,
+  byScript: Map<string, MainlineNode>,
+  beParents: Map<string, MainlineNode>,
+): MainlineNode | null {
+  const parent = beParents.get(cur.script)
+  if (parent !== undefined) {
+    const bes = parent.be ?? []
+    const idx = bes.findIndex((b) => b.script === cur.script)
+    const nextBe = idx >= 0 ? bes[idx + 1] : undefined
+    if (nextBe !== undefined) return nextBe
+    return alongEdges(ch, parent, byScript) ?? afterInOrder(readingOrder(ch), parent)
+  }
+  const bes = cur.be ?? []
+  if (bes.length > 0) return bes[0]!
+  return alongEdges(ch, cur, byScript) ?? afterInOrder(readingOrder(ch), cur)
+}
+
+/**
  * 求某一话的「下一条剧情」，并报告它落在哪一章。
  * @param topo   线路图数据（数据包不含时为 undefined → 返回 null，不渲染出口）
  * @param storyId 当前剧本 id（URL `?story=`）
@@ -175,6 +213,7 @@ export function locateMainlineStory(
   for (let ci = 0; ci < topo.chapters.length; ci++) {
     const ch = topo.chapters[ci]
     const byScript = indexScripts(ch)
+    const beParents = indexBeParents(ch)
     let cur: MainlineNode | undefined
     for (const n of byScript.values()) {
       if (n.storyId === storyId) {
@@ -184,7 +223,7 @@ export function locateMainlineStory(
     }
     if (cur === undefined) continue
 
-    const next = alongEdges(ch, cur, byScript) ?? afterInOrder(readingOrder(ch), cur)
+    const next = successorOf(ch, cur, byScript, beParents)
     if (next !== null && next.storyId !== undefined) {
       return {
         chapterIndex: ci,

@@ -10,3 +10,4 @@ public/sample-package
 
 # 本地验证脚本与截图（一次性产物，不入库）
 verify-tmp
+pnpm-lock.yaml

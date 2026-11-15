@@ -17,7 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useSexWordsSync, useStory, useSpeakers } from '@/core/queries/useLibrary'
 import { useDataSourceStore } from '@/core/store/data-source-store'
-import { usePlayerName } from '@/core/store/reader-store'
+import { usePlayerName, useTextPrefs } from '@/core/store/reader-store'
 import { computeSkipSet } from '@/core/passes/fold-animations'
 import type { Story, StoryCommand } from '@/core/data/types'
 import {
@@ -27,6 +27,7 @@ import {
   type PlaybackSession,
 } from '@/core/player/session'
 import { advance, pickKey, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
+import type { TextPrefs } from '@/core/parse/text-rules'
 import { useHeartlinkCatalog, type HeartlinkChapter } from '@/features/heartlink/useHeartlink'
 import { useAssetResolver, type AssetResolver } from '@/core/assets/useAssets'
 import { speakerNames } from '@/core/data/speakers'
@@ -67,6 +68,8 @@ export function HeartlinkPage() {
   const assets = useAssetResolver()
   // 主角默认名固定「魔王」（游戏中主角的称呼）
   const playerName = usePlayerName()
+  // 台词变体偏好：短信同样有中日/男女四套文本
+  const textPrefs = useTextPrefs()
   // 玩家行判定：主角立绘 id + 剧本里的玩家占位 id（"1"）都算玩家
   const playerSpeakers = useMemo(() => {
     const p = speakersQ.data?.player
@@ -83,9 +86,9 @@ export function HeartlinkPage() {
   const topics = useMemo(
     () =>
       story !== undefined && chapter !== null
-        ? splitTopics(story.commands, chapter.storyId, chapter.order, playerName)
+        ? splitTopics(story.commands, chapter.storyId, chapter.order, playerName, textPrefs)
         : [],
-    [story, chapter, playerName],
+    [story, chapter, playerName, textPrefs],
   )
   const topic = useMemo(
     () => topics.find((t) => t.no === (topicParam ?? '')) ?? topics[0] ?? null,
@@ -105,7 +108,7 @@ export function HeartlinkPage() {
    * 用 `useContactTopics` 拿到该联系人的**全部**话题（已按话序排列），
    * 定位当前话题在其中的位置后取下一个；已是最后一个则返回 null（不显示按钮）。
    */
-  const allTopics = useContactTopics(conv?.chapters ?? [], playerName)
+  const allTopics = useContactTopics(conv?.chapters ?? [], playerName, textPrefs)
   const nextTopic = useMemo(() => {
     if (topic === null || chapter === null) return null
     const cur = allTopics.findIndex((t) => t.seq === chapter.order && t.no === topic.no)
@@ -218,6 +221,7 @@ export function HeartlinkPage() {
                   chapters={conv.chapters}
                   current={chapter.order + ':' + topic.no}
                   playerName={playerName}
+                  textPrefs={textPrefs}
                   onPick={(t) => {
                     setMenuOpen(false)
                     setParams({ contact: conv.contact.id, seq: t.seq, topic: t.no })
@@ -230,6 +234,7 @@ export function HeartlinkPage() {
                   story={topicStory!}
                   speakers={speakers}
                   playerName={playerName}
+                  textPrefs={textPrefs}
                   playerSpeakers={playerSpeakers}
                   groupChat={conv.contact.kind === 'group'}
                   assets={assets}
@@ -351,9 +356,10 @@ function TopicMenu(props: {
   chapters: HeartlinkChapter[]
   current: string
   playerName: string
+  textPrefs: TextPrefs
   onPick: (t: HeartlinkTopic) => void
 }) {
-  const topics = useContactTopics(props.chapters, props.playerName)
+  const topics = useContactTopics(props.chapters, props.playerName, props.textPrefs)
   return (
     <div className="max-h-52 shrink-0 divide-y divide-ss-row-line overflow-auto border-b border-ss-row-line bg-white/95">
       {topics.map((t) => {
@@ -391,6 +397,7 @@ function splitTopics(
   pmId: string,
   seq: string,
   playerName: string,
+  textPrefs: TextPrefs,
 ): HeartlinkTopic[] {
   const starts: number[] = []
   // 选项块内部的 SetGroupId 不作切点：否则会把一个选项块拦腰切断，
@@ -417,13 +424,17 @@ function splitTopics(
       no,
       start,
       end,
-      firstLine: firstLineOfCommands(commands.slice(start, end), playerName),
+      firstLine: firstLineOfCommands(commands.slice(start, end), playerName, textPrefs),
     }
   })
 }
 
 /** 该联系人全部话里的话题（含首句），供话题菜单显示。 */
-function useContactTopics(chapters: HeartlinkChapter[], playerName: string): HeartlinkTopic[] {
+function useContactTopics(
+  chapters: HeartlinkChapter[],
+  playerName: string,
+  textPrefs: TextPrefs,
+): HeartlinkTopic[] {
   const source = useDataSourceStore((s) => s.activeSource)
   const results = useQueries({
     queries: chapters.map((ch) => ({
@@ -435,14 +446,18 @@ function useContactTopics(chapters: HeartlinkChapter[], playerName: string): Hea
   const out: HeartlinkTopic[] = []
   chapters.forEach((ch, i) => {
     const s = results[i]?.data
-    if (s !== undefined) out.push(...splitTopics(s.commands, ch.storyId, ch.order, playerName))
+    if (s !== undefined) out.push(...splitTopics(s.commands, ch.storyId, ch.order, playerName, textPrefs))
   })
   return out
 }
 
 /** 一段命令里的第一条短信文本：跳过话题分隔/旁白/贴纸（空串表示取不到）。 */
-function firstLineOfCommands(commands: StoryCommand[], playerName: string): string {
-  const ctx: PlayerContext = { speakers: {}, playerName }
+function firstLineOfCommands(
+  commands: StoryCommand[],
+  playerName: string,
+  textPrefs: TextPrefs,
+): string {
+  const ctx: PlayerContext = { speakers: {}, playerName, textPrefs }
   const skip = computeSkipSet(commands)
   let s = createSession()
   for (let guard = 0; guard < 40 && !s.finished && s.pendingChoice === null; guard++) {
@@ -538,6 +553,7 @@ function ChatFlow(props: {
   story: Story
   speakers: Record<string, string>
   playerName: string
+  textPrefs: TextPrefs
   playerSpeakers: Set<string>
   groupChat: boolean
   assets: AssetResolver
@@ -555,8 +571,8 @@ function ChatFlow(props: {
   const commands = props.story.commands
   const skip = useMemo(() => computeSkipSet(commands), [commands])
   const ctx: PlayerContext = useMemo(
-    () => ({ speakers: props.speakers, playerName: props.playerName }),
-    [props.speakers, props.playerName],
+    () => ({ speakers: props.speakers, playerName: props.playerName, textPrefs: props.textPrefs }),
+    [props.speakers, props.playerName, props.textPrefs],
   )
   const scrollRef = useRef<HTMLDivElement | null>(null)
   // 聊天区支持按住拖动平移（与线路图同一套手感）：双向，纵向可翻记录、横向可拖宽气泡

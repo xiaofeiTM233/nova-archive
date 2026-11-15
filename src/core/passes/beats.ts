@@ -3,7 +3,7 @@
  * 供「全文模式」阅读、检索与后续分支拓扑使用；播放模式走 core/player 解释器。
  */
 import { bareText } from '../parse/markup'
-import { plainText } from '../parse/text-rules'
+import { DEFAULT_TEXT_PREFS, plainText, resolveVariantText, type TextPrefs } from '../parse/text-rules'
 import { eraMarkerIn, timeMarkerIn } from '../parse/time-markers'
 import type { SearchDoc, StoryCommand } from '../data/types'
 import { computeSkipSet } from './fold-animations'
@@ -32,6 +32,8 @@ export interface ExtractResult {
 export interface ExtractContext {
   /** 说话人 id → 显示名 */
   speakers: Record<string, string>
+  /** 台词变体偏好（不传按游戏默认：中文文本 + 日语配音 + 女主） */
+  textPrefs?: TextPrefs
 }
 
 interface Frame {
@@ -54,18 +56,9 @@ function isResourceName(s: string): boolean {
   return /^[A-Za-z][A-Za-z0-9_]*(\/[A-Za-z0-9_]+)*$/.test(s)
 }
 
-function slots(c: StoryCommand): string[] {
-  const idx = c.cmd === 'SetBubble' ? [2, 5, 8, 9] : [2, 6, 7, 8]
-  return idx.map((i) => {
-    const v = c.param[i]
-    return typeof v === 'string' ? v : ''
-  })
-}
-
-/** 取第一个非空槽位的「原始标记文本」（渲染时再由 markup 解析）。 */
-function compile(c: StoryCommand): string {
-  const parts = slots(c)
-  return parts.find((s) => s !== '') ?? ''
+/** 取该命令在当前偏好下的「原始标记文本」（渲染时再由 markup 解析）。 */
+function compile(c: StoryCommand, prefs: TextPrefs): string {
+  return resolveVariantText(c.param, c.cmd, prefs)
 }
 
 function nameOf(ctx: ExtractContext, id: unknown): string {
@@ -76,6 +69,7 @@ function nameOf(ctx: ExtractContext, id: unknown): string {
 export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): ExtractResult {
   const beats: Beat[] = []
   const skip = computeSkipSet(commands)
+  const prefs = ctx.textPrefs ?? DEFAULT_TEXT_PREFS
   const stack: Frame[] = []
   const pendingClose: Array<{ group: string; beginIdx: number; titles: string[]; opened: Set<number> }> = []
   let lastMarker: string | null = null
@@ -96,7 +90,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
     const head = typeof c.param[0] === 'string' ? c.param[0] : ''
     const kind = FORK_DEFS[c.cmd]
     if (kind) {
-      const r = forkOptions(kind, c.param)
+      const r = forkOptions(kind, c.param, prefs)
       const options = r.options.filter((o) => o.title !== '')
       if (options.length > 0) {
         beats.push({ k: 'choice', kind, groupId: head, idx: ci, prompt: r.prompt, options })
@@ -149,7 +143,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
     if (c.cmd === 'SetTalk' || c.cmd === 'SetPhoneMsg') {
       if (c.param.length < 3) continue
       if (skip.has(ci)) continue
-      const text = compile(c)
+      const text = compile(c, prefs)
       if (bareText(text) === '') continue
       const talkType = String(c.param[0])
       const spk = c.param[1]
@@ -181,7 +175,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
     }
     if (c.cmd === 'SetBubble') {
       if (c.param.length < 3) continue
-      const text = String(c.param[2] ?? '')
+      const text = compile(c, prefs)
       if (bareText(text) === '' || isResourceName(bareText(text))) continue
       beats.push({
         k: 'bubble',
@@ -240,6 +234,7 @@ export function extractDocs(
   ref: { id: string; title: string; category: string; entry: SearchDoc['entry'] },
   commands: StoryCommand[],
   speakerNames: Record<string, string>,
+  textPrefs?: TextPrefs,
 ): SearchDoc[] {
   const out: SearchDoc[] = []
   // 当前所处的时间（向上推到最近的时间标记），空串 = 这一段之前还没有任何时间信息
@@ -264,7 +259,7 @@ export function extractDocs(
     })
   }
   try {
-    const { beats } = extractBeats(commands, { speakers: speakerNames })
+    const { beats } = extractBeats(commands, { speakers: speakerNames, textPrefs })
     for (let i = 0; i < beats.length; i++) {
       const b = beats[i]
       // 时间只在场景标题和旁白处刷新，其余条目沿用最近一次的标记（choices 等自然继承）

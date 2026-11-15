@@ -2,6 +2,8 @@
  * 四套选项方言解析 —— 对齐 reference/upstream-archive/passes.py fork_options。
  * 输入为 JSON 命令的 param 数组（plain array），按方言分别取位。
  */
+import { DEFAULT_TEXT_PREFS, pickVariant, type TextPrefs } from '../parse/text-rules'
+
 export interface ChoiceOption {
   title: string
   desc: string
@@ -34,7 +36,8 @@ function slotArr(p: Param, i: number): Param {
   return Array.isArray(v) ? (v as Param) : []
 }
 
-export function forkOptions(kind: ForkKind, p: Param): ForkResult {
+export function forkOptions(kind: ForkKind, p: Param, textPrefs?: TextPrefs): ForkResult {
+  const prefs = textPrefs ?? DEFAULT_TEXT_PREFS
   const strings = p.filter((x): x is string => typeof x === 'string')
   if (kind === 'major') {
     const options: ChoiceOption[] = []
@@ -54,31 +57,36 @@ export function forkOptions(kind: ForkKind, p: Param): ForkResult {
     return { prompt, options }
   }
   if (kind === 'phone') {
+    // 男主版三项接在女主版之后（avg_5_phonectrl.lua: 中配偏移 0 / 男配偏移 3）
     const options: ChoiceOption[] = []
     for (let i = 1; i <= 3; i++) {
-      const t = slot(p, i)
+      const t = prefs.male ? slot(p, i + 3) || slot(p, i) : slot(p, i)
       if (t) options.push({ title: t, desc: '', ev: '' })
     }
     return { prompt: '', options }
   }
   if (kind === 'generic') {
+    // 四列 = 中文女 / 中文男 / 日文女 / 日文男（avg_7_choicectrl.lua 的 4/11/13/14）
     const columns = [3, 10, 12, 13].map((i) => slotArr(p, i))
     const options: ChoiceOption[] = []
     for (let i = 0; i < 4; i++) {
-      const t = slot(columns[0], i) || slot(columns[1], i) || slot(columns[2], i) || slot(columns[3], i)
+      const t = pickVariant(columns.map((c) => slot(c, i)), prefs)
       if (t) options.push({ title: t, desc: '', ev: '' })
     }
     // generic 方言**没有提示语槽位**：全库 527 条 SetChoiceBegin 逐槽统计，
     // p[1]/[4]/[5]/[8]/[9]/[11] 恒为 0 或空，p[6]/[7] 是固定串（"a"/"002"），
-    // p[2]/[10]/[13] 数组恒空，有文本的只有 p[3]（选项列，539 项）与 p[12]（同组第二列）。
+    // p[2]/[11] 数组恒空，有文本的只有 p[3]（中文女选项列，539 项）与 p[12]（日配版选项列，257 项）。
     // 问句直接写在选项标题里（539 项中 136 项带问号），所以这里返回空串是对的。
     return { prompt: '', options }
   }
-  // personality：直觉/分析/混沌三轴，另带男主姓名槽（10-12）
+  // personality：直觉/分析/混沌三轴，男主版三项在 10-12、男版问句在 13
+  // （avg_7_personalitychoicectrl.lua 要求三项都非空才整体切换，否则沿用女主版）
+  const maleAll = prefs.male && [10, 11, 12].every((i) => slot(p, i) !== '')
   const options: ChoiceOption[] = []
   for (let i = 0; i < 3; i++) {
-    const t = slot(p, i + 2)
+    const t = maleAll ? slot(p, i + 10) : slot(p, i + 2)
     if (t) options.push({ title: t, desc: '', ev: '' })
   }
-  return { prompt: slot(p, 8), options }
+  const malePrompt = prefs.male ? slot(p, 13) : ''
+  return { prompt: malePrompt !== '' ? malePrompt : slot(p, 8), options }
 }

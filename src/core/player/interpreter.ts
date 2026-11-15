@@ -11,7 +11,7 @@
  * 选项组都会「自动沿用」这个选择而不弹面板 —— 实测整篇 9 个选项组只弹出 2 次。
  * 因此键改成 `groupId + '@' + Begin 命令下标`（pickKey），把作用域钉在具体位置。
  */
-import { plainText } from '../parse/text-rules'
+import { DEFAULT_TEXT_PREFS, plainText, resolveVariantText, type TextPrefs } from '../parse/text-rules'
 import type { StoryCommand } from '../data/types'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from '../passes/forks'
 
@@ -45,6 +45,8 @@ export interface PlayerSnapshot {
 export interface PlayerContext {
   speakers: Record<string, string>
   playerName: string
+  /** 台词变体偏好；缺省按游戏默认（中文文本 + 日语配音 + 女主） */
+  textPrefs?: TextPrefs
 }
 
 function jumpCmd(kind: ForkKind): string {
@@ -117,13 +119,9 @@ function isResourceName(s: string): boolean {
   return s.length >= 3 && /^[A-Za-z][A-Za-z0-9_]*(\/[A-Za-z0-9_]+)*$/.test(s)
 }
 
-function firstText(c: StoryCommand): string {
-  const idx = c.cmd === 'SetBubble' ? [2, 5, 8, 9] : [2, 6, 7, 8]
-  for (const i of idx) {
-    const v = c.param[i]
-    if (typeof v === 'string' && v !== '') return plainText(v)
-  }
-  return ''
+/** 取该命令在当前变体偏好下的台词（中/日 × 女/男 四套槽位里按回退表挑一套）。 */
+function firstText(c: StoryCommand, prefs: TextPrefs): string {
+  return plainText(resolveVariantText(c.param, c.cmd, prefs))
 }
 
 function nameOf(ctx: PlayerContext, id: unknown): string {
@@ -153,7 +151,7 @@ export function advance(
       const group = String(c.param[0] ?? '')
       const picked = snap.picks[pickKey(group, idx)]
       if (picked === undefined) {
-        const r = forkOptions(kind, c.param)
+        const r = forkOptions(kind, c.param, ctx.textPrefs ?? DEFAULT_TEXT_PREFS)
         const options = r.options.filter((o) => o.title !== '')
         if (options.length === 0) {
           idx++
@@ -192,7 +190,7 @@ export function advance(
         idx++
         continue
       }
-      const text = firstText(c)
+      const text = firstText(c, ctx.textPrefs ?? DEFAULT_TEXT_PREFS)
       if (text === '') {
         idx++
         continue
@@ -223,7 +221,7 @@ export function advance(
         idx++
         continue
       }
-      const text = firstText(c)
+      const text = firstText(c, ctx.textPrefs ?? DEFAULT_TEXT_PREFS)
       if (text === '' || isResourceName(text)) {
         idx++
         continue

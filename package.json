@@ -12,7 +12,8 @@
     "verify:search-time": "tsx --tsconfig tsconfig.app.json scripts/verify-search-time.ts",
     "verify:groups": "tsx --tsconfig tsconfig.app.json scripts/verify-groups.ts",
     "verify:mainline-next": "tsx --tsconfig tsconfig.app.json scripts/verify-mainline-next.ts",
-    "verify:next": "tsx --tsconfig tsconfig.app.json scripts/verify-next-episode.ts"
+    "verify:next": "tsx --tsconfig tsconfig.app.json scripts/verify-next-episode.ts",
+    "verify:variants": "tsx --tsconfig tsconfig.app.json scripts/verify-text-variants.ts"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.17",

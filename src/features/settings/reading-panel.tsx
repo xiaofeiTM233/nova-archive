@@ -1,10 +1,10 @@
 /**
  * 设置页 · 阅读偏好分区。
  *
- * 只放「读剧情时看得见效果」的偏好：主角身份（名字 / 性别）与台词渲染开关。
+ * 只放「读剧情时看得见效果」的偏好：主角身份（名字 / 性别）、台词语言版本与台词渲染开关。
  * 每项都即时生效、写入 `readerStore`（持久化 key 不变），没有「保存」按钮。
  */
-import { RotateCcw, SlidersHorizontal, UserRound } from 'lucide-react'
+import { Languages, RotateCcw, SlidersHorizontal, UserRound } from 'lucide-react'
 
 import { DEFAULT_PLAYER_NAME, useReaderStore } from '@/core/store/reader-store'
 
@@ -19,6 +19,10 @@ export function ReadingPanel() {
   const setHonorSize = useReaderStore((s) => s.setHonorSize)
   const stripBreaks = useReaderStore((s) => s.stripBreaks)
   const setStripBreaks = useReaderStore((s) => s.setStripBreaks)
+  const textLang = useReaderStore((s) => s.textLang)
+  const setTextLang = useReaderStore((s) => s.setTextLang)
+  const voiceLang = useReaderStore((s) => s.voiceLang)
+  const setVoiceLang = useReaderStore((s) => s.setVoiceLang)
 
   const changed = playerName !== ''
 
@@ -54,6 +58,31 @@ export function ReadingPanel() {
             options={[
               { value: 'female', label: '女（她）' },
               { value: 'male', label: '男（他）' },
+            ]}
+          />
+        </SetRow>
+      </SetSection>
+
+      <SetSection icon={Languages} title="台词版本">
+        <SetRow label="文本语言" hint="同一句台词的中文 / 日文版本">
+          <SetSegmented
+            ariaLabel="文本语言"
+            value={textLang}
+            onChange={setTextLang}
+            options={[
+              { value: 'cn', label: '中文' },
+              { value: 'jp', label: '日文' },
+            ]}
+          />
+        </SetRow>
+        <SetRow label="语音语言" hint="字幕跟随中配或日配的那一版译文">
+          <SetSegmented
+            ariaLabel="语音语言"
+            value={voiceLang}
+            onChange={setVoiceLang}
+            options={[
+              { value: 'cn', label: '中配' },
+              { value: 'jp', label: '日配' },
             ]}
           />
         </SetRow>

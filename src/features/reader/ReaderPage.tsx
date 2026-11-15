@@ -19,7 +19,7 @@ import {
   useStoryIndex,
 } from '@/core/queries/useLibrary'
 import { useDataSourceStore } from '@/core/store/data-source-store'
-import { usePlayerName, useReaderStore } from '@/core/store/reader-store'
+import { usePlayerName, useReaderStore, useTextPrefs } from '@/core/store/reader-store'
 import { speakerNames } from '@/core/data/speakers'
 import { useAssetResolver } from '@/core/assets/useAssets'
 import { extractBeats } from '@/core/passes/beats'
@@ -99,6 +99,8 @@ export function ReaderPage() {
   const backSource: MainlineSource | null = from ?? (located !== null ? 'mainline' : null)
   const backChapter = from !== null ? chapterIndex : (located?.chapterIndex ?? 0)
   const progress = useReaderStore((s) => s.progress)
+  // 台词变体偏好（文本语言 × 语音语言 × 性别）：换偏好要重算全文模式的 Beat 流
+  const textPrefs = useTextPrefs()
   const saved = storyId !== null ? progress[storyId] : undefined
   // 阅读模式：全文（Beat 流）或播放（解释器逐句 + 选项交互）；URL ?mode=play 可直入播放
   const [mode, setMode] = useState<'full' | 'play'>(() =>
@@ -168,8 +170,8 @@ export function ReaderPage() {
       : undefined
 
   const ft = useMemo(
-    () => (story !== undefined ? extractBeats(story.commands, { speakers }) : null),
-    [story, speakers],
+    () => (story !== undefined ? extractBeats(story.commands, { speakers, textPrefs }) : null),
+    [story, speakers, textPrefs],
   )
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const restored = useRef(false)
@@ -423,10 +425,19 @@ export function ReaderPage() {
           <PlayMode
             /* key 必须有：点「下一话」是同一路由换 ?story=，不换 key 的话
                PlayMode 的 useState 初始化不会重跑，会继续用上一话的会话 */
-            key={(story?.id ?? ref.id) + (params.get('fresh') === '1' ? ':fresh' : '')}
+            /* 变体偏好也进 key：换语言/性别后重挂载，让历史按新偏好重放而不是新旧混排 */
+            key={
+              (story?.id ?? ref.id) +
+              (params.get('fresh') === '1' ? ':fresh' : '') +
+              ':' +
+              textPrefs.textLang +
+              textPrefs.voiceLang +
+              (textPrefs.male ? 'm' : 'f')
+            }
             story={story}
             speakers={speakers}
             playerName={playerName}
+            textPrefs={textPrefs}
             storyId={story?.id ?? ref?.id ?? ''}
             nextLabel={nextLabel}
             nextTitle={nextTitle}

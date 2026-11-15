@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
 import { TypewriterText } from '@/core/ui/primitives/typewriter-text'
 import type { Story } from '@/core/data/types'
+import type { TextPrefs } from '@/core/parse/text-rules'
 import { computeSkipSet } from '@/core/passes/fold-animations'
 import {
   createSession,
@@ -36,6 +37,8 @@ export function PlayMode(props: {
   story: Story
   speakers: Record<string, string>
   playerName: string
+  /** 台词变体偏好（文本语言 × 语音语言 × 性别） */
+  textPrefs: TextPrefs
   storyId: string
   /** 有值时播完给出口（主线：返回线路图 / 下一话；多集故事：返回卡片 / 下一话）；普通篇目为 undefined */
   nextLabel?: string
@@ -52,8 +55,8 @@ export function PlayMode(props: {
   const skip = useMemo(() => computeSkipSet(commands), [commands])
   const assets = useAssetResolver()
   const ctx: PlayerContext = useMemo(
-    () => ({ speakers: props.speakers, playerName: props.playerName }),
-    [props.speakers, props.playerName],
+    () => ({ speakers: props.speakers, playerName: props.playerName, textPrefs: props.textPrefs }),
+    [props.speakers, props.playerName, props.textPrefs],
   )
 
   const autoDelay = useReaderStore((s) => s.autoDelay)

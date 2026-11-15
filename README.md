@@ -13,7 +13,7 @@
 |---|---|
 | 项目是什么 / 怎么跑 / 代码怎么摆 | [docs/overview.md](docs/overview.md) |
 | 数据包格式、TS 类型、protobuf 解码 | [docs/data-model.md](docs/data-model.md) |
-| 解析管线（Lua → Beat[]） | [docs/parser.md](docs/parser.md) |
+| 解析管线（Lua → Beat[]） | [解析管线文档](../nova-archive-data/docs/parser.md) |
 | 视觉规格、设计令牌、素材政策 | [docs/ui-spec.md](docs/ui-spec.md) |
 | 做到哪一步 / 还差什么 / 需求清单 | [docs/progress.md](docs/progress.md) |
 | 部署与离线 | [docs/deployment.md](docs/deployment.md) |
@@ -24,7 +24,7 @@ React 19 / Vite / TypeScript(strict) / Tailwind CSS v4 / Zustand / TanStack Quer
 
 ## 数据包（外置）
 
-格式规范见 [docs/data-model.md](docs/data-model.md)；解析管线见 [docs/parser.md](docs/parser.md)。
+格式规范见 [docs/data-model.md](docs/data-model.md)；解析管线见 [解析管线文档](../nova-archive-data/docs/parser.md)。
 
 - manifest.json —— 入口：schemaVersion + 能力 + 路径
 - catalog/collections.json —— 9 大类目录树
@@ -41,10 +41,13 @@ React 19 / Vite / TypeScript(strict) / Tailwind CSS v4 / Zustand / TanStack Quer
     npm run build      # 构建（tsc --strict + vite build）
     npm run lint       # ESLint
 
-从解包 Lua 生成数据包（开发脚本）：
+数据包由独立项目 [nova-archive-data](../nova-archive-data) 生产（解包 → 解析 → 出包 → 验收），
+本仓库不含任何游戏数据，也不含构建脚本。需要数据包时到那个仓库跑：
 
-    npm run build:data -- --lua <剧本目录> --preset <含 AvgCharacter/AvgContacts 的目录> --lang <zh_cn 文本表目录> --out <输出目录>
-    npm run serve:data          # 本地静态 + CORS（4174），供应用远程连接
+    cd ../nova-archive-data
+    npm install
+    npm run pipeline        # 全链：解包 → 反编译 → 出包 → 验收
+    npm run serve:data      # 本地静态 + CORS（4174），供应用远程连接
 
 开发模式下在「设置 - 远程数据源」填 http://localhost:4174 连接；或用「本地数据包」选择文件夹。
 

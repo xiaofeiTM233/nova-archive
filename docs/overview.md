@@ -43,7 +43,7 @@
 ├───────────────────────────────────────────────────────────┤
 │ 状态层 core/store（Zustand：数据源 / 阅读器 / 素材）        │
 ├───────────────────────────────────────────────────────────┤
-│ 解析/派生层 core/parse + core/passes（Lua → 命令 IR → Beat[]）│
+│ 派生层 core/passes（命令 IR → Beat[]，运行期派生）            │
 ├───────────────────────────────────────────────────────────┤
 │ 引擎层 core/player（解释器状态机：step / pick / seek）       │
 ├───────────────────────────────────────────────────────────┤
@@ -56,7 +56,9 @@
 **关键原则**
 
 - 数据层与 UI 层严格分离，`features/*` 只消费强类型模型。
-- **解析层是核心**：`Lua → 命令 IR → Beat[]`，阅读器 / 手机视图 / 线路图 / 检索四端共用同一份产物（见 [`parser.md`](./parser.md)）。
+- **解析在构建期完成**：数据包生产侧把 `Lua → 命令 IR` 解析好再交付，运行时只做 `IR → Beat[]` 派生。
+  本仓库不含 Lua 解析器（`core/parse` 只剩 `markup` / `text-rules` 两个文本清洗模块），解析链在
+  [nova-archive-data](../../nova-archive-data)（见 [`parser.md`](../../nova-archive-data/docs/parser.md)）。
 - **引擎与渲染解耦**：解释器产出事件，阅读器与短信视图各自订阅、各换皮。
 - **一切内容由数据包驱动**：目录、分类、角色名、联系人、文案均来自数据包，软件不写死游戏内容。
 - **软硬解耦 + 无状态**：manifest 只描述「包长什么样」，不绑定游戏版本（正式版 / CBT2 只是另一个包）。
@@ -70,9 +72,9 @@ nova-archive/
 │  ├─ features/             # UI 层页面（home collections reader heartlink mainline
 │  │                        #  topo search mapping settings style）
 │  ├─ core/
-│  │  ├─ data/              # schema(zod) + cache + sources/(远程/本地/内置源)
+│  │  ├─ data/              # types(数据包契约) + schema(zod) + cache + sources/(远程/本地/内置源)
 │  │  ├─ queries/           # 跨页面共享的数据查询 hooks（React Query 绑定数据源）
-│  │  ├─ parse/             # lua-lexer / lua-parser / command-ir / markup / text-rules
+│  │  ├─ parse/             # markup(标记占位) / text-rules(转义解码)——仅文本清洗，无 Lua 解析
 │  │  ├─ passes/            # beats(帧栈) / forks(四套选项方言) / fold-animations
 │  │  ├─ player/            # 解释器 + 共享播放会话（阅读器与心链共用）
 │  │  ├─ store/             # Zustand stores
@@ -82,10 +84,8 @@ nova-archive/
 │  ├─ components/ui/        # shadcn/ui（深度覆写样式）
 │  └─ lib/
 ├─ scripts/
-│  ├─ build-data-package.ts # Lua → 数据包（含 protobuf 表解码）
-│  ├─ build-pipeline.mjs     # 解包 → 反编译 → 出包 → 验收的一键流水线
-│  ├─ serve-data.mjs        # 本地数据包静态服务（CORS，支持 --root/--port）
-│  └─ verify-*.ts           # 数据包自检（分组、检索索引）
+│  ├─ verify-groups.ts      # 分组逻辑对真实数据包的回归自检
+│  └─ verify-search.ts      # 检索分组与筛选的回归自检
 ├─ docs/                    # 文档（入口 README.md）
 └─ public/                  # PWA 图标等（游戏素材一律不入库）
 ```
@@ -101,13 +101,21 @@ npm run build               # tsc -b + vite build → dist/
 npm run lint                # ESLint
 npm run preview             # 预览构建产物
 
-# 数据包（供用户自备；命令产物不入库）
-npm run build:data -- --lua <剧本目录> --preset <含 AvgCharacter/AvgContacts 的目录> \
-                        --lang <zh_cn 文本表目录> --out <输出目录>
-npm run serve:data          # 本地静态服务 http://localhost:4174（CORS 已开）
+# 数据包自检（对真实数据包回归，需 NOVA_DATA 或 ../story-data）
+npm run verify:groups
+npm run verify:search
 ```
 
-本地联调：`npm run serve:data` 起服务 → 设置页「远程数据源」填 `http://localhost:4174`；
+数据包生产在独立项目 [nova-archive-data](../../nova-archive-data)：
+
+```bash
+cd ../nova-archive-data
+npm install
+npm run pipeline        # 解包 → 反编译 → 出包 → 验收
+npm run serve:data      # 本地静态服务 http://localhost:4174（CORS 已开）
+```
+
+本地联调：数据项目起 `serve:data` → 设置页「远程数据源」填 `http://localhost:4174`；
 或「本地数据包」用 File System Access API 选目录。内置演示源即为此地址。
 
 ## 6. 素材政策

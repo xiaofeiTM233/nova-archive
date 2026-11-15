@@ -1,6 +1,6 @@
 # 星塔旅人 粉丝工具 · 数据模型与数据包规范（v3 定稿）
 
-> **数据包规范的唯一权威**。文档索引见 [`README.md`](./README.md)；解析管线见 [`parser.md`](./parser.md)；
+> **数据包规范的唯一权威**。文档索引见 [`README.md`](./README.md)；解析管线见 [`parser.md`](../../nova-archive-data/docs/parser.md)；
 > 视觉与素材见 [`ui-spec.md`](./ui-spec.md)；项目状态见 [`progress.md`](./progress.md)；
 > 立项计划书与提案原文在 [`archive/`](./archive/)（仅留档，不代表现状）。
 
@@ -123,7 +123,7 @@ f1=Id、f2=AddressBookId（联系人，连 `AvgContacts`）、f3=AVGId（`PM1030
 
 **文件名还原**：arcx 条目名是 xxhash，`unpacked/data` 根下的 hash 文件靠 `ss_tools/fk/HashName.lst` 还原真实表名（如 `A82B2DEB53B61B9B` = `bin/chat.bytes`、`0506A8C8CBEDBB44` = `bin/story.bytes`）；`unpacked/data/bin/` 已按真实表名就位。
 
-**解析实现**：`scripts/build-data-package.ts` 的 `parseTableBytes` / `pbReadVarint`（行数不符 / key 不一致 / 消息未对齐一律抛错进 diagnostics）；消费方 `decodeStoryTable`（线路图）、`decodeChatTable`（pm→联系人权威映射）。
+**解析实现**：[nova-archive-data](../../nova-archive-data) 的 `scripts/build-data-package.ts`（通用解析器 `src/parse/table-bytes.ts` 的 `parseTableBytes` / `pbReadVarint`，行数不符 / key 不一致 / 消息未对齐一律抛错进 diagnostics）；消费方 `decodeStoryTable`（线路图）、`decodeChatTable`（pm→联系人权威映射）。
 
 ---
 
@@ -296,7 +296,7 @@ export type StoryEntryKind =
 
 ### 4.3 剧本输入与命令流（无损）+ 指令 schema 字典
 
-**两种输入源，二者归一到同一命令 IR**（详见 [`docs/parser.md`](./parser.md)）：
+**两种输入源，二者归一到同一命令 IR**（详见 [`docs/parser.md`](../../nova-archive-data/docs/parser.md)）：
 
 | 来源 | 文件 | 处理 |
 |---|---|---|
@@ -380,7 +380,7 @@ export interface CommandOptionSets { [optionSet: string]: string[] }
 
 ### 4.4 派生语义层 `Beat[]`（运行时，多视图共用）
 
-> **解析器与全部算法见 [`docs/parser.md`](./parser.md)**（对齐 `reference/upstream-archive/`）。
+> **解析器与全部算法见 [`docs/parser.md`](../../nova-archive-data/docs/parser.md)**（对齐 `reference/upstream-archive/`）。
 > 命令流经「Lua 词法 → 语法 → 命令 IR → 语义 passes」得到 `Beat[]`：阅读器 / 手机视图 / 分支图 / 检索共用同一份产物。
 
 ```ts

@@ -1,7 +1,7 @@
 # 视觉规格表（ui-spec）
 
 > **视觉规格的唯一权威**。文档索引见 [`README.md`](./README.md)；项目定位见 [`overview.md`](./overview.md)；
-> 数据包与解析语义见 [`data-model.md`](./data-model.md)、[`parser.md`](./parser.md)；项目状态见 [`progress.md`](./progress.md)。
+> 数据包与解析语义见 [`data-model.md`](./data-model.md)、[`parser.md`](../../nova-archive-data/docs/parser.md)；项目状态见 [`progress.md`](./progress.md)。
 
 > 取样来源：2026-10-09 游戏截图 ×6。实现落点：`src/index.css`（令牌）+ `src/core/ui/primitives/*`。
 > 本表保证「还原有据可查」：每个令牌都能对应到截图；后续新截图继续追加条目。
@@ -219,7 +219,7 @@
 
 ## 9. 魔术字 / 占位符解析
 
-> **已迁至 [`parser.md`](./parser.md) §7**（解析层权威，含 `==SEXn==` 代词语义与注音定位规则）。本处不再重复维护。
+> **已迁至 [`parser.md`](../../nova-archive-data/docs/parser.md) §7**（解析层权威，含 `==SEXn==` 代词语义与注音定位规则）。本处不再重复维护。
 
 ## 10. 素材政策（ennead 源）
 

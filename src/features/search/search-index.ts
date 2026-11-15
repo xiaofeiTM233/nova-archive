@@ -4,6 +4,28 @@ import type { SearchDoc } from '@/core/data/types'
 export { extractDocs } from '@/core/passes/beats'
 export type { SearchDoc }
 
+/**
+ * 索引格式版本。提取口径（收录哪些 beat）变化时 +1：
+ * 索引指纹里带上它，旧缓存自动失效，随包预置索引也按下面的 presetIsCurrent 判定。
+ * v2：新增场景标题（SetSceneHeading）。
+ */
+export const INDEX_REVISION = 2
+
+/**
+ * 随包预置索引是否可用。
+ *
+ * v1 的预置索引没有 `kind` 字段（只收台词/选项，搜不到场景），直接沿用会让用户永远搜不到场景，
+ * 所以缺 kind 就判为过期，回退到 Worker 运行时建索引（建完就落缓存，只付一次代价）。
+ * 空索引不算过期：那是「这包确实没内容」，不是格式旧。
+ */
+export function presetIsCurrent(docs: readonly unknown[]): boolean {
+  for (const d of docs) {
+    const kind = (d as { kind?: unknown } | null | undefined)?.kind
+    if (kind !== 'talk' && kind !== 'bubble' && kind !== 'choice' && kind !== 'scene') return false
+  }
+  return true
+}
+
 export interface SearchIndex {
   docs: SearchDoc[]
   /** speaker -> 出现次数（用于筛选下拉，按频次降序） */

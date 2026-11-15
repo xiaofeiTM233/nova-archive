@@ -272,15 +272,24 @@ export interface Diagnostic {
 /* 检索（句级文档，随包预置索引与运行时建索引共用）                        */
 /* ------------------------------------------------------------------ */
 
-/** 一条可检索的句子（台词 / 气泡 / 选项文案）。 */
+/**
+ * 检索条目的种类。
+ *
+ * `scene` 是 `SetSceneHeading` 的场景标题（时间 · 日期 · 地点），不是台词，展示时按「场景」标注。
+ */
+export type SearchDocKind = 'talk' | 'bubble' | 'choice' | 'scene'
+
+/** 一条可检索的句子（台词 / 气泡 / 选项文案 / 场景标题）。 */
 export interface SearchDoc {
   storyId: string
   storyTitle: string
   category: string
   entry: StoryEntryKind
+  /** 条目种类（旧索引缺此字段 → 视为过期，见 search-index.presetIsCurrent） */
+  kind: SearchDocKind
   /** beat 下标，用于跳转 /reader?at= 定位 */
   beatIdx: number
-  /** 说话人显示名（选项文案为空串） */
+  /** 说话人显示名（选项与场景为空串） */
   speaker: string
   text: string
   /** 小写副本，避免每次查询重复 toLowerCase */

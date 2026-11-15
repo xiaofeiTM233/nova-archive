@@ -18,11 +18,19 @@ import { useDataSourceStore } from '@/core/store/data-source-store'
 import { usePlayerName } from '@/core/store/reader-store'
 import type { MainlineTopo, StoryRef } from '@/core/data/types'
 import { cacheGetSearch, cachePutSearch } from '@/core/data/cache'
-import { finalizeIndex, runSearch, type SearchDoc, type SearchIndex } from './search-index'
+import {
+  INDEX_REVISION,
+  finalizeIndex,
+  presetIsCurrent,
+  runSearch,
+  type SearchDoc,
+  type SearchIndex,
+} from './search-index'
 import {
   EMPTY_FILTERS,
   categoryLabel,
   computeFacets,
+  docLabel,
   filterHits,
   groupHits,
   hasFilters,
@@ -45,9 +53,12 @@ const MAX_GROUPS = 60
 
 /**
  * 索引获取管线（三级）：
- * 1. IndexedDB 缓存命中（指纹 = 版本 + 构建时间 + 篇数）→ 秒开；
- * 2. 数据包预置索引（capabilities.search）→ 免解析直读；
+ * 1. IndexedDB 缓存命中（指纹 = 索引格式版本 + 数据包版本 + 构建时间 + 篇数）→ 秒开；
+ * 2. 数据包预置索引（capabilities.search）→ 免解析直读（格式过旧的包内索引会被跳过）；
  * 3. Web Worker 运行时建索引（提取在 Worker 内，主线程只做取篇 IO 与分批投递）。
+ *
+ * 指纹带 INDEX_REVISION：提取口径一变（如新增场景标题），旧缓存就自动重做，
+ * 否则用户会一直持着「搜不到场景」的老索引。
  */
 async function ensureSearchIndex(
   source: NonNullable<ReturnType<typeof useDataSourceStore.getState>['activeSource']>,
@@ -57,7 +68,7 @@ async function ensureSearchIndex(
 ): Promise<SearchIndex | null> {
   if (refs.length === 0) return null
   const manifest = await source.getManifest()
-  const fingerprint = `${manifest.version}:${manifest.generatedAt ?? ''}:${refs.length}`
+  const fingerprint = `${INDEX_REVISION}:${manifest.version}:${manifest.generatedAt ?? ''}:${refs.length}`
   const cached = await cacheGetSearch<CachedSearch>(source.id)
   if (cached !== undefined && cached.fingerprint === fingerprint) return cached.index
 
@@ -65,7 +76,8 @@ async function ensureSearchIndex(
   if (source.getSearchIndex !== undefined && manifest.capabilities.search) {
     try {
       const preset = await source.getSearchIndex()
-      if (preset !== null) {
+      // 包里的预置索引可能是旧版格式（无 kind、不含场景）→ 丢弃，下面的 Worker 路径重建
+      if (preset !== null && presetIsCurrent(preset.docs)) {
         const index = finalizeIndex(preset.docs as SearchDoc[])
         await cachePutSearch(source.id, { fingerprint, index } satisfies CachedSearch)
         onProgress(refs.length, refs.length)
@@ -272,7 +284,7 @@ export function SearchPage() {
               onKeyDown={(e) => {
                 if (e.key === 'Escape') updateQuery('')
               }}
-              placeholder="搜索台词 / 选项 / 内心独白…"
+              placeholder="搜索台词 / 选项 / 内心独白 / 场景…"
               className="w-full rounded-pill border border-ss-card-border bg-ss-tint px-4 py-2 text-sm text-ss-ink outline-none placeholder:text-ss-ink-faint focus:border-ss-primary"
             />
             {query !== '' && (
@@ -383,7 +395,7 @@ export function SearchPage() {
       ))}
 
       {result !== null && deferredQuery.trim() !== '' && result.total === 0 && (
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">没有命中的台词，换个说法试试。</GamePanel>
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">没有命中的内容，换个说法试试。</GamePanel>
       )}
       {result !== null && result.total > 0 && hits.length === 0 && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">当前筛选下没有命中，放宽条件或清除筛选。</GamePanel>
@@ -398,7 +410,7 @@ export function SearchPage() {
       )}
       {result !== null && deferredQuery.trim() === '' && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          输入关键词开始检索：台词、选项、内心独白都在索引里；命中的句子按篇目归组，点句可跳到原文位置。
+          输入关键词开始检索：台词、选项、内心独白、场景标题（时间/地点）都在索引里；命中的句子按篇目归组，点句可跳到原文位置。
         </GamePanel>
       )}
     </div>
@@ -443,28 +455,33 @@ function StoryGroupPanel(props: {
         </span>
       </div>
       <ul className="divide-y divide-ss-row-line">
-        {rows.map((d, i) => (
-          <li key={d.storyId + ':' + d.beatIdx + ':' + i}>
-            <button
-              type="button"
-              onClick={() => props.onOpenHit(d)}
-              className="flex w-full items-start gap-3 px-4 py-2 text-left transition-colors hover:bg-ss-tint"
-            >
-              <span
-                className={
-                  d.speaker === ''
-                    ? 'w-20 shrink-0 truncate pt-0.5 text-xs text-ss-ink-faint'
-                    : 'w-20 shrink-0 truncate pt-0.5 text-xs font-medium text-ss-ink-strong'
-                }
+        {rows.map((d, i) => {
+          // 场景行没有说话人，左侧标「场景」；与旁白同为弱化样式（不是人物在说话）
+          const label = docLabel(d)
+          const muted = d.speaker === '' || d.kind === 'scene'
+          return (
+            <li key={d.storyId + ':' + d.beatIdx + ':' + i}>
+              <button
+                type="button"
+                onClick={() => props.onOpenHit(d)}
+                className="flex w-full items-start gap-3 px-4 py-2 text-left transition-colors hover:bg-ss-tint"
               >
-                {d.speaker === '' ? '旁白' : d.speaker}
-              </span>
-              <span className="line-clamp-2 min-w-0 flex-1 font-story text-sm leading-relaxed text-ss-ink">
-                <SnippetRow doc={d} mode={props.mode} query={props.query} playerName={props.playerName} />
-              </span>
-            </button>
-          </li>
-        ))}
+                <span
+                  className={
+                    muted
+                      ? 'w-20 shrink-0 truncate pt-0.5 text-xs text-ss-ink-faint'
+                      : 'w-20 shrink-0 truncate pt-0.5 text-xs font-medium text-ss-ink-strong'
+                  }
+                >
+                  {label}
+                </span>
+                <span className="line-clamp-2 min-w-0 flex-1 font-story text-sm leading-relaxed text-ss-ink">
+                  <SnippetRow doc={d} mode={props.mode} query={props.query} playerName={props.playerName} />
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
       {rest > 0 && (
         <button

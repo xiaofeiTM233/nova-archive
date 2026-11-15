@@ -24,7 +24,7 @@
 - Lua → 无损命令流 596 篇；9 大类集合目录；说话人表；联系人表（含 Chat 表 protobuf 解码，pm → 联系人权威映射，标题「联系人 · 第N话」）。
 - `mainline-topo.json`：Story 配置表解码 → 章/节点/边/列时间轴；两套列规则（f3 章按映射分列、无 f3 章同编号合列）；车道分配与列内去重叠（模型见 [`data-model.md`](./data-model.md) §4.11）。
 - 本地数据包服务器 `npm run serve:data`（4174 + CORS）+ 内置演示源 + 启动自动重连 + 错误可读化（HTML 响应检测、错误常驻、8s 超时、失败清 lastActive）。
-- 检索三级管线：Web Worker 提取 → IndexedDB 持久化（数据包指纹失效）→ 随包预置索引 `search/search-index.json`（`capabilities.search`）。
+- 检索三级管线：Web Worker 提取 → IndexedDB 持久化（数据包指纹 + `INDEX_REVISION` 失效）→ 随包预置索引 `search/search-index.json`（`capabilities.search`，旧格式自动重建）；收录台词 / 气泡 / 选项文案 / **场景标题**（`SetSceneHeading` 的时间·日期·地点），结果按`场景`标注并可跳转到原文。
 - `==SEXn==` 性别代词：构建期解析 `AvgUIText.SEX` → `sex-words.json`（`capabilities.sexWords`），设置页切主角性别，缺表/未知编号回退「TA」。
 
 ### 阅读器

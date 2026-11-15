@@ -153,11 +153,15 @@ stella-data-package/
 ├─ assets/
 │  └─ asset-map.json              # ⑥ 资源 id → URL（可选，用户自备）
 ├─ search/
-│  └─ index.json                  # ⑦ 离线检索索引（可选，可前端现建）
+│  └─ search-index.json          # ⑦ 离线检索索引（可选，可前端现建）
 └─ diagnostics.json               # ⑧ 生成期诊断登记（可选）
 ```
 
 > 软件只读 `manifest.json`，其余按 `manifest.paths` 按需加载。**没有独立 heartlink 目录**——pm 篇目在 `stories/` 内，以 `entry:"phone"` 标记。
+
+> **检索索引版本**：每条 doc 带 `kind`（`talk` / `bubble` / `choice` / `scene`）。
+> 缺 `kind` 的旧索引会被前端判为过期并回退到运行时重建（`search-index.presetIsCurrent`），
+> 否则用户永远搜不到场景标题；索引格式口径变化时改 `INDEX_REVISION` 让 IndexedDB 缓存一起失效。
 
 ---
 

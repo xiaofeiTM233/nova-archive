@@ -48,6 +48,15 @@ export interface ResultFilters {
 
 export const EMPTY_FILTERS: ResultFilters = { categories: [], speakers: [], storyIds: [] }
 
+/**
+ * 结果行左侧的标签：场景标题标「场景」、空说话人标「旁白」（与阅读器一致），其余用名字。
+ * 场景没有说话人，若一律叫「旁白」会和旁白台词混成一类，看不出这行其实是「时间/地点」。
+ */
+export function docLabel(doc: SearchDoc): string {
+  if (doc.kind === 'scene') return '场景'
+  return doc.speaker === '' ? '旁白' : doc.speaker
+}
+
 export function hasFilters(f: ResultFilters): boolean {
   return f.categories.length > 0 || f.speakers.length > 0 || f.storyIds.length > 0
 }

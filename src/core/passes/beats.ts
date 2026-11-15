@@ -223,7 +223,7 @@ export function extractDocs(
   speakerNames: Record<string, string>,
 ): SearchDoc[] {
   const out: SearchDoc[] = []
-  const push = (speaker: string, text: string, beatIdx: number): void => {
+  const push = (kind: SearchDoc['kind'], speaker: string, text: string, beatIdx: number): void => {
     const t = text.replace(/\s+/g, ' ').trim()
     if (t === '') return
     out.push({
@@ -231,6 +231,7 @@ export function extractDocs(
       storyTitle: ref.title,
       category: ref.category,
       entry: ref.entry,
+      kind,
       beatIdx,
       speaker,
       text: t,
@@ -243,11 +244,15 @@ export function extractDocs(
       const b = beats[i]
       if (b.k === 'talk') {
         if (b.sticker) continue
-        push(b.speaker, b.text, i)
+        push('talk', b.speaker, b.text, i)
       } else if (b.k === 'bubble') {
-        push(b.speaker, b.text, i)
+        push('bubble', b.speaker, b.text, i)
       } else if (b.k === 'choice') {
-        for (const o of b.options) push('', o.title, i)
+        for (const o of b.options) push('choice', '', o.title, i)
+      } else if (b.k === 'scene') {
+        // 场景标题（SetSceneHeading）：时间 · 日期 · 地点。搜索页里按「场景」展示，
+        // 用来找「某个地点/时段发生在哪一篇」，这是原先只收台词/选项时搜不到的维度。
+        push('scene', '', [b.time, b.date, b.place].filter(Boolean).join(' · '), i)
       }
     }
   } catch {

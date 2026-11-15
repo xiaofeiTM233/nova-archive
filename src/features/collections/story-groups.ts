@@ -246,12 +246,12 @@ export function buildAllGroups(input: BuildInput): Map<CollectionKey, Collection
 /** 全部已登记分类的稳定顺序（决定分类切换条的次序）。 */
 const COLLECTION_META_KEYS: CollectionKey[] = [
   'mainline',
+  'event',
   'nova',
   'heartlink',
   'cg',
   'cg-npc',
   'cg-standee',
-  'event',
   'commission',
   'commission-single',
   'commission-multi',

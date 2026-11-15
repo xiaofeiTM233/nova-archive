@@ -48,8 +48,6 @@ interface CachedSearch {
 const BATCH_SIZE = 20
 /** 每篇默认露几条命中，其余折叠 */
 const PREVIEW_ROWS = 3
-/** 篇目分组上限：再多就没有「翻」的意义了，提示细化关键词 */
-const MAX_GROUPS = 60
 
 /**
  * 索引获取管线（三级）：
@@ -280,7 +278,7 @@ export function SearchPage() {
     setFilters((f) => ({ ...f, ...patch }))
     setExpanded(new Set())
   }
-  const shownIds = useMemo(() => groups.slice(0, MAX_GROUPS).map((g) => g.storyId), [groups])
+  const shownIds = useMemo(() => groups.map((g) => g.storyId), [groups])
   const allExpanded = shownIds.length > 0 && shownIds.every((id) => expanded.has(id))
   const toggleAll = (): void => {
     setExpanded(allExpanded ? new Set() : new Set(shownIds))
@@ -298,8 +296,6 @@ export function SearchPage() {
   }
 
   if (status !== 'ready') return <NeedSource error={error} status={status} title={pageTitle('/search')} />
-
-  const shown = groups.slice(0, MAX_GROUPS)
 
   return (
     <div className="space-y-4">
@@ -410,8 +406,8 @@ export function SearchPage() {
         )}
       </GamePanel>
 
-      {/* 结果：按篇目归组，篇目内按剧情顺序 */}
-      {shown.map((g) => (
+      {/* 结果：按篇目归组，篇目内按剧情顺序；命中篇目不限条数，靠「每篇露 3 条 + 折叠」控量 */}
+      {groups.map((g) => (
         <StoryGroupPanel
           key={g.storyId}
           group={g}
@@ -431,11 +427,6 @@ export function SearchPage() {
       )}
       {result !== null && result.total > 0 && hits.length === 0 && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">当前筛选下没有命中，放宽条件或清除筛选。</GamePanel>
-      )}
-      {groups.length > shown.length && (
-        <p className="px-1 text-xs text-ss-ink-faint">
-          还有 {groups.length - shown.length} 篇未列出，缩小关键词或用筛选定位。
-        </p>
       )}
       {result === null && progress === null && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">索引导入中，稍候即可检索。</GamePanel>

@@ -90,6 +90,10 @@ if (!existsSync(BASE)) {
       }
       // 场景行自身的时间必须与它的场景标题一致（有标题就有时间）
       if (d.kind === 'scene') check(d.time !== '', `${ref.id} @${d.beatIdx}：场景行应带时间`)
+      // 全占位的场景标题（??:?? · ??月 ??日 · ????）不能当未知回退，得整条带上（含地点）
+      if (d.kind === 'scene' && d.text.startsWith('?')) {
+        check(d.time.includes(' · '), `${ref.id} @${d.beatIdx}：全占位场景应完整保留标题，实际「${d.time}」`)
+      }
     }
   }
 

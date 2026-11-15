@@ -217,9 +217,22 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
   return { meta, beats }
 }
 
-/** 场景标题 → 结果行显示的时间：有什么显示什么（日期在前、时钟在后）。 */
-function sceneTimeMarker(b: { time: string; date: string }): string {
-  return [b.date, b.time].join(' ').replace(/\s+/g, ' ').trim()
+/** 只有问号占位的场景时间（??月 ??日 ??:??）。 */
+const PLACEHOLDER_ONLY = /^[?\s:月日]+$/
+
+/**
+ * 场景标题 → 结果行显示的时间。
+ * 有真实日期/时钟就用「日期 时钟」；整条都是「??」占位时单看日期时钟毫无信息量，
+ * 所以原样保留完整场景标题（含地点），不因为是占位就回退成未知。
+ */
+function sceneTimeMarker(b: { time: string; date: string; place: string }): string {
+  const date = b.date.replace(/\s+/g, ' ').trim()
+  const time = b.time.replace(/\s+/g, ' ').trim()
+  const stamp = [date, time].filter((s) => s !== '').join(' ')
+  if (stamp !== '' && PLACEHOLDER_ONLY.test(stamp)) {
+    return [time, date, b.place.replace(/\s+/g, ' ').trim()].filter((s) => s !== '').join(' · ')
+  }
+  return stamp
 }
 
 /** 单篇提取可检索句（SearchDoc）—— 纯函数，主线程 / Web Worker / 数据包构建脚本共用。 */

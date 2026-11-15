@@ -3,11 +3,8 @@ import { persist } from 'zustand/middleware'
 
 import { BUILTIN_SOURCES } from '@/core/data/sources/builtin'
 import { createRemoteSource } from '@/core/data/sources'
-import type {
-  DataPackageManifest,
-  DataSource,
-  Diagnostic,
-} from '@/core/data/types'
+import type { DataPackageManifest, Diagnostic } from '@/core/data/types'
+import type { DataSource } from '@/core/data/data-source'
 
 /** 一条远程数据源。`url` 是主键，因此改名不会丢连接状态。 */
 export interface RemoteSourceConfig {

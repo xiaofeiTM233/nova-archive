@@ -1,5 +1,5 @@
 // 远程数据包源：baseUrl 指向 manifest.json 所在目录。
-import type { DataSource } from '@/core/data/types'
+import type { DataSource } from '@/core/data/data-source'
 
 import { normalizePath, PackageSource } from './package-source'
 

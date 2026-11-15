@@ -11,20 +11,8 @@ import {
   validateManifest,
   validateStory,
 } from '@/core/data/schema'
-import type {
-  AvgCharacterDoc,
-  Collection,
-  ContactsDoc,
-  DataPackageManifest,
-  DataSource,
-  Locale,
-  MainlineChapter,
-  MainlineTopo,
-  SexWordsDoc,
-  SpeakersDoc,
-  Story,
-  StoryRef,
-} from '@/core/data/types'
+import type { AvgCharacterDoc, Collection, ContactsDoc, DataPackageManifest, Locale, MainlineChapter, MainlineTopo, SexWordsDoc, SpeakersDoc, Story, StoryRef } from '@/core/data/types'
+import type { DataSource } from '@/core/data/data-source'
 
 export type ReadJson = (path: string) => Promise<unknown>
 export type ReadText = (path: string) => Promise<string>

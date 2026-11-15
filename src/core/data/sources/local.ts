@@ -1,5 +1,5 @@
 // 本地数据包源：目录授权（File System Access API）与文件选择兜底（webkitdirectory）。
-import type { DataSource } from '@/core/data/types'
+import type { DataSource } from '@/core/data/data-source'
 
 import { normalizePath, PackageSource } from './package-source'
 

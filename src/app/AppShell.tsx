@@ -1,5 +1,5 @@
 /**
- * 全站外壳：顶部导航 + 主内容容器 + 页脚。
+ * 全站外壳：顶部导航 + 主内容容器。
  *
  * 布局重制说明（2026-10）：
  * - 顶栏分三段：品牌区（固定宽 + 竖线分隔）| 一级导航（弹性）| 状态点 + 溢出菜单 + 移动抽屉；
@@ -60,18 +60,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
-
-      <footer className="border-t border-white/10 px-4 py-3 text-center text-10px leading-relaxed text-white/45">
-        <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
-          <span>非官方粉丝工具</span>
-          <span className="hidden sm:inline">·</span>
-          <span>软件不内置任何游戏数据</span>
-          <span className="hidden sm:inline">·</span>
-          <span>数据完全外置</span>
-          <span className="hidden sm:inline">·</span>
-          <span>版权归原权利方所有</span>
-        </span>
-      </footer>
     </div>
   )
 }

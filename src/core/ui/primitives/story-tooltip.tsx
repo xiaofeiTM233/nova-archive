@@ -25,6 +25,9 @@ import { TimePill } from './time-pill'
  * 这条规则不是风格偏好而是回归事故 —— 换过一版按素材像素算的
  * `width/height: calc(103.7%/112.3%)` + `margin` 写法，线路图本来不露白边反而坏了。
  * 素材到底怎么裁属于视觉，别在这里重新推导。
+ *
+ * ⚠️ 判「是不是卡面素材」要认**素材族**（`banner_*` 与 `ep_event_*_banner` 都是），
+ * 只认前缀会让活动横幅走 `object-cover`，把卡面白描边留在框里（用户报的「tooltip 有白色边框」）。
  */
 
 /** 卡片宽度（`w-48` = 12rem），与线路图浮层一致 */
@@ -147,7 +150,7 @@ export function StoryTooltip(props: StoryTooltipProps) {
 /**
  * 预览图：一块 16:9 的图框，两种素材两种裁法。
  *
- * - `banner_*` 走 `BannerPreview`：按像素裁掉卡面自带的边框 + 白线 + 投影留白，
+ * - 卡面族（`banner_*` / `ep_event_*_banner`）走 `BannerPreview`：按像素裁掉卡面自带的边框 + 白线 + 投影留白，
  *   剩下的插图区放大铺满图框。
  * - 其余素材（`ep_character_*` 254×131、`outfit_*_d` 502×222 等）四边就是画面本身，
  *   直接 `object-cover` 铺满：裁掉一点点边缘比上下留白更像游戏内截图。
@@ -156,8 +159,20 @@ export function StoryTooltip(props: StoryTooltipProps) {
  * 换图时靠外层 `key` 重建组件，加载态自然归零，不用 effect 去 setState。
  */
 function Preview(props: { asset: string }) {
-  if (props.asset.startsWith('banner_')) return <BannerPreview asset={props.asset} />
+  if (isCardFrameAsset(props.asset)) return <BannerPreview asset={props.asset} />
   return <PhotoPreview asset={props.asset} />
+}
+
+/**
+ * 是不是「卡面族」素材（四边带硬边框 + 白线 + 投影留白，必须按卡面裁法放大裁掉）。
+ *
+ * 判据是**素材族**而不是前缀：活动横幅叫 `ep_event_11100_banner`，不叫 `banner_…`，
+ * 只认 `banner_` 前缀会让它掉进 `object-cover` 那条路——16:9 图框把 388×164 的卡面居中裁开后，
+ * 素材上下那两道白线（y=3..4 / y=151..152）原样留在框里，就是用户报的「tooltip 有白色边框」。
+ * 所以这里同时认「`banner_` 开头」与「`_banner` 结尾」两种写法。
+ */
+function isCardFrameAsset(asset: string): boolean {
+  return asset.startsWith('banner_') || asset.endsWith('_banner')
 }
 
 function PhotoPreview(props: { asset: string }) {

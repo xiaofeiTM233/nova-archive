@@ -9,7 +9,9 @@ import {
   computeFacets,
   filterHits,
   groupHits,
+  matchedText,
 } from '../src/features/search/results'
+import { runSearch } from '../src/features/search/search-index'
 import type { SearchDoc } from '../src/core/data/types'
 
 const BASE = process.env.NOVA_DATA ?? join(process.cwd(), '..', 'story-data')
@@ -32,11 +34,24 @@ const check = (ok: boolean, message: string): void => {
 }
 
 const query = process.argv[2] ?? '许愿箱'
-const q = query.toLowerCase()
-const hits = docs.filter((d) => d.lower.includes(q))
+const hits = runSearch({ docs, speakers: [], categories: [] }, query).hits
 const groups = groupHits(hits, titleOf, orderOf)
 
 check(hits.length > 0, `关键词「${query}」在 ${docs.length} 条索引里应当有命中`)
+
+// 检索不分性别与配音语言：只在男主版 / 中配版里出现的句子同样要能搜到，且命中版本就是那句
+const VARIANT_CASES: Array<{ q: string; storyId: string; expect: string }> = [
+  { q: '您可是男孩子', storyId: 'STm10001_03', expect: '您可是男孩子' },
+  { q: '我一直在等待这一刻', storyId: 'STm06_11', expect: '我一直在等待这一刻' },
+]
+for (const c of VARIANT_CASES) {
+  const found = runSearch({ docs, speakers: [], categories: [] }, c.q).hits
+  const hit = found.find((d) => d.storyId.toLowerCase() === c.storyId.toLowerCase())
+  check(hit !== undefined, `变体台词「${c.q}」应当能搜到 ${c.storyId}`)
+  if (hit !== undefined) {
+    check(matchedText(hit, c.q).includes(c.expect), `「${c.q}」的结果行应展示命中的那一版台词`)
+  }
+}
 check(
   groups.reduce((n, g) => n + g.hits.length, 0) === hits.length,
   '分组后命中总数应当等于命中全集',

@@ -136,10 +136,22 @@ export interface Snippet {
  * 命中靠后且原文偏长时给一段以命中为中心的摘录；短句、或命中本来就在开头时返回 null，
  * 让调用方按原样渲染（那样还能保住 ruby/配色）。
  */
+/**
+ * 命中版本：检索跨性别与配音语言，结果行要展示「含关键词的那一版」，
+ * 否则用户搜到的是男主台词，行里却显示女主那句，看起来像搜错了。
+ */
+export function matchedText(doc: SearchDoc, query: string): string {
+  const q = query.trim().toLowerCase()
+  if (q === '') return doc.text
+  if (doc.lower.includes(q)) return doc.text
+  return doc.variants?.find((v) => v.toLowerCase().includes(q)) ?? doc.text
+}
+
 export function snippetFor(doc: SearchDoc, query: string, mode: 'rendered' | 'raw'): Snippet | null {
   const q = query.trim().toLowerCase()
   if (q === '') return null
-  const source = mode === 'raw' ? doc.text : plainOfRaw(doc.text)
+  const raw = matchedText(doc, query)
+  const source = mode === 'raw' ? raw : plainOfRaw(raw)
   if (source.length <= LONG_TEXT) return null
   const at = source.toLowerCase().indexOf(q)
   if (at < 0 || at <= KEEP_HEAD) return null

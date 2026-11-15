@@ -3,15 +3,15 @@
  * 供「全文模式」阅读、检索与后续分支拓扑使用；播放模式走 core/player 解释器。
  */
 import { bareText } from '../parse/markup'
-import { DEFAULT_TEXT_PREFS, plainText, resolveVariantText, type TextPrefs } from '../parse/text-rules'
+import { DEFAULT_TEXT_PREFS, plainText, resolveVariantText, textVariantSlots, type TextPrefs } from '../parse/text-rules'
 import { eraMarkerIn, timeMarkerIn } from '../parse/time-markers'
 import type { SearchDoc, StoryCommand } from '../data/types'
 import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
 
 export type Beat =
-  | { k: 'talk'; speaker: string; speakerId: string; text: string; thought: boolean; sticker?: string; channel: 'talk' | 'msg' | 'bubble' }
-  | { k: 'bubble'; speaker: string; speakerId: string; text: string }
+  | { k: 'talk'; speaker: string; speakerId: string; text: string; thought: boolean; sticker?: string; channel: 'talk' | 'msg' | 'bubble'; /** 同句的其他版本（男女主 / 中配日配字幕），检索用 */ variants?: string[] }
+  | { k: 'bubble'; speaker: string; speakerId: string; text: string; variants?: string[] }
   | { k: 'choice'; kind: ForkKind; groupId: string; idx: number; prompt: string; options: ChoiceOption[] }
   | { k: 'branch_open'; option: string; /** 所属选项组 id 与选项序号（1 基）——全文模式点击选项跳转定位用 */ group: string; pick: number; /** 该组 Begin 命令下标：同篇内 group id 会重复，跳转必须靠它区分（见 interpreter.ts 头注释） */ beginIdx: number }
   | { k: 'merge'; count: number; forks: number; silent: string[]; /** 参与本次合流的选项组 id（嵌套时内层在前）——分支/合流双向跳转用 */ groups: string[]; /** 与 groups 一一对应的 Begin 命令下标 */ beginIdxs: number[] }
@@ -59,6 +59,19 @@ function isResourceName(s: string): boolean {
 /** 取该命令在当前偏好下的「原始标记文本」（渲染时再由 markup 解析）。 */
 function compile(c: StoryCommand, prefs: TextPrefs): string {
   return resolveVariantText(c.param, c.cmd, prefs)
+}
+
+/**
+ * 同一句台词的全部不同版本（去重后的原始标记文本）。
+ * 检索要跨性别与配音语言，所以整句的四个槽位都收；展示时只挑命中那一版。
+ */
+function variantTexts(c: StoryCommand): string[] {
+  const out: string[] = []
+  for (const i of textVariantSlots(c.cmd)) {
+    const v = c.param[i]
+    if (typeof v === 'string' && v !== '' && !out.includes(v)) out.push(v)
+  }
+  return out
 }
 
 function nameOf(ctx: ExtractContext, id: unknown): string {
@@ -162,6 +175,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
         }
         f.opened.add(kk)
       }
+      const altTexts = variantTexts(c).filter((v) => v !== text)
       beats.push({
         k: 'talk',
         speaker: nameOf(ctx, spk),
@@ -170,6 +184,7 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
         thought: talkType === '2' && c.cmd === 'SetTalk',
         sticker,
         channel: c.cmd === 'SetPhoneMsg' ? 'msg' : 'talk',
+        variants: altTexts.length > 0 ? altTexts : undefined,
       })
       continue
     }
@@ -177,11 +192,13 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
       if (c.param.length < 3) continue
       const text = compile(c, prefs)
       if (bareText(text) === '' || isResourceName(bareText(text))) continue
+      const altTexts = variantTexts(c).filter((v) => v !== text)
       beats.push({
         k: 'bubble',
         speaker: nameOf(ctx, c.param[0]),
         speakerId: typeof c.param[0] === 'string' ? c.param[0] : '',
         text,
+        variants: altTexts.length > 0 ? altTexts : undefined,
       })
       continue
     }
@@ -229,6 +246,17 @@ function sceneTimeMarker(b: { time: string; date: string; place: string }): stri
   return stamp
 }
 
+/** 检索用变体：去掉空串与与当前版本同文者（同文变体在包里已被清空，正常情况下不会有重复）。 */
+function otherVariants(variants: string[] | undefined, text: string): string[] | undefined {
+  if (variants === undefined) return undefined
+  const out: string[] = []
+  for (const v of variants) {
+    const t = v.replace(/\s+/g, ' ').trim()
+    if (t !== '' && t !== text && !out.includes(t)) out.push(t)
+  }
+  return out.length > 0 ? out : undefined
+}
+
 /** 单篇提取可检索句（SearchDoc）—— 纯函数，主线程 / Web Worker / 数据包构建脚本共用。 */
 export function extractDocs(
   ref: { id: string; title: string; category: string; entry: SearchDoc['entry'] },
@@ -241,7 +269,13 @@ export function extractDocs(
   let time = ''
   // 当前所处的年份：旁白一提到就整篇沿用，不会被后续的日期/时钟 标记冲掉
   let era = ''
-  const push = (kind: SearchDoc['kind'], speaker: string, text: string, beatIdx: number): void => {
+  const push = (
+    kind: SearchDoc['kind'],
+    speaker: string,
+    text: string,
+    beatIdx: number,
+    variants?: string[],
+  ): void => {
     const t = text.replace(/\s+/g, ' ').trim()
     if (t === '') return
     out.push({
@@ -256,6 +290,7 @@ export function extractDocs(
       era,
       text: t,
       lower: t.toLowerCase(),
+      variants: otherVariants(variants, t),
     })
   }
   try {
@@ -271,11 +306,11 @@ export function extractDocs(
       }
       if (b.k === 'talk') {
         if (b.sticker) continue
-        push('talk', b.speaker, b.text, i)
+        push('talk', b.speaker, b.text, i, b.variants)
       } else if (b.k === 'bubble') {
-        push('bubble', b.speaker, b.text, i)
+        push('bubble', b.speaker, b.text, i, b.variants)
       } else if (b.k === 'choice') {
-        for (const o of b.options) push('choice', '', o.title, i)
+        for (const o of b.options) push('choice', '', o.title, i, o.variants)
       } else if (b.k === 'scene') {
         // 场景标题（SetSceneHeading）：时间 · 日期 · 地点。搜索页里按「场景」展示，
         // 用来找「某个地点/时段发生在哪一篇」，这是原先只收台词/选项时搜不到的维度。

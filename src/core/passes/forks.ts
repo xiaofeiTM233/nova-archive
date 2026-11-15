@@ -8,6 +8,8 @@ export interface ChoiceOption {
   title: string
   desc: string
   ev: string
+  /** 同一选项的其他版本（男女主 / 中配日配字幕），检索用 */
+  variants?: string[]
 }
 
 export type ForkKind = 'major' | 'personality' | 'generic' | 'phone'
@@ -29,6 +31,13 @@ type Param = unknown[]
 function slot(p: Param, i: number, empty = ''): string {
   const v = i < p.length ? p[i] : undefined
   return typeof v === 'string' ? v : empty
+}
+
+/** 同一条选项的其他版本（去重、去掉与当前版本同文者）。 */
+function othersOf(cells: string[], picked: string): string[] | undefined {
+  const out: string[] = []
+  for (const c of cells) if (c !== '' && c !== picked && !out.includes(c)) out.push(c)
+  return out.length > 0 ? out : undefined
 }
 
 function slotArr(p: Param, i: number): Param {
@@ -60,8 +69,9 @@ export function forkOptions(kind: ForkKind, p: Param, textPrefs?: TextPrefs): Fo
     // 男主版三项接在女主版之后（avg_5_phonectrl.lua: 中配偏移 0 / 男配偏移 3）
     const options: ChoiceOption[] = []
     for (let i = 1; i <= 3; i++) {
-      const t = prefs.male ? slot(p, i + 3) || slot(p, i) : slot(p, i)
-      if (t) options.push({ title: t, desc: '', ev: '' })
+      const cells = [slot(p, i), slot(p, i + 3)]
+      const t = pickVariant(cells, prefs)
+      if (t) options.push({ title: t, desc: '', ev: '', variants: othersOf(cells, t) })
     }
     return { prompt: '', options }
   }
@@ -70,8 +80,9 @@ export function forkOptions(kind: ForkKind, p: Param, textPrefs?: TextPrefs): Fo
     const columns = [3, 10, 12, 13].map((i) => slotArr(p, i))
     const options: ChoiceOption[] = []
     for (let i = 0; i < 4; i++) {
-      const t = pickVariant(columns.map((c) => slot(c, i)), prefs)
-      if (t) options.push({ title: t, desc: '', ev: '' })
+      const cells = columns.map((c) => slot(c, i))
+      const t = pickVariant(cells, prefs)
+      if (t) options.push({ title: t, desc: '', ev: '', variants: othersOf(cells, t) })
     }
     // generic 方言**没有提示语槽位**：全库 527 条 SetChoiceBegin 逐槽统计，
     // p[1]/[4]/[5]/[8]/[9]/[11] 恒为 0 或空，p[6]/[7] 是固定串（"a"/"002"），
@@ -84,8 +95,9 @@ export function forkOptions(kind: ForkKind, p: Param, textPrefs?: TextPrefs): Fo
   const maleAll = prefs.male && [10, 11, 12].every((i) => slot(p, i) !== '')
   const options: ChoiceOption[] = []
   for (let i = 0; i < 3; i++) {
-    const t = maleAll ? slot(p, i + 10) : slot(p, i + 2)
-    if (t) options.push({ title: t, desc: '', ev: '' })
+    const cells = [slot(p, i + 2), slot(p, i + 10)]
+    const t = maleAll ? cells[1] : cells[0]
+    if (t) options.push({ title: t, desc: '', ev: '', variants: othersOf(cells, t) })
   }
   const malePrompt = prefs.male ? slot(p, 13) : ''
   return { prompt: malePrompt !== '' ? malePrompt : slot(p, 8), options }

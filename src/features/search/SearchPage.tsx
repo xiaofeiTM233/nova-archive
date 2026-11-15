@@ -34,6 +34,7 @@ import {
   filterHits,
   groupHits,
   hasFilters,
+  matchedText,
   snippetFor,
   type ResultFilters,
   type StoryGroup,
@@ -540,6 +541,8 @@ function StoryGroupPanel(props: {
 /** 一行命中：长句只截命中附近，短句按所选视图整句渲染。 */
 function SnippetRow(props: { doc: SearchDoc; mode: ViewMode; query: string; playerName: string }) {
   const d = props.doc
+  // 命中版本优先：搜男主台词就展示男主那句，不显示当前性别偏好的版本
+  const raw = matchedText(d, props.query)
   const snip = snippetFor(d, props.query, props.mode)
   if (snip !== null) {
     return (
@@ -552,11 +555,11 @@ function SnippetRow(props: { doc: SearchDoc; mode: ViewMode; query: string; play
   }
   if (props.mode === 'rendered') {
     // 列表用紧凑排法：合并换行、不按 <size=> 放大，一篇里的演出排版留给阅读器
-    return <MarkupText raw={d.text} playerName={props.playerName} highlight={props.query} compact />
+    return <MarkupText raw={raw} playerName={props.playerName} highlight={props.query} compact />
   }
   return (
     <span className="break-all text-ss-ink-soft">
-      <Highlight text={d.text} query={props.query} />
+      <Highlight text={raw} query={props.query} />
     </span>
   )
 }

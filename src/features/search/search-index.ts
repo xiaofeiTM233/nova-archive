@@ -9,9 +9,9 @@ export type { SearchDoc }
  * 索引指纹带上它，旧缓存自动失效。
  * v2：新增场景标题（SetSceneHeading）；v3：每条带 time（向上推到的时间标记）；
  * v4：每条带 era（年份），并去掉深夜/清晨这类时段词；v5：全占位场景保留完整标题（含地点）；
- * v6：era 也收年代词（遥远的过去）。
+ * v6：era 也收年代词（遥远的过去）；v7：每条带 variants（同句的其他版本），检索不分性别与配音语言。
  */
-export const INDEX_REVISION = 6
+export const INDEX_REVISION = 7
 
 /**
  * 随包预置索引是否可用。
@@ -67,7 +67,10 @@ export function runSearch(index: SearchIndex, query: string): { hits: SearchDoc[
   if (q === '') return { hits: [], total: 0 }
   const hits: SearchDoc[] = []
   for (const d of index.docs) {
-    if (d.lower.includes(q)) hits.push(d)
+    // 男女主台词、中配/日配字幕是同一句的不同版本，检索一律命中，展示时用命中的那一版
+    if (d.lower.includes(q) || (d.variants?.some((v) => v.toLowerCase().includes(q)) ?? false)) {
+      hits.push(d)
+    }
   }
   return { hits, total: hits.length }
 }

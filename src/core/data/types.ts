@@ -305,6 +305,11 @@ export interface SearchDoc {
   text: string
   /** 小写副本，避免每次查询重复 toLowerCase */
   lower: string
+  /**
+   * 同一句台词的其他版本（原样标记文本，已折叠空白）：男女主台词、中配/日配字幕各不相同。
+   * 检索不分性别与配音语言，命中哪一版就展示哪一版（见 results.matchedText）。
+   */
+  variants?: string[]
 }
 
 /* ------------------------------------------------------------------ */

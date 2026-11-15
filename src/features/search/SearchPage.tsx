@@ -130,8 +130,16 @@ async function ensureSearchIndex(
   }
 }
 
-/** 线路图节点名（战斗气泡等篇目在篇目表里标题就是 id，靠节点名补上可读标题）。 */
-function useTopoStoryTitles(): ReadonlyMap<string, string> {
+/**
+ * 线路图节点信息：篇目可读标题（篇目表里标题就是 id 时补上）、关卡时间与章节时代（结果行时间兜底）。
+ */
+interface TopoStoryMeta {
+  titles: ReadonlyMap<string, string>
+  times: ReadonlyMap<string, string>
+  eras: ReadonlyMap<string, string>
+}
+
+function useTopoStoryMeta(): TopoStoryMeta {
   const status = useDataSourceStore((s) => s.status)
   const source = useDataSourceStore((s) => s.activeSource)
   const q = useQuery({
@@ -140,13 +148,24 @@ function useTopoStoryTitles(): ReadonlyMap<string, string> {
     enabled: status === 'ready' && source?.getMainlineTopo !== undefined,
   })
   return useMemo(() => {
-    const out = new Map<string, string>()
-    const walk = (n: MainlineTopo['chapters'][number]['nodes'][number]): void => {
-      if (n.storyId !== undefined && n.title !== '' && !out.has(n.storyId)) out.set(n.storyId, n.title)
-      for (const b of n.be ?? []) walk(b)
+    const titles = new Map<string, string>()
+    const times = new Map<string, string>()
+    const eras = new Map<string, string>()
+    const walk = (n: MainlineTopo['chapters'][number]['nodes'][number], era: string): void => {
+      if (n.storyId !== undefined) {
+        if (n.title !== '' && !titles.has(n.storyId)) titles.set(n.storyId, n.title)
+        if (n.time !== undefined && n.time.trim() !== '' && !times.has(n.storyId)) {
+          times.set(n.storyId, n.time.replace(/\s+/g, ' ').trim())
+        }
+        if (era !== '' && !eras.has(n.storyId)) eras.set(n.storyId, era)
+      }
+      for (const b of n.be ?? []) walk(b, era)
     }
-    for (const ch of q.data?.chapters ?? []) for (const n of ch.nodes) walk(n)
-    return out
+    for (const ch of q.data?.chapters ?? []) {
+      const era = (ch.era ?? '').replace(/\s+/g, '')
+      for (const n of ch.nodes) walk(n, era)
+    }
+    return { titles, times, eras }
   }, [q.data])
 }
 
@@ -164,7 +183,8 @@ export function SearchPage() {
   // 索引里主角行落的是哨兵（见 indexSpeakerNames），改名不会让缓存失效
   const indexNames = useMemo(() => indexSpeakerNames(speakersQ.data), [speakersQ.data])
   const playerName = usePlayerName()
-  const topoTitles = useTopoStoryTitles()
+  const topoMeta = useTopoStoryMeta()
+  const topoTitles = topoMeta.titles
 
   const [index, setIndex] = useState<SearchIndex | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -238,6 +258,17 @@ export function SearchPage() {
     [hits, titleOf, orderById],
   )
   const filtering = hasFilters(filters)
+
+  // 结果行时间：年份（本条推到 → 章节时代）与日期/时钟（本条推到 → 关卡时间）各取一份，都没有就说未知
+  const timeOf = useCallback(
+    (d: SearchDoc): string => {
+      const era = d.era !== '' ? d.era : (topoMeta.eras.get(d.storyId) ?? '')
+      const stamp = d.time !== '' ? d.time : (topoMeta.times.get(d.storyId) ?? '')
+      if (era === '') return stamp !== '' ? stamp : '??:??'
+      return stamp === '' ? era : era + ' ' + stamp
+    },
+    [topoMeta],
+  )
 
   const updateQuery = (v: string): void => {
     // 换关键词等于换一次检索，旧的二次筛选不再有意义（选项也整套换掉）
@@ -387,6 +418,7 @@ export function SearchPage() {
           mode={mode}
           query={deferredQuery}
           playerName={playerName}
+          timeOf={timeOf}
           expanded={expanded.has(g.storyId)}
           onToggle={() => toggleGroup(g.storyId)}
           onOpenStory={() => navigate('/reader?story=' + g.storyId)}
@@ -410,7 +442,7 @@ export function SearchPage() {
       )}
       {result !== null && deferredQuery.trim() === '' && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          输入关键词开始检索：台词、选项、内心独白、场景标题（时间/地点）都在索引里；命中的句子按篇目归组，点句可跳到原文位置。
+          输入关键词开始检索：台词、选项、内心独白、场景标题（时间/地点）都在索引里；命中的句子按篇目归组，点句可跳到原文位置，行尾是向上推到的时间。
         </GamePanel>
       )}
     </div>
@@ -427,6 +459,8 @@ function StoryGroupPanel(props: {
   mode: ViewMode
   query: string
   playerName: string
+  /** 行尾时间：本条标注 → 本篇关卡时间 → 未知 */
+  timeOf: (d: SearchDoc) => string
   expanded: boolean
   onToggle: () => void
   onOpenStory: () => void
@@ -459,6 +493,7 @@ function StoryGroupPanel(props: {
           // 场景行没有说话人，左侧标「场景」；与旁白同为弱化样式（不是人物在说话）
           const label = docLabel(d)
           const muted = d.speaker === '' || d.kind === 'scene'
+          const time = props.timeOf(d)
           return (
             <li key={d.storyId + ':' + d.beatIdx + ':' + i}>
               <button
@@ -477,6 +512,12 @@ function StoryGroupPanel(props: {
                 </span>
                 <span className="line-clamp-2 min-w-0 flex-1 font-story text-sm leading-relaxed text-ss-ink">
                   <SnippetRow doc={d} mode={props.mode} query={props.query} playerName={props.playerName} />
+                </span>
+                <span
+                  title={"时间：" + time}
+                  className="shrink-0 pt-0.5 text-right text-xs whitespace-nowrap text-ss-ink-faint/80 tabular-nums"
+                >
+                  {time}
                 </span>
               </button>
             </li>

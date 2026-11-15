@@ -4,6 +4,7 @@
  */
 import { bareText } from '../parse/markup'
 import { plainText } from '../parse/text-rules'
+import { timeMarkerIn, yearMarkerIn } from '../parse/time-markers'
 import type { SearchDoc, StoryCommand } from '../data/types'
 import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
@@ -216,6 +217,11 @@ export function extractBeats(commands: StoryCommand[], ctx: ExtractContext): Ext
   return { meta, beats }
 }
 
+/** 场景标题 → 结果行显示的时间：有什么显示什么（日期在前、时钟在后）。 */
+function sceneTimeMarker(b: { time: string; date: string }): string {
+  return [b.date, b.time].join(' ').replace(/\s+/g, ' ').trim()
+}
+
 /** 单篇提取可检索句（SearchDoc）—— 纯函数，主线程 / Web Worker / 数据包构建脚本共用。 */
 export function extractDocs(
   ref: { id: string; title: string; category: string; entry: SearchDoc['entry'] },
@@ -223,6 +229,10 @@ export function extractDocs(
   speakerNames: Record<string, string>,
 ): SearchDoc[] {
   const out: SearchDoc[] = []
+  // 当前所处的时间（向上推到最近的时间标记），空串 = 这一段之前还没有任何时间信息
+  let time = ''
+  // 当前所处的年份：旁白一提到就整篇沿用，不会被后续的日期/时钟 标记冲掉
+  let era = ''
   const push = (kind: SearchDoc['kind'], speaker: string, text: string, beatIdx: number): void => {
     const t = text.replace(/\s+/g, ' ').trim()
     if (t === '') return
@@ -234,6 +244,8 @@ export function extractDocs(
       kind,
       beatIdx,
       speaker,
+      time,
+      era,
       text: t,
       lower: t.toLowerCase(),
     })
@@ -242,6 +254,13 @@ export function extractDocs(
     const { beats } = extractBeats(commands, { speakers: speakerNames })
     for (let i = 0; i < beats.length; i++) {
       const b = beats[i]
+      // 时间只在场景标题和旁白处刷新，其余条目沿用最近一次的标记（choices 等自然继承）
+      if (b.k === 'scene') {
+        time = sceneTimeMarker(b) || time
+      } else if (b.k === 'talk' && b.speaker === '' && !b.sticker) {
+        era = yearMarkerIn(b.text) || era
+        time = timeMarkerIn(b.text) || time
+      }
       if (b.k === 'talk') {
         if (b.sticker) continue
         push('talk', b.speaker, b.text, i)

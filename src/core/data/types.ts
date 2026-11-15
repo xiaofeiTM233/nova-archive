@@ -291,6 +291,16 @@ export interface SearchDoc {
   beatIdx: number
   /** 说话人显示名（选项与场景为空串） */
   speaker: string
+  /**
+   * 向上推到的时间标记（场景标题的日期/时钟，或旁白里的日期短语）。
+   * 空串 = 本篇这一段之前没有任何时间信息，展示时回退到关卡时间。
+   */
+  time: string
+  /**
+   * 向上推到的年份（「星塔历996年」）：一旦出现就整篇生效，比日期/时钟活得久。
+   * 空串 = 本篇没提过年份，展示时回退到线路图章节的时代。
+   */
+  era: string
   text: string
   /** 小写副本，避免每次查询重复 toLowerCase */
   lower: string

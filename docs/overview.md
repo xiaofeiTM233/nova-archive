@@ -85,7 +85,8 @@ nova-archive/
 │  └─ lib/
 ├─ scripts/
 │  ├─ verify-groups.ts      # 分组逻辑对真实数据包的回归自检
-│  └─ verify-search.ts      # 检索分组与筛选的回归自检
+│  ├─ verify-search.ts      # 检索分组与筛选的回归自检
+│  └─ verify-search-time.ts # 结果行时间（场景/旁白时间标记）的回归自检
 ├─ docs/                    # 文档（入口 README.md）
 └─ public/                  # PWA 图标等（游戏素材一律不入库）
 ```
@@ -104,6 +105,7 @@ npm run preview             # 预览构建产物
 # 数据包自检（对真实数据包回归，需 NOVA_DATA 或 ../story-data）
 npm run verify:groups
 npm run verify:search
+npm run verify:search-time
 ```
 
 数据包生产在独立项目 [nova-archive-data](../../nova-archive-data)：

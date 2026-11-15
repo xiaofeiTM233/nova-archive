@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "verify:search": "tsx --tsconfig tsconfig.app.json scripts/verify-search.ts",
+    "verify:search-time": "tsx --tsconfig tsconfig.app.json scripts/verify-search-time.ts",
     "verify:groups": "tsx --tsconfig tsconfig.app.json scripts/verify-groups.ts",
     "verify:next": "tsx --tsconfig tsconfig.app.json scripts/verify-next-episode.ts"
   },

@@ -159,9 +159,13 @@ stella-data-package/
 
 > 软件只读 `manifest.json`，其余按 `manifest.paths` 按需加载。**没有独立 heartlink 目录**——pm 篇目在 `stories/` 内，以 `entry:"phone"` 标记。
 
-> **检索索引版本**：每条 doc 带 `kind`（`talk` / `bubble` / `choice` / `scene`）。
-> 缺 `kind` 的旧索引会被前端判为过期并回退到运行时重建（`search-index.presetIsCurrent`），
-> 否则用户永远搜不到场景标题；索引格式口径变化时改 `INDEX_REVISION` 让 IndexedDB 缓存一起失效。
+> **检索索引版本**：每条 doc 带 `kind`（`talk` / `bubble` / `choice` / `scene`）、`time`
+> （向上推到最近的日期/时钟标记：场景标题的日期时钟，或旁白里的「第二天」「花月 26日」）、
+> `era`（向上推到最近的年份：「星塔历996年」，一旦出现整篇生效）。
+> 缺任一字段的旧索引会被前端判为过期并回退到运行时重建（`search-index.presetIsCurrent`）；
+> 索引格式口径变化时改 `INDEX_REVISION` 让 IndexedDB 缓存一起失效。
+> 展示层对 `era` 回退到线路图章节时代（`chapter.era`），对 `time` 回退到关卡时间（节点 `time`），
+> 两者都没有才显示「??:??」。时段词（清晨/深夜）不收录：词形上易误判且信息量低。
 
 ---
 

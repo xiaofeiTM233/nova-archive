@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { extractDocs } from '../src/core/passes/beats'
-import { timeMarkerIn, yearMarkerIn } from '../src/core/parse/time-markers'
+import { eraMarkerIn, timeMarkerIn, yearMarkerIn } from '../src/core/parse/time-markers'
 import type { StoryCommand, StoryEntryKind } from '../src/core/data/types'
 
 const BASE = process.env.NOVA_DATA ?? join(process.cwd(), '..', 'story-data')
@@ -44,6 +44,18 @@ const YEAR_CASES: ReadonlyArray<readonly [string, string]> = [
 for (const [text, want] of YEAR_CASES) {
   const got = yearMarkerIn(text)
   check(got === want, `yearMarkerIn(${JSON.stringify(text)}) 应为 ${JSON.stringify(want)}，实际 ${JSON.stringify(got)}`)
+}
+
+/** 年代词与年份同级：出现即整篇生效。 */
+const ERA_CASES: ReadonlyArray<readonly [string, string]> = [
+  ['“在遥远的过去，战火一路烧至北境的冰原……”', '遥远的过去'],
+  ['星塔历996年，魔王降临。', '星塔历996年'],
+  ['很久以前，有一位精灵。', ''],
+  ['当年我在灰城区摆摊。', ''],
+]
+for (const [text, want] of ERA_CASES) {
+  const got = eraMarkerIn(text)
+  check(got === want, `eraMarkerIn(${JSON.stringify(text)}) 应为 ${JSON.stringify(want)}，实际 ${JSON.stringify(got)}`)
 }
 
 if (!existsSync(BASE)) {

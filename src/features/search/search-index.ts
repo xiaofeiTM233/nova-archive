@@ -8,9 +8,10 @@ export type { SearchDoc }
  * 索引格式版本。提取口径（收录哪些 beat、每条带哪些字段）变化时 +1，
  * 索引指纹带上它，旧缓存自动失效。
  * v2：新增场景标题（SetSceneHeading）；v3：每条带 time（向上推到的时间标记）；
- * v4：每条带 era（年份），并去掉深夜/清晨这类时段词；v5：全占位场景保留完整标题（含地点）。
+ * v4：每条带 era（年份），并去掉深夜/清晨这类时段词；v5：全占位场景保留完整标题（含地点）；
+ * v6：era 也收年代词（遥远的过去）。
  */
-export const INDEX_REVISION = 5
+export const INDEX_REVISION = 6
 
 /**
  * 随包预置索引是否可用。

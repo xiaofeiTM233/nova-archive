@@ -4,7 +4,7 @@
  */
 import { bareText } from '../parse/markup'
 import { plainText } from '../parse/text-rules'
-import { timeMarkerIn, yearMarkerIn } from '../parse/time-markers'
+import { eraMarkerIn, timeMarkerIn } from '../parse/time-markers'
 import type { SearchDoc, StoryCommand } from '../data/types'
 import { computeSkipSet } from './fold-animations'
 import { FORK_DEFS, forkOptions, type ChoiceOption, type ForkKind } from './forks'
@@ -271,7 +271,7 @@ export function extractDocs(
       if (b.k === 'scene') {
         time = sceneTimeMarker(b) || time
       } else if (b.k === 'talk' && b.speaker === '' && !b.sticker) {
-        era = yearMarkerIn(b.text) || era
+        era = eraMarkerIn(b.text) || era
         time = timeMarkerIn(b.text) || time
       }
       if (b.k === 'talk') {

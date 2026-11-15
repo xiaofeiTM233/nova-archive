@@ -1,4 +1,5 @@
 import type {
+  ActivityThemeDoc,
   AvgCharacterDoc,
   Collection,
   ContactsDoc,
@@ -32,6 +33,8 @@ export interface DataSource {
   getSexWords?(): Promise<SexWordsDoc>
   getTextTable?(locale: Locale, name: string): Promise<Record<string, string>>
   getMainlineTopo?(): Promise<MainlineTopo>
+  /** 活动期次对照表（期次 ↔ 活动主题 ↔ 素材）；数据包不含时该方法不存在 */
+  getActivityThemes?(): Promise<ActivityThemeDoc>
   /** 随包预置检索索引（capabilities.search 时可用；缺失/为空时回退运行时建索引） */
   getSearchIndex?(): Promise<{ docs: unknown[] } | null>
 }

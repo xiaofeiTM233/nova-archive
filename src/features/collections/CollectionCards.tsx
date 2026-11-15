@@ -546,7 +546,8 @@ function StoryRow(props: {
       </Link>
       <StoryTooltip
         anchor={anchor}
-        image={item.preview ?? props.groupBanner ?? node?.banner ?? null}
+        image={item.preview ?? node?.banner ?? null}
+        fallbackImage={props.groupBanner ?? null}
         code={node?.code}
         title={item.name}
         time={node?.time}

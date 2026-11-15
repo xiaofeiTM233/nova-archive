@@ -36,6 +36,7 @@ const pathsSchema = z.object({
   textDir: z.string().optional(),
   assetMap: z.string().optional(),
   searchIndex: z.string().optional(),
+  activityThemes: z.string().optional(),
 })
 
 const manifestSchema = z.object({

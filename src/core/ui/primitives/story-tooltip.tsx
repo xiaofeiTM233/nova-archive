@@ -68,6 +68,8 @@ export interface StoryTooltipProps {
   anchor: DOMRect | null
   /** 预览图素材名（ennead friendlyName）；空则不渲染图 */
   image?: string | null
+  /** 主图加载失败时改用的兜底图（如活动期次横幅）；缺省则失败即不渲染图 */
+  fallbackImage?: string | null
   /** 编号（`01` / `幕间 上` / `终局`），青色粗体；没有就只出名 */
   code?: string
   /** 标题（关卡名 / 篇目名） */
@@ -102,20 +104,20 @@ export interface StoryTooltipProps {
  * 图框底色用**实心** `--color-ss-deep`（`#1d3a80`）：`rounded-[5px]` 的圆弧处素材盖不满，
  * 靠它兜底才不会透出浮层的半透明底。
  */
-function BannerPreview(props: { asset: string }) {
+function BannerPreview(props: { asset: string; onError?: () => void }) {
   return (
     <div
       className="relative mb-1.5 aspect-video w-full overflow-hidden rounded-[5px] bg-[#1d3a80]"
       data-banner-preview
     >
-      <BannerImage asset={props.asset} />
+      <BannerImage asset={props.asset} onError={props.onError} />
     </div>
   )
 }
 
 export function StoryTooltip(props: StoryTooltipProps) {
   const { anchor, code, title, time, desc, extra } = props
-  const asset = props.image ?? null
+  const asset = props.image ?? props.fallbackImage ?? null
   if (anchor === null) return null
 
   const placeAbove = anchor.top > FLIP_MIN_TOP
@@ -130,7 +132,9 @@ export function StoryTooltip(props: StoryTooltipProps) {
       className="fixed z-50 w-48 -translate-x-1/2 rounded-card bg-ss-deep/95 px-2.5 py-2 text-white shadow-pop ring-1 ring-white/20 backdrop-blur-sm"
       style={style}
     >
-      {asset !== null && asset !== '' && <Preview key={asset} asset={asset} />}
+      {asset !== null && asset !== '' && (
+        <Preview key={asset} asset={asset} fallback={props.fallbackImage ?? null} />
+      )}
       <div className="flex items-baseline gap-1">
         {code !== undefined && code !== '' && <span className="text-sm font-black text-ss-cyan">{code}</span>}
         <span className="min-w-0 truncate text-xs font-bold">{title ?? ''}</span>
@@ -157,10 +161,29 @@ export function StoryTooltip(props: StoryTooltipProps) {
  *
  * 加载前保持透明、失败整块不渲染 —— hover 没有图好过一个破图框。
  * 换图时靠外层 `key` 重建组件，加载态自然归零，不用 effect 去 setState。
+ *
+ * **主图挂了改用兜底图**（`fallback`）：活动篇目的逐篇插图并非每一篇都有素材
+ * （游戏表里那几期压根没给逐篇图），逐篇图 404 时退到该期的卡面横幅，
+ * 比整块空着强。兜底图也挂了就真的不渲染。
  */
-function Preview(props: { asset: string }) {
-  if (isCardFrameAsset(props.asset)) return <BannerPreview asset={props.asset} />
-  return <PhotoPreview asset={props.asset} />
+function Preview(props: { asset: string; fallback?: string | null }) {
+  // 主图挂了改用兜底图：换素材时整个组件按 `key` 重建（外层 `key={asset}`），状态自然归零
+  const [src, setSrc] = useState(props.asset)
+  const [failed, setFailed] = useState(false)
+
+  if (failed) return null
+
+  const onError = (): void => {
+    const fb = props.fallback
+    if (fb !== undefined && fb !== null && fb !== '' && fb !== src) setSrc(fb)
+    else setFailed(true)
+  }
+
+  return isCardFrameAsset(src) ? (
+    <BannerPreview key={src} asset={src} onError={onError} />
+  ) : (
+    <PhotoPreview key={src} asset={src} onError={onError} />
+  )
 }
 
 /**
@@ -175,7 +198,7 @@ function isCardFrameAsset(asset: string): boolean {
   return asset.startsWith('banner_') || asset.endsWith('_banner')
 }
 
-function PhotoPreview(props: { asset: string }) {
+function PhotoPreview(props: { asset: string; onError?: () => void }) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   if (failed) return null
@@ -187,7 +210,10 @@ function PhotoPreview(props: { asset: string }) {
         alt=""
         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${loaded ? 'opacity-100' : 'opacity-0'}`}
         onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
+        onError={() => {
+          setFailed(true)
+          props.onError?.()
+        }}
       />
     </div>
   )

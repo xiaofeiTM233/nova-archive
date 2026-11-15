@@ -5,7 +5,7 @@ import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { pageTitle } from '@/app/nav-items'
 import { NeedSource } from '@/core/ui/primitives/need-source'
-import { useCollectionTree, useContacts, useMainlineNodeInfo, useSpeakers, useStoryChapterText, useStoryIndex, useStorySetChapterText } from '@/core/queries/useLibrary'
+import { useActivityThemes, useCollectionTree, useContacts, useMainlineNodeInfo, useSpeakers, useStoryChapterText, useStoryIndex, useStorySetChapterText } from '@/core/queries/useLibrary'
 import { useDataSourceStore } from '@/core/store/data-source-store'
 import { COLLECTION_META, isCollectionKey, type CollectionKey } from './collection-meta'
 import { CollectionCards, CollectionHeading, CollectionSwitcher, PosterToggle } from './CollectionCards'
@@ -34,6 +34,8 @@ export function CollectionsPage() {
   const chapterById = useStoryChapterText()
   const novaChapterById = useStorySetChapterText()
   const mainlineInfo = useMainlineNodeInfo()
+  // 活动期次对照表（期次 ↔ 活动主题 ↔ 素材）：卡面图与逐篇预览图都从这里来，不在前端写死
+  const activityThemes = useActivityThemes()
   // 「隐藏海报」开关：**不记忆**，只活在页面状态里（刷新回默认出图）
   const [showPoster, setShowPoster] = useState(true)
 
@@ -53,8 +55,10 @@ export function CollectionsPage() {
       chapterById,
       novaChapterById,
       mainlineChapterByStoryId: mainlineInfo.chapterByStoryId,
+      activityThemeByPeriod: activityThemes.themeByPeriod,
+      activityImageByStoryId: activityThemes.imageByStoryId,
     })
-  }, [collections, indexQ.data, speakersQ.data, contactsQ.data, chapterById, novaChapterById, mainlineInfo.chapterByStoryId])
+  }, [collections, indexQ.data, speakersQ.data, contactsQ.data, chapterById, novaChapterById, mainlineInfo.chapterByStoryId, activityThemes.themeByPeriod, activityThemes.imageByStoryId])
 
   const available = COLLECTION_META.filter((m) => (groups.get(m.key)?.storyCount ?? 0) > 0)
   const current =

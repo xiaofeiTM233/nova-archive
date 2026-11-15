@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { buildAllGroups } from '../src/features/collections/story-groups'
+import type { ActivityTheme } from '../src/core/data/types'
 
 // 数据包根目录：优先 NOVA_DATA 环境变量，其次仓库同级的 story-data（不再写死本机绝对路径）
 const BASE = process.env.NOVA_DATA ?? join(process.cwd(), '..', 'story-data')
@@ -13,6 +14,19 @@ const storyIndex = j<{ stories: Array<{ id: string; title: string; ownerId?: str
 ).stories
 const speakers = j<{ names: Record<string, string> }>('speakers.json')
 const contacts = j<{ contacts: Array<{ id: string; name: string; signature?: string }> }>('contacts.json')
+
+// 活动期次对照表（数据包可选：没有它活动期次就不出图）
+const activityThemeByPeriod: Record<number, ActivityTheme> = {}
+const activityImageByStoryId: Record<string, string> = {}
+try {
+  const doc = j<{ themes?: ActivityTheme[] }>('catalog/activity-themes.json')
+  for (const t of doc.themes ?? []) {
+    activityThemeByPeriod[t.period] = t
+    for (const [id, asset] of Object.entries(t.stories ?? {})) activityImageByStoryId[id.toLowerCase()] = asset
+  }
+} catch {
+  // 旧数据包没有这张表
+}
 
 const contactById: Record<string, { name: string; signature?: string }> = {}
 for (const c of contacts.contacts ?? []) contactById[c.id] = { name: c.name, signature: c.signature }
@@ -82,6 +96,8 @@ const groups = buildAllGroups({
   chapterById: fold('text/zh-CN/StoryChapter.json', 'StoryChapter'),
   novaChapterById: fold('text/zh-CN/StorySetChapter.json', 'StorySetChapter'),
   mainlineChapterByStoryId,
+  activityThemeByPeriod,
+  activityImageByStoryId,
 })
 const baseGroups = groups
 

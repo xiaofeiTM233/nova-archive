@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { useDataSourceStore } from '@/core/store/data-source-store'
 import { useReaderStore } from '@/core/store/reader-store'
-import type { Collection, MainlineChapter, MainlineChapterRef, MainlineNode, Story, StoryRef } from '@/core/data/types'
+import type { ActivityTheme, Collection, MainlineChapter, MainlineChapterRef, MainlineNode, Story, StoryRef } from '@/core/data/types'
 
 function useSourceReady(): boolean {
   return useDataSourceStore((s) => s.status === 'ready' && s.activeSource !== null)
@@ -127,6 +127,40 @@ export function useMainlineNodeInfo(): {
       for (const id of storyIds) chapterByStoryId[id.toLowerCase()] = ref
     }
     return { nodeById, chapterByStoryId }
+  }, [q.data])
+}
+
+/**
+ * 活动期次对照表（`catalog/activity-themes.json`）：期次 → 活动主题 → 素材。
+ *
+ * 前端**不写死**期次与素材的对应关系：期次号与游戏内活动主题 id 没有推导关系
+ * （第 1 期是 11100、第 2 期 20101、第 3 期又回到 10104），对照表由数据管线从
+ * 游戏的 `ActivityStory` / `ActivityStoryChapter` 两张表读出后随包分发。
+ *
+ * 返回两份索引：
+ * - `themeByPeriod`：期次号 → 该期主题（含卡面横幅素材名）；
+ * - `imageByStoryId`：篇目 id（小写）→ 该篇的逐篇插图素材名（没有逐篇图的篇目不在表里）。
+ */
+export function useActivityThemes(): {
+  themeByPeriod: Readonly<Record<number, ActivityTheme>>
+  imageByStoryId: Readonly<Record<string, string>>
+} {
+  const ready = useSourceReady()
+  const source = useDataSourceStore((s) => s.activeSource)
+  const q = useQuery({
+    queryKey: ['activity-themes', source?.id ?? 'none'],
+    queryFn: () => source!.getActivityThemes!(),
+    enabled: ready && source?.getActivityThemes !== undefined,
+  })
+
+  return useMemo(() => {
+    const themeByPeriod: Record<number, ActivityTheme> = {}
+    const imageByStoryId: Record<string, string> = {}
+    for (const t of q.data?.themes ?? []) {
+      themeByPeriod[t.period] = t
+      for (const [id, asset] of Object.entries(t.stories ?? {})) imageByStoryId[id.toLowerCase()] = asset
+    }
+    return { themeByPeriod, imageByStoryId }
   }, [q.data])
 }
 

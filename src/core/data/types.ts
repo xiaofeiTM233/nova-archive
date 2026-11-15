@@ -365,6 +365,34 @@ export interface MainlineTopo {
   chapters: MainlineChapter[]
 }
 
+/**
+ * 活动期次对照表（`catalog/activity-themes.json`）：期次 ↔ 游戏内活动主题 ↔ 素材。
+ *
+ * 来源是游戏的两张表（`ActivityStory` / `ActivityStoryChapter`），前端不写死对照关系：
+ * 期次号与活动主题 id 没有推导关系（第 1 期是 11100、第 2 期 20101、第 3 期又回到 10104），
+ * 只能由数据包带过来。
+ */
+export interface ActivityTheme {
+  /** 期次号（1–13，与篇目 id `STev_XX_YY` 的 `XX` 一致） */
+  period: number
+  /** 游戏内活动主题 id（`11100`） */
+  themeId: string
+  /** 卡面横幅素材名（`ep_event_11100_banner`） */
+  banner?: string
+  /** 活动背景素材名（`ep_event_11100_bg`） */
+  background?: string
+  /** 活动图标素材名（`ep_event_11100_icon`） */
+  icon?: string
+  /** 活动标题字素材名（`zs_11100_title_logo_lang`） */
+  titleLogo?: string
+  /** 篇目 id（小写）→ 逐篇插图素材名（`stev_01_01` → `ep_event01_01`） */
+  stories?: Record<string, string>
+}
+
+export interface ActivityThemeDoc {
+  themes: ActivityTheme[]
+}
+
 // 线路图一章的旁证（`mainline-topo.json` 一章一份，界面按篇目 id 反查）。
 // 档案库的主线卡要「章名 + 副题 + 章节竖版海报」，这三样都在线路图的一章里，横幅取该章第一个节点的。
 export interface MainlineChapterRef {

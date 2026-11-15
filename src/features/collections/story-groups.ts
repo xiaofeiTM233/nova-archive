@@ -11,7 +11,7 @@
  * - 心链 63 篇 / 40 组（1–2 篇）：`ownerId`（`pm10301` → `103`），档名由 contacts/speakers 还原。
  * - CG 剧情 128 篇：`cg_<角色>_xx` 与 `cg_npc<编号>_xx` 按所有者归组（1–3 篇）。
  * - CG 立绘 24 篇：`cg_discNNNN`，一篇一卡。
- * - 活动 106 篇 / 12 组（1–13 篇）：篇目 id `stev_01_xx` → `stev_01`；12 期都有活动卡面图（`EVENT_BANNERS`）。
+ * - 活动 106 篇 / 12 组（1–13 篇）：篇目 id `stev_01_xx` → `stev_01`；期次卡面图与逐篇预览图都来自数据包对照表（`catalog/activity-themes.json`）。
  * - 其它：`gd_gacha`（抽卡演示，19 句）——目录树塞在活动目录里但没有期次归属，一篇一卡。
  * - 委托 17 篇 / 17 组、战斗气泡 31 篇 / 31 组：篇目 id 各自成组。
  *
@@ -22,7 +22,7 @@
  * 分组**不读单篇正文**：id/标题/目录树/统计字段就够，因此卡片列表一次渲染完，不必等 596 篇 IO。
  * 每篇的「句子数」取 `StoryRef.commandCount`（构建数据包时已预算，非运行时统计）。
  */
-import type { Collection, MainlineChapterRef, StoryRef } from '@/core/data/types'
+import type { ActivityTheme, Collection, MainlineChapterRef, StoryRef } from '@/core/data/types'
 
 import { claimsStory, collectionMeta, keyOfCollection, type CollectionKey } from './collection-meta'
 import { previewAssetName } from './preview-assets'
@@ -154,6 +154,16 @@ export interface BuildInput {
    * 不按章号直接取：目录组 id 与线路图的 `chapter` 不是一套编号（线路图把插在中间的特别篇也算一章），两边唯一共有的键是篇目 id。
    */
   mainlineChapterByStoryId?: Record<string, MainlineChapterRef>
+  /**
+   * 活动期次对照表：期次号 → 该期活动主题（含卡面横幅素材名）。
+   *
+   * 来源是数据包的 `catalog/activity-themes.json`（由游戏内 `ActivityStory` / `ActivityStoryChapter`
+   * 两张表读出）：期次号与活动主题 id **没有推导关系**（第 1 期 11100、第 2 期 20101、第 3 期 10104），
+   * 所以前端不写死对照表。缺省时活动卡不出图。
+   */
+  activityThemeByPeriod?: Record<number, ActivityTheme>
+  /** 活动篇目 id（小写）→ 逐篇插图素材名（游戏内 `Icon/ActivityStory/ep_eventNN_MM`） */
+  activityImageByStoryId?: Record<string, string>
 }
 
 type DirGroup = { id: string; title: string; subtitle?: string; refs: GroupingStoryRef[] }
@@ -223,8 +233,8 @@ export function buildAllGroups(input: BuildInput): Map<CollectionKey, Collection
       .filter((s) => s.items.length > 0)
       // 同卡同名的篇目补限定语：数据里真有同名不同篇（见 `disambiguate`）
       .map(disambiguate)
-      // hover 预览图名：从 id 推导，认不出的前缀不留键（见 `previewAssetName`）
-      .map(withPreview)
+      // hover 预览图名：多数篇目从 id 推导，活动篇目读数据包的逐篇图对照（见 `previewAssetName`）
+      .map((s) => withPreview(s, input))
     if (sets.length === 0) continue
     const m = collectionMeta(meta)
     out.set(meta, {
@@ -348,7 +358,8 @@ function regroupByStoryFacts(
     return groupByPrefix(refs, NOVA_PREFIX_RE, (id) => novaChapter(input, id), novaBanner).sort(
       (a, b) => chapterNo(a.key) - chapterNo(b.key),
     )
-  if (key === 'event') return groupByPrefix(refs, PREFIX_RE, (id) => eventEpisode(id), eventBanner)
+  if (key === 'event')
+    return groupByPrefix(refs, PREFIX_RE, (id) => eventEpisode(id), (id) => eventBanner(id, input))
   if (key === 'other') return groupOther(refs)
   if (key === 'commission-single') return groupPerStory(refs, '第', '话')
   if (key === 'commission-multi') return groupPerStory(refs, '第', '篇')
@@ -544,33 +555,16 @@ function eventEpisode(groupKey: string): { title?: string; subtitle?: string } |
 }
 
 /**
- * 活动期次卡面图（游戏活动选期界面的横幅素材）：期次 → ennead friendlyName。
+ * 活动期次卡面图（游戏内活动复盘横幅 `Icon/ActivityReview/ep_event_<主题id>_banner`）。
  *
- * 素材名是 `ep_event_<episode id>_banner`（388×164，带硬边框），与诺瓦异闻的 `banner_StorySet_NN` 同规格，
- * 裁法共用 `BannerImage`（放大 113.5% + 上移 4.1%）。
- *
- * 编号（11100 / 20101 / 10104 …）是游戏侧的事件 episode id，**与期次号没有推导关系**（第 1 期是 11100，
- * 第 2 期是 20101，第 3 期却回到 10104），只能逐期实测登记；数据包索引里的 `episodeId` 全是 `ep_mainline_001`，
- * 推不出来，所以这里用显式表而不是正则推导。
+ * 素材名**不在前端写死**：期次号与活动主题 id 没有推导关系（第 1 期 11100、第 2 期 20101、
+ * 第 3 期又回到 10104），对照表由数据管线从游戏的 `ActivityStory` / `ActivityStoryChapter`
+ * 两张表读出，随包分发（`catalog/activity-themes.json`），这里只按期次号查表。
  */
-const EVENT_BANNERS: Readonly<Record<string, string>> = {
-  stev_01: 'ep_event_11100_banner',
-  stev_02: 'ep_event_20101_banner',
-  stev_03: 'ep_event_10104_banner',
-  stev_04: 'ep_event_10105_banner',
-  stev_05: 'ep_event_10106_banner',
-  stev_07: 'ep_event_10107_banner',
-  stev_08: 'ep_event_10108_banner',
-  stev_09: 'ep_event_10109_banner',
-  stev_10: 'ep_event_20103_banner',
-  stev_11: 'ep_event_10110_banner',
-  stev_12: 'ep_event_10111_banner',
-  stev_13: 'ep_event_10113_banner',
-}
-
-/** 活动期次卡面图（`stev_01` / `STev_02` 大小写都认，数据包里两种写法混用）；没登记的期次不出图。 */
-function eventBanner(groupKey: string): string | undefined {
-  return EVENT_BANNERS[groupKey.toLowerCase()]
+function eventBanner(groupKey: string, input: BuildInput): string | undefined {
+  const m = /^stev\d*_(\d+)$/i.exec(groupKey)
+  if (m === null) return undefined
+  return input.activityThemeByPeriod?.[Number(m[1])]?.banner
 }
 
 /** 按 `PREFIX_RE` 提出的组前缀归组；无前缀的各自成组。`bannerOf` 可选：给整组补卡面横幅。 */
@@ -852,14 +846,18 @@ function disambiguate(set: StorySet): StorySet {
 /**
  * 给一张卡里每个篇目补 hover 预览图名（认不出前缀的篇目保持原样，不写 `preview` 键）。
  *
- * 放在 `buildAllGroups` 的统一出口而不是各个 `buildSet*` 里：预览图只跟篇目 id 有关，
+ * 放在 `buildAllGroups` 的统一出口而不是各个 `buildSet*` 里：预览图只跟篇目有关，
  * 与「这组是按章节、按所有者还是按活动期分出来的」无关，散在各处就得写十几遍。
+ *
+ * 活动篇目的逐篇图不走 id 推导——它来自数据包的逐篇图对照（游戏内 `ActivityStory` 表，
+ * 编号与篇号并不一一对应，中间隔着战斗气泡条目），查不到就退回 id 推导的结果。
  */
-function withPreview(set: StorySet): StorySet {
+function withPreview(set: StorySet, input: BuildInput): StorySet {
   return {
     ...set,
     items: set.items.map((it) => {
-      const name = previewAssetName(it.id)
+      const fromData = input.activityImageByStoryId?.[it.id.toLowerCase()]
+      const name = fromData ?? previewAssetName(it.id)
       return name !== null ? { ...it, preview: name } : it
     }),
   }

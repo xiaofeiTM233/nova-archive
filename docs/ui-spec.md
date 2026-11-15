@@ -703,7 +703,11 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
 - **卡头右侧：年份在 `N 篇` 前面**：章卡（主线）的卡头右侧先写**纪年**再写篇数——`星塔历 996 年  12 篇`。纪年是章的时间坐标，和篇数同属「这一章的元信息」，所以紧挨在篇数前面。来源是线路图章节的 `era`（`catalog/mainline-topo.json` → `MainlineChapter.era` → `MainlineChapterRef.era`）；没有线路图时退回 `StoryChapter.N.3`（同一张文本表里也有纪年，`useChapterTable` 折 `.3` → `era`）。样式是弱一档的 `text-ss-ink-faint` 文字（不占胶囊、不抢章名），**不是第二个胶囊**——两个白胶囊并排会把卡头变成徽章墙。分类里没有纪年（诺瓦异闻 / 心链 / CG …）就什么都不显示。
 - **侧图只给主线**：别的分类没有章级别的竖版素材，硬凑会露出错位的图。诺瓦异闻与活动剧情走「图在上」，其余分类本来就是纯文字列表。
-- **活动期的卡面图是一张显式登记表**：活动横幅素材是 `ep_event_<episode id>_banner`（388×164，与 `banner_StorySet_NN` 同规格，裁法共用 `BannerImage`），但编号（11100 / 20101 / 10104 …）是游戏侧的事件 episode id，**与期次号没有推导关系**（第 1 期 11100、第 2 期 20101、第 3 期回到 10104），数据包索引里的 `episodeId` 又全是 `ep_mainline_001`，推不出来——所以 `story-groups.ts` 用一张逐期实测登记的表（`EVENT_BANNERS`）而不是正则推导。期次号大小写混用（`stev_01` / `STev_02`），查表前统一小写。
+- **活动期的卡面图来自数据包，不在前端写死**：活动横幅素材是 `Icon/ActivityReview/ep_event_<主题id>_banner`（388×164，与 `banner_StorySet_NN` 同规格，裁法共用 `BannerImage`），但主题 id（11100 / 20101 / 10104 …）与期次号**没有推导关系**（第 1 期 11100、第 2 期 20101、第 3 期回到 10104），推不出来。对照关系由数据管线从游戏的两张表读出后随包分发：
+  - `ActivityStory`：一行一条活动剧情，行内带脚本 id（`STev_01_01`）与逐篇插图（`Icon/ActivityStory/ep_event01_01`），行 id 前 5 位就是活动主题 id；
+  - `ActivityStoryChapter`：一行一期活动，带该期的四个素材（`zs_<id>_title_logo_lang` / `ep_event_<id>_icon` / `_bg` / `_banner`）。
+
+  两张表按主题 id 连接，产出数据包里的 `catalog/activity-themes.json`（期次 → 主题 → 素材 + 篇目 → 逐篇图），前端只按期次号查表（`story-groups.ts` 的 `eventBanner`）。数据包没有这张表时活动期次就不出图，不报错。
 - **卡头整行，图片只是下面的分栏**：三种形态的卡头都**横跨卡片全宽、固定在最上面**（`SetHead` 是三形态共用的），图片与篇目列表并排在卡头**下面**。不是「海报占左半、卡头挤在右半」——那种构图把卡头降级成了海报的附属说明，而卡头恰恰是这一组篇目的唯一身份（章名 + 副题 + 篇数）。
 - **海报栏不等于目录栏，二者不是五五分**：海报栏固定 `w-32`（128px），列表栏吃掉剩下的宽度（卡片约 360px 宽 ⇒ 海报约占 1/3）。海报是身份标识，列表才是这张卡的主体内容。
 - **主线侧图是「选章竖图」不是「章节海报」**：素材 `chapter_stage_01`…（`Icon/MapChapter/` 下的 416×615 与 390×667 两族），和主线选章页用的是同一批图。**纯图，不叠文字条**——章号白条 / `✦` 章名深蓝条 / 副题白条是 `StoryPoster` 那套文字条的专属排版，叠到竖图上会挡住人脸；卡头右侧已经有章名 + 副题了，重复一遍只是噪音。
@@ -759,7 +763,7 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 | `cg_disc{id}` | `outfit_{id}_d` | `cg_disc4004` → `outfit_4004_d` |
 
 - `cg_npc{owner}_{n}` 同属第一族，但**只放行实测有素材的所有者**（`NPC_OWNERS_WITH_EP = {'133'}`）。`npc172/173/174` 实测 404，是 NPC 路人 CG。新增所有者前先 HEAD 一把 URL。
-- 实测分布：596 篇里 202 篇有按 id 推导的预览（CG 剧情 120/120（含 `npc133` 2 篇）、CG 立绘 24/24、诺瓦异闻 56/56）；主线 / 心链 / 活动 / 委托 / 气泡 / 其它没有按 id 的素材。**活动剧情的浮层图走组横幅兜底**——一期的所有篇目共用该期卡面图（`ep_event_*_banner`，见上文「活动期的卡面图是一张显式登记表」），逐篇没有各自的图。
+- 实测分布：596 篇里 202 篇有按 id 推导的预览（CG 剧情 120/120（含 `npc133` 2 篇）、CG 立绘 24/24、诺瓦异闻 56/56）；主线 / 心链 / 委托 / 气泡 / 其它没有按 id 的素材。**活动剧情的预览图来自数据包对照表**——逐篇插图（`Icon/ActivityStory/ep_eventNN_MM`，游戏表里有的那些期次才有）与期次横幅都是 `catalog/activity-themes.json` 给的，不走 id 推导（篇目 id 的编号与素材编号并不一一对应，中间夹着战斗气泡条目）。逐篇图 404 或没有时，浮层退到该期的卡面横幅（`StoryTooltip` 的 `fallbackImage`）。
 - **主线行靠线路图数据补**：`useMainlineNodeInfo()`（`useLibrary.ts`）把 `mainline-topo.json` 的节点摊平成 `nodeById`（含 `n.be` 分支），浮层拿 `code`（编号）、`title`/`desc`、`time`（游戏内时间）和 `banner`；同时把每个章节摊成 `chapterByStoryId`（篇目 id 小写 → `{chapter, label, name, image, banner}`），供主线卡片取章名、竖版章图与组横幅（见上文「主线分组怎么对上线路图章节」）。
 - **线路图没收全的主线篇目**：`collections.json` 的主线有 **227** 篇，`mainline-topo.json` 只有 **154** 篇，**73 篇不在图里**（含整个第零章 `stm00_*`，线路图从第一章起；还有 `stm01_08_b`、`stm02_02_c` 这类分支篇）。这些行**不编编号、不编时间**，浮层退化成「篇名 + 摘要（没有就写上级章名）」，图仍借该章横幅。新增章节时若线路图没跟上，表现就是这几行"差点东西"，不是 bug。
 - 浮层是 `fixed`：卡片有 `overflow-hidden`，`absolute` 会被裁掉。

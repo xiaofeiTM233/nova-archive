@@ -11,7 +11,7 @@ import {
   validateManifest,
   validateStory,
 } from '@/core/data/schema'
-import type { AvgCharacterDoc, Collection, ContactsDoc, DataPackageManifest, Locale, MainlineChapter, MainlineTopo, SexWordsDoc, SpeakersDoc, Story, StoryRef } from '@/core/data/types'
+import type { ActivityThemeDoc, AvgCharacterDoc, Collection, ContactsDoc, DataPackageManifest, Locale, MainlineChapter, MainlineTopo, SexWordsDoc, SpeakersDoc, Story, StoryRef } from '@/core/data/types'
 import type { DataSource } from '@/core/data/data-source'
 
 export type ReadJson = (path: string) => Promise<unknown>
@@ -157,6 +157,17 @@ export class PackageSource implements DataSource {
     } catch {
 // 数据包不含线路图时优雅降级
       return { chapters: [] }
+    }
+  }
+
+  async getActivityThemes(): Promise<ActivityThemeDoc> {
+    try {
+      const json = await this.fetchJsonCached('catalog/activity-themes.json')
+      const themes = (json as { themes?: unknown }).themes
+      return Array.isArray(themes) ? { themes: themes as ActivityThemeDoc['themes'] } : { themes: [] }
+    } catch {
+      // 数据包不含活动对照表时优雅降级：活动期次不出图，不报错
+      return { themes: [] }
     }
   }
 

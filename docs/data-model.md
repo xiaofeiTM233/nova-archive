@@ -133,7 +133,8 @@ f1=Id、f2=AddressBookId（联系人，连 `AvgContacts`）、f3=AVGId（`PM1030
 stella-data-package/
 ├─ manifest.json                  # ① 入口：版本 + 能力 + 路径
 ├─ catalog/
-│  └─ collections.json            # ② 9 大类目录树
+│  ├─ collections.json            # ② 9 大类目录树
+│  └─ activity-themes.json        # ②′ 活动期次对照（期次 ↔ 活动主题 ↔ 素材，可选）
 ├─ stories/
 │  ├─ index.json                  # 篇目 → 文件（按需懒加载）
 │  └─ {storyId}.json              # 单篇命令流（无损）
@@ -203,6 +204,7 @@ export interface DataPackageManifest {
     textDir?: string;
     assetMap?: string;
     searchIndex?: string;
+    activityThemes?: string;             // catalog/activity-themes.json
   };
   attribution?: {                        // 来源/免责（合规）
     sourceName?: string; sourceUrl?: string; license?: string; notice?: string;
@@ -671,6 +673,28 @@ prefab 层级用 UnityPy（`pip install UnityPy`）提取：遍历 `Persistent_S
 **泛化与维护**：步骤 ①-⑥ 全部结构驱动，解包新数据/新章自动生效。步骤 ⑦ 是章级特调（写死卡名，仅表 ch9）——这版数据重提取不受影响；游戏新章若出现同类结构（追忆链组、A/B 双线），需按结构判定泛化或按需添加特调。主链拉直的章名单（当前 ch8/ch9）同理按需扩展。
 
 **前端消费**：`features/topo/LineCanvas.tsx`（共用画布，主线页与线路图页复用）；主线选章页 `/mainline?chapter=N`，线路图页 `/graph?map=mainline`。
+
+### 4.12 活动期次对照表（`catalog/activity-themes.json`）
+
+活动期次的卡面横幅与逐篇插图：**期次号与游戏内活动主题 id 没有推导关系**（第 1 期 11100、第 2 期 20101、第 3 期又回到 10104），写死在查看器里一有游戏更新就错，所以对照关系由生产侧从游戏的两张表读出后随包分发。
+
+```ts
+export interface ActivityThemeDoc { themes: ActivityTheme[] }
+
+export interface ActivityTheme {
+  period: number;                 // 期次号（与篇目 id STev_XX_YY 的 XX 一致）
+  themeId: string;                // 活动主题 id（ActivityTheme.11100）
+  banner?: string;                // 卡面横幅（ep_event_11100_banner）
+  background?: string;            // 活动背景（ep_event_11100_bg）
+  icon?: string;                  // 活动图标（ep_event_11100_icon）
+  titleLogo?: string;             // 活动标题字（zs_11100_title_logo_lang）
+  stories?: Record<string, string>; // 篇目 id（小写）→ 逐篇插图（stev_01_01 → ep_event01_01）
+}
+```
+
+**来源**：游戏内 `ActivityStory`（一行一条活动剧情：脚本 id `STev_01_01` + 逐篇插图 `Icon/ActivityStory/ep_event01_01`，行 id 前 5 位即主题 id）与 `ActivityStoryChapter`（一行一期活动：`Icon/ActivityReview/ep_event_<主题id>_banner` / `_bg` / `_icon` / `zs_<主题id>_title_logo_lang`）。两表按主题 id 连接，期次号取自脚本 id。
+
+**生产实现**：`nova-archive-data` 的 `src/parse/activity-themes.ts`（表在解包数据的哈希 bin 里，靠行内键前缀识别表名）；`npm run refresh:activity` 可只刷新这一张表。**消费方**：`useActivityThemes()`（`core/queries/useLibrary.ts`）→ `story-groups.ts` 的 `eventBanner`（期次 → 卡面图）与 `withPreview`（篇目 → 逐篇图）。数据包无此表时活动期次不出图，不报错。
 
 ---
 

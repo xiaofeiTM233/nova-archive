@@ -17,9 +17,10 @@
  * 三族都按**篇目 id 推导**、不读正文：卡片墙是纯函数分组（`story-groups.ts`），
  * 预览图也不该为了一次 hover 去打开篇目。
  *
- * **活动剧情不在本模块**：一期的篇目逐篇没有自己的图，浮层图借该期的组横幅
- * （`ep_event_*_banner`，登记表在 `story-groups.ts` 的 `EVENT_BANNERS`），由分组结果里的
- * `banner` 字段带下来，不走 id 推导。
+ * **活动剧情不在本模块**：活动篇目的逐篇插图与期次卡面图都来自数据包的对照表
+ * （`catalog/activity-themes.json`，由游戏内 `ActivityStory` / `ActivityStoryChapter` 两张表读出，
+ * 期次号与活动主题 id 没有推导关系，写死不了），由分组结果里的 `banner` 字段与
+ * `BuildInput.activityImageByStoryId` 带下来，不走 id 推导。
  *
  * 主线章节卡（`MainlinePage` 里的 `StoryCard`）另有一套：素材名来自
  * `storychapter.bytes f8 → chapter_stage_XX`，由 `ChapterInfo.image` 携带，

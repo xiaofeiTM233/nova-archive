@@ -17,6 +17,8 @@ export interface BannerImageProps {
   className?: string
   // 缺省不写 `loading`（浮层是 hover 才出现的，小图随用随取）
   loading?: 'lazy' | 'eager'
+  /** 素材加载失败时的回调（浮层用它改用兜底图） */
+  onError?: () => void
 }
 
 /**
@@ -30,6 +32,7 @@ export function BannerImage(props: BannerImageProps) {
       alt={props.alt ?? ''}
       loading={props.loading}
       draggable={false}
+      onError={props.onError}
       className={cn('absolute left-1/2 block max-w-none -translate-x-1/2', props.className)}
       style={{ top: `${BANNER_TOP_FRAC}%`, height: `${BANNER_H_FRAC}%` }}
     />

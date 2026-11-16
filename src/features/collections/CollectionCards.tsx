@@ -227,6 +227,18 @@ const POSTER_CARD_H = 'h-72'
 const STAGE_POSTER_W = 'w-32'
 
 /**
+ * TJ 长条立绘的侧栏高度：全身像按栏宽铺满会高出一倍，顶对齐后只露上面一半（头 + 躯干）。
+ * 高度定死在这儿，避免侧栏随图撑成一条长条。
+ */
+const STRIP_POSTER_H = 'h-44'
+
+/**
+ * TJ 立绘的额外放大倍数（`transform: scale`，原点顶部）：322×787 的全身像按栏宽缩放后
+ * 人物偏小、四周留白多，放大约三成才是「半身像」的观感。
+ */
+const STRIP_ZOOM = 'scale-[1.3]'
+
+/**
  * 章节竖版素材（`chapter_stage_*`）的**画面区**：真正的插画在源图里的矩形。
  * 素材自带一圈外框（描边 / 白拱留白），这里记源图坐标而不是按容器百分比裁（那套比例按当时某个栏宽算死，栏宽一变框就露出来）：`<img>` 保持源图比例、高度给百分比，再用 `clip-path: inset()`（百分比相对 img 自己的盒子，与源图等比 ⇒ 精确对应源图像素）把外框切掉；数值是 PNG 铺 canvas 逐像素扫出来的（416×615 家族上/左/右 9px、下 18px；390×667 家族上/左 32px、右侧到 x=364、底部软淡出不切）。
  */
@@ -390,6 +402,8 @@ function SidePoster(props: {
       className={cn(
         'relative flex shrink-0 flex-col overflow-hidden bg-ss-card',
         centered && 'justify-center',
+        // TJ 是绝对定位（不撑高度），侧栏得自己给一段高度，露出上半身那一段
+        props.kind === 'strip' && STRIP_POSTER_H,
         STAGE_POSTER_W,
       )}
     >
@@ -413,11 +427,13 @@ function SidePoster(props: {
  *
  * - `width`（旅人剧情 `head_*_XL`）：按侧栏宽度铺满、保持原比例，不做裁切——
  *   主线那套「按画面区裁」是章节竖图专用（素材自带外框），立绘没有框，套上去只会把人物切掉两边；
- * - `strip`（员工手册 `head_npc*_TJ`）：竖长条全身像，只取中段——横向取中间一半、
- *   纵向从上到上半身，缩放后铺满侧栏上半，底部留白。
+ * - `strip`（员工手册 `head_npc*_TJ`）：竖长条全身像，**按栏宽铺满后只取上面一半**
+ *   （`object-cover` + `object-top`）：全身像按宽度缩放会高出一倍，顶对齐裁掉下半身，
+ *   露出的就是头 + 躯干。
  */
 function PortraitPoster(props: { name: string; fit: 'width' | 'strip'; onError?: () => void }) {
   if (props.fit === 'strip') {
+    // 全身竖长条只取上面一半：按栏宽铺满后纵向从顶部开始裁，露出头 + 躯干
     return (
       <img
         src={enneadAssetUrl(props.name)}
@@ -425,7 +441,7 @@ function PortraitPoster(props: { name: string; fit: 'width' | 'strip'; onError?:
         loading="lazy"
         draggable={false}
         onError={props.onError}
-        className="absolute left-1/2 top-0 block max-w-none w-[200%] -translate-x-1/2"
+        className={cn('absolute inset-0 size-full origin-top object-cover object-top', STRIP_ZOOM)}
       />
     )
   }
@@ -482,7 +498,9 @@ function ChapterPosterCard(props: {
       data-masonry-card={props['data-masonry-card']}
       className={cn(
         'flex flex-col overflow-hidden bg-ss-card transition-shadow hover:shadow-pop',
-        POSTER_CARD_H,
+        // 主线章卡固定高度（篇目多、列表内部滚动）；立绘卡按内容自适应——
+        // 旅人立绘按宽铺满只有半栏高，卡片再压 h-72 就多出一大片空白
+        poster?.kind === 'stage' ? POSTER_CARD_H : undefined,
       )}
     >
       {/* 卡头整行：横跨卡片全宽，固定在最上面（不是挤在右栏顶部） */}

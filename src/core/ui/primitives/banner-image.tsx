@@ -19,6 +19,11 @@ export interface BannerImageProps {
   loading?: 'lazy' | 'eager'
   /** 素材加载失败时的回调（浮层用它改用兜底图） */
   onError?: () => void
+  /**
+   * 裁法：`framed`（缺省）= 带硬边框的卡面，按上面那套放大裁切露出框；
+   * `cover` = 满幅插画（如 `outfit_*_d`），铺满画框不做裁切。
+   */
+  fit?: 'framed' | 'cover'
 }
 
 /**
@@ -26,6 +31,18 @@ export interface BannerImageProps {
  * 必须放在 `relative` + `overflow-hidden` 的画框里：画框底色用实心 `--color-ss-deep`，圆角处素材盖不满，靠底色兜底才不透底。
  */
 export function BannerImage(props: BannerImageProps) {
+  if (props.fit === 'cover') {
+    return (
+      <img
+        src={enneadAssetUrl(props.asset)}
+        alt={props.alt ?? ''}
+        loading={props.loading}
+        draggable={false}
+        onError={props.onError}
+        className={cn('absolute inset-0 size-full object-cover', props.className)}
+      />
+    )
+  }
   return (
     <img
       src={enneadAssetUrl(props.asset)}

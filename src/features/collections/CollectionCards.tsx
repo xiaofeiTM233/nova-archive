@@ -300,12 +300,13 @@ function StagePoster(props: { name: string; alt?: string }) {
 }
 
 /**
- * 卡片形态：`side` = 主线组（左侧竖版海报 `chapter_stage_XX`）、`top` = 诺瓦异闻组（卡面图放最上方）、`plain` = 无图（只有卡头 + 篇目列表）。
+ * 卡片形态：`side` = 左侧竖版海报（主线组 `chapter_stage_XX`、旅人剧情 / 员工手册组 `head_*_XL`）、
+ * `top` = 顶部横幅（诺瓦异闻组 `banner_StorySet_*`、秘纹故事组 `outfit_*_d`）、`plain` = 无图。
  * 关掉「海报」开关时一律降级成 `plain`：不是换一张版式，是同一张卡少一块图。
  */
 function cardKind(set: StorySet, showPoster: boolean): 'side' | 'top' | 'plain' {
   if (!showPoster) return 'plain'
-  if (set.stageImage !== undefined) return 'side'
+  if (set.stageImage !== undefined || set.portrait !== undefined) return 'side'
   if (set.banner !== undefined) return 'top'
   return 'plain'
 }
@@ -344,6 +345,69 @@ function SetHead(props: { set: StorySet; accent: string }) {
 }
 
 /**
+ * 侧边海报栏：两种素材两种画法。
+ *
+ * - `stage` = 主线章节竖图（`chapter_stage_XX`），素材自带外框，按画面区裁（`StagePoster`）；
+ * - `portrait` = 人物立绘（`head_*_XL`，290×372 竖版半身像），满幅铺满栏、顶部对齐。
+ *
+ * 立绘素材并非人人都有（NPC 员工手册里只有 133 有 `head_npc*`），图 404 时**整栏收掉**，
+ * 不留一条空白竖栏；失败过的素材记进模块级集合，重渲染不再重复请求。
+ */
+const FAILED_POSTERS = new Set<string>()
+
+function SidePoster(props: {
+  name: string
+  kind: 'stage' | 'portrait'
+  alt: string
+  /** 可点进第一篇时的链接 */
+  to?: string
+  /** 海报加载失败（素材不存在）：整张卡退回无图版式 */
+  onFail?: () => void
+}) {
+  // 素材名变化时由调用方给 key 重新挂载，失败状态自然复位（不用 effect 改 state）
+  const [failed, setFailed] = useState(false)
+  if (failed || FAILED_POSTERS.has(props.name)) return null
+  const img =
+    props.kind === 'stage' ? (
+      <StagePoster name={props.name} />
+    ) : (
+      <PortraitPoster
+        name={props.name}
+        onError={() => {
+          FAILED_POSTERS.add(props.name)
+          setFailed(true)
+          props.onFail?.()
+        }}
+      />
+    )
+  return (
+    <div className={cn('relative shrink-0 overflow-hidden bg-ss-card', STAGE_POSTER_W)}>
+      {props.to !== undefined ? (
+        <Link to={props.to} aria-label={`阅读 ${props.alt}`} className="block size-full">
+          {img}
+        </Link>
+      ) : (
+        img
+      )}
+    </div>
+  )
+}
+
+/** 人物立绘（`head_*_XL`）：满幅铺满侧栏、顶部对齐，横向溢出部分裁掉。 */
+function PortraitPoster(props: { name: string; onError?: () => void }) {
+  return (
+    <img
+      src={enneadAssetUrl(props.name)}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      onError={props.onError}
+      className="size-full object-cover object-top"
+    />
+  )
+}
+
+/**
  * 主线侧边海报卡：**卡头整行置顶**，卡头下面是分栏——左侧窄竖版海报（`chapter_stage_XX`）+ 右侧可滚动篇目列表。
  * 海报是**纯图**（选章那套章号白条 / 章名深蓝条是选章控件的语义，档案库的章名已写在卡头上，再叠一遍既重复又压住立绘）；素材自带的边框由 `StagePoster` 按画面区裁掉，只有主线组有侧图（`stageImage`），其它分类走 `TopBannerCard` / `StorySetCard`。
  */
@@ -355,6 +419,29 @@ function ChapterPosterCard(props: {
 }) {
   const { set, accent } = props
   const first = set.items[0]
+  // 侧海报：主线用章节竖图，旅人剧情 / 员工手册用人物立绘
+  const poster =
+    set.stageImage !== undefined
+      ? { name: set.stageImage, kind: 'stage' as const }
+      : set.portrait !== undefined
+        ? { name: set.portrait, kind: 'portrait' as const }
+        : undefined
+  // 立绘素材未必存在（NPC 员工手册只有 133 有）：图加载失败就整张卡退回无图版式，
+  // 否则留下一张固定高度、半张卡空白的壳。
+  const [posterFailed, setPosterFailed] = useState(false)
+  // 已经失败过的素材（别的卡片先踩到）直接按缺图处理，不必再发一次请求
+  const posterMissing = posterFailed || (poster !== undefined && FAILED_POSTERS.has(poster.name))
+
+  if (posterMissing) {
+    return (
+      <StorySetCard
+        set={set}
+        accent={accent}
+        hoverById={props.hoverById}
+        data-masonry-card={props['data-masonry-card']}
+      />
+    )
+  }
 
   return (
     <Card
@@ -373,25 +460,16 @@ function ChapterPosterCard(props: {
         {/*
           栏底色用卡片的白色（`bg-ss-card`），不要用深蓝渐变：素材画面区自己带透明像素（390 家族底部是软淡出），底下留深色会出现一条半透明的脏边。
         */}
-        <div
-          className={cn(
-            'relative shrink-0 overflow-hidden bg-ss-card',
-            STAGE_POSTER_W,
-          )}
-        >
-          {set.stageImage !== undefined &&
-            (first !== undefined ? (
-              <Link
-                to={`/reader?story=${encodeURIComponent(first.id)}`}
-                aria-label={`阅读 ${set.title}`}
-                className="block size-full"
-              >
-                <StagePoster name={set.stageImage} />
-              </Link>
-            ) : (
-              <StagePoster name={set.stageImage} />
-            ))}
-        </div>
+        {poster !== undefined && (
+          <SidePoster
+            key={poster.name}
+            name={poster.name}
+            kind={poster.kind}
+            alt={set.title}
+            to={first !== undefined ? `/reader?story=${encodeURIComponent(first.id)}` : undefined}
+            onFail={() => setPosterFailed(true)}
+          />
+        )}
 
         {/* 右：可滚动篇目列表 */}
         <ul className="min-w-0 flex-1 divide-y divide-ss-row-line overflow-y-auto py-1">
@@ -437,7 +515,7 @@ function TopBannerCard(props: {
           className="block"
         >
           <div className="relative aspect-[21/9] w-full overflow-hidden border-b border-ss-row-line bg-ss-deep">
-            <BannerImage asset={set.banner} alt={set.title} loading="lazy" />
+            <BannerImage asset={set.banner} alt={set.title} loading="lazy" fit={set.bannerFit} />
           </div>
         </Link>
       )}

@@ -32,9 +32,40 @@
  */
 
 const CG_CHARACTER_RE = /^cg_(\d+)_(\d+)$/
+const CG_NPC_PART_RE = /^cg_npc(\d+)_(\d+)$/
+const CG_DISC_RE = /^cg_disc(\d+)$/
 const CG_NPC_RE = /^cg_npc(\d+)_(\d+)$/
 const CG_STANDEE_RE = /^cg_disc(\d+)$/
 const NOVA_SET_RE = /^stsp_(\d+)_\d+$/
+
+/**
+ * 侧边竖版立绘（`head_*_XL`）：旅人剧情卡与员工手册卡各用一张人物立绘当侧海报。
+ *
+ * - 旅人：`cg_133_01` → `head_13301_XL`（与该旅人的立绘大图同一档，290×372）；
+ * - 员工手册：`cg_npc133_01` → `head_npc13301_XL`。
+ *
+ * 用**组内第一篇**的编号取图：同一位角色的三篇共用第一篇的立绘。
+ * 注意 NPC 里只有 133（波西亚）有 `head_npc*` 素材，另三位 NPC 缺图——
+ * 卡片侧栏在图加载失败时自动收掉，不留空位（见 `CollectionCards` 的海报错误兜底）。
+ */
+export function portraitAssetName(storyId: string): string | undefined {
+  const id = storyId.toLowerCase()
+  const npc = CG_NPC_PART_RE.exec(id)
+  if (npc !== null) return `head_npc${npc[1]}${npc[2]}_XL`
+  const cg = CG_CHARACTER_RE.exec(id)
+  if (cg !== null) return `head_${cg[1]}${cg[2]}_XL`
+  return undefined
+}
+
+/**
+ * 秘纹横图（`outfit_*_d`，502×222）：秘纹故事卡顶部的横幅。
+ * 与 `banner_StorySet_*`（带硬边框的卡面）不同，这张是满幅插画，铺开时不能按卡面裁法裁。
+ */
+export function secretBannerName(storyId: string): string | undefined {
+  const m = CG_DISC_RE.exec(storyId.toLowerCase())
+  if (m === null) return undefined
+  return `outfit_${m[1]}_d`
+}
 
 /** 篇目 id → ennead 素材 friendlyName；不认识的前缀返回 `null`。 */
 export function previewAssetName(storyId: string): string | null {

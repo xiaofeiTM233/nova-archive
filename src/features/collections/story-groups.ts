@@ -25,7 +25,7 @@
 import type { ActivityTheme, Collection, MainlineChapterRef, StoryRef } from '@/core/data/types'
 
 import { claimsStory, collectionMeta, keyOfCollection, type CollectionKey } from './collection-meta'
-import { previewAssetName } from './preview-assets'
+import { portraitAssetName, previewAssetName, secretBannerName } from './preview-assets'
 
 /** 分组只用到 `Collection.groups[].stories[]` 的这几项 —— 用结构子集接收，便于纯函数单测。 */
 export type GroupingStoryRef = Pick<
@@ -61,6 +61,15 @@ export interface StorySet {
   era?: string
   /** 整组共用的 hover 预览图（主线章横幅；组内各篇没有自己的素材时用它） */
   banner?: string
+  /**
+   * 卡面图的裁法：`framed` = 带硬边框的卡面（`banner_StorySet_*`，按卡面裁法裁掉外框），
+   * `cover` = 满幅插画（`outfit_*_d`，铺满不裁）。缺省按 `framed`。
+   */
+  bannerFit?: 'framed' | 'cover'
+  /**
+   * 侧边竖版立绘（`head_*_XL`）：旅人剧情 / 员工手册卡的左侧海报，与主线侧海报同版式。
+   */
+  portrait?: string
   // 章节竖版海报素材名（`chapter_stage_01`，主线选章同款竖图）：只有主线组有，
   // 卡片左侧用它当侧边海报（纯图，素材自带的边框由卡片裁掉）
   stageImage?: string
@@ -420,11 +429,26 @@ const CG_PREFIX_DISC = /^cg_disc/i
 
 function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): StorySet[] {
   if (mode === CG_PREFIX_DISC) {
-    return refs.map((r) => ({
-      key: r.id,
-      title: r.title,
-      items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
-    }))
+    // 秘纹故事：一张秘纹一篇，顶部横幅用该秘纹的横图（`outfit_<编号>_d`，满幅插画）。
+    // 卡头已经是秘纹名，行里再重复一遍篇名（同名的秘纹各是一张图），
+    // 所以行标题换成这篇秘纹故事的一句简介——与「同名不同篇补限定语」同一套做法。
+    return refs.map((r) => {
+      const hint = excerpt(r.summary)
+      return {
+        key: r.id,
+        title: r.title,
+        banner: secretBannerName(r.id),
+        bannerFit: 'cover',
+        items: [
+          {
+            id: r.id,
+            name: hint !== '' && hint !== r.title ? hint : r.title,
+            lines: r.commandCount,
+            summary: r.summary,
+          },
+        ],
+      }
+    })
   }
 
   const owned = new Map<string, GroupingStoryRef[]>()
@@ -476,6 +500,8 @@ function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): Sto
       key: `cg_${owner}`,
       title,
       subtitle,
+      // 侧边竖版立绘：取组内第一篇的编号（旅人 `head_<编号><篇>_XL` / NPC `head_npc<编号><篇>_XL`）
+      portrait: portraitAssetName(list[0].id),
       items: list.map((r) => ({
         id: r.id,
         name: partName(r.title),

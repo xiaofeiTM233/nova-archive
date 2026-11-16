@@ -17,6 +17,10 @@
  * 三族都按**篇目 id 推导**、不读正文：卡片墙是纯函数分组（`story-groups.ts`），
  * 预览图也不该为了一次 hover 去打开篇目。
  *
+ * ⚠️ 篇目 id 的大小写：游戏里同一族 CG 有两种写法（命名目录里的 `cg_103_01`，
+ * hash 还原出的新版剧本是 `CG_110_01`），**68 篇大写形态此前全部没有预览图**——
+ * 前缀正则曾是大小写敏感的，`/^cg_/` 匹配不上 `CG_`。这里统一先转小写再匹配。
+ *
  * **活动剧情不在本模块**：活动篇目的逐篇插图与期次卡面图都来自数据包的对照表
  * （`catalog/activity-themes.json`，由游戏内 `ActivityStory` / `ActivityStoryChapter` 两张表读出，
  * 期次号与活动主题 id 没有推导关系，写死不了），由分组结果里的 `banner` 字段与
@@ -34,23 +38,25 @@ const NOVA_SET_RE = /^stsp_(\d+)_\d+$/
 
 /** 篇目 id → ennead 素材 friendlyName；不认识的前缀返回 `null`。 */
 export function previewAssetName(storyId: string): string | null {
-  const cg = CG_CHARACTER_RE.exec(storyId)
+  // 前缀匹配大小写不敏感：游戏里 CG 篇目有 `cg_*` 与 `CG_*` 两种形态（见文件头说明）
+  const id = storyId.toLowerCase()
+  const cg = CG_CHARACTER_RE.exec(id)
   if (cg !== null) {
     const [, owner, part] = cg
     // 同一位旅人的第 n 张 CG：所有者 id 直接拼两位序号（cg_103_01 → ep_character_10301）
     return `ep_character_${owner}${part}`
   }
 
-  const npc = CG_NPC_RE.exec(storyId)
+  const npc = CG_NPC_RE.exec(id)
   if (npc !== null) {
     // NPC 剧情 CG 素材不在 ennead（候选名全 404）；旅人同号素材是另一个角色（133=夏花），不能借用。
     return null
   }
 
-  const standee = CG_STANDEE_RE.exec(storyId)
+  const standee = CG_STANDEE_RE.exec(id)
   if (standee !== null) return `outfit_${standee[1]}_d`
 
-  const nova = NOVA_SET_RE.exec(storyId)
+  const nova = NOVA_SET_RE.exec(id)
   if (nova !== null) return `banner_StorySet_${nova[1]}`
 
   return null

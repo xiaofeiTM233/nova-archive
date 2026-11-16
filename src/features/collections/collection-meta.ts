@@ -257,7 +257,9 @@ export function claimsStory(meta: CollectionMeta, id: string): boolean {
   // 否则大写形态的篇目认领失败、错留进主线目录组（2026-10-27「主线剧情-主线
   // 剧情」卡的根因：37 篇 STsp 留在 sp 组，回退出无意义的「主线剧情」标题）。
   const lower = id.toLowerCase()
+  // 正则前缀也要对小写串判定：游戏里 `CG_*` 与 `cg_*` 两种形态并存（hash 还原出的剧本是大写），
+  // 用原串判定会让大写形态认领失败、退回目录分组（见 preview-assets 的同类问题）。
   return meta.idPrefix.some((p) =>
-    typeof p === 'string' ? lower.startsWith(p.toLowerCase()) : p.test(id),
+    typeof p === 'string' ? lower.startsWith(p.toLowerCase()) : p.test(lower),
   )
 }

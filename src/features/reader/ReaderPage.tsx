@@ -108,7 +108,7 @@ export function ReaderPage() {
   )
 
   // ── 多集故事的接续出口：主线按**拓扑**接「下一话」（features/topo/next-story.ts），
-  //    其它多集故事（诺瓦异闻 / 心链 / CG 剧情 / NPC 杂谈 / 活动期 …）没有拓扑图，
+  //    其它多集故事（诺瓦异闻 / 心链 / 旅人剧情 / 员工手册 / 活动期 …）没有拓扑图，
   //    它们的顺序就是档案库那张卡片里的篇目顺序 —— 分组规则只有一份
   //    （features/collections/story-groups.ts），这里直接消费那份产物，不重写一遍。
   const episodeSlot = useMemo<EpisodeSlot | null>(() => {

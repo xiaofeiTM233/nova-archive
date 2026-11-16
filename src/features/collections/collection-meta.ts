@@ -6,9 +6,12 @@
  * 不散落在页面里各写一份（见 docs/ui-spec.md §12.14）。
  *
  * ⚠️ 这里的 `key` 是**稳定标识**，与数据包的 `CollectionKind` / `StoryCategory` 不是一对一：
- * - `cg` 目录里混着三种篇目：`cg_<角色>_<序号>` 是**旅人 CG 剧情**（`cg`），
- *   `cg_npc<编号>_<序号>` 是 **NPC 向 CG 短篇**（`cg-npc`），
- *   `cg_disc<N>` 是没有剧情的**立绘 CG**（`cg-standee`）——三种性质不同，各拆一页；
+ * - `cg` 目录里混着三种篇目：`cg_<角色>_<序号>` 是**旅人剧情**（`cg`，
+ *   游戏里叫「旅人剧情」——`AffinityUpReward.<角色>.1` 的原文），
+ *   `cg_npc<编号>_<序号>` 是 **NPC 向短篇**（`cg-npc`，游戏里属「员工手册」一册，
+ *   条目名是「档案 / 简历摘录」），
+ *   `cg_disc<N>` 是**秘纹故事**（`cg-standee`，游戏内 `UIText.Disc_Appendix_Stroy` = 秘纹故事，
+ *   一张秘纹配一段附文）——三种性质不同，各拆一页；
  * - `commission` 目录同样混着两种：`dp_single<编号>`（`commission-single`）与
  *   `dp_multi<编号>`（`commission-multi`），后者是多角色合演的委托，拆开更清楚；
  * - 「诺瓦异闻」在数据包目录树里被并进主线（组 id `sp`，`StoryCategory = 'special'`），
@@ -117,14 +120,14 @@ export const COLLECTION_META: readonly CollectionMeta[] = [
   },
   {
     key: 'cg',
-    label: 'CG 剧情',
+    label: '旅人剧情',
     tagline: '',
     tone: 'bg-ss-cyan-deep',
     color: '#14a9c9',
     colorInk: '#0e7f9c',
     groupNoun: '个故事集',
     // 与 `cg-npc` / `cg-standee` 共用 `cg` 目录 kind：`cg_npc*` 由 cg-npc 认领、`cg_disc*` 由 cg-standee 认领，
-    // 本分类只收 `cg_<角色>_<序号>`（旅人 CG 剧情）。
+    // 本分类只收 `cg_<角色>_<序号>`（旅人剧情）。
     collectionKinds: ['cg'],
     useCollectionGroups: false,
     // `cg_<角色>_<序号>`，但要排除 `cg_npc*` 与 `cg_disc*`（它们另有分类）
@@ -132,7 +135,7 @@ export const COLLECTION_META: readonly CollectionMeta[] = [
   },
   {
     key: 'cg-npc',
-    label: 'CG 杂谈',
+    label: '员工手册',
     tagline: '',
     tone: 'bg-ss-cyan-deep',
     color: '#0f9db8',
@@ -145,12 +148,12 @@ export const COLLECTION_META: readonly CollectionMeta[] = [
   },
   {
     key: 'cg-standee',
-    label: 'CG 立绘',
+    label: '秘纹故事',
     tagline: '',
     tone: 'bg-ss-cyan',
     color: '#27cfe2',
     colorInk: '#0b7189',
-    groupNoun: '张',
+    groupNoun: '个秘纹',
     // 与 `cg` 共用一个目录 kind：靠 `idPrefix` 把 `cg_disc*` 从 CG 目录里认领出来
     collectionKinds: ['cg'],
     useCollectionGroups: false,

@@ -592,16 +592,12 @@ function groupBubble(refs: GroupingStoryRef[]): StorySet[] {
     list.push(r)
     byChapter.set(chapter, list)
   }
+  // 行名照抄原文（`BBm06_BT01`），不剥前缀、不改大小写：气泡篇目没有中文名，
+  // 解析出来的 `BT01` / `01` 反而是我们替它「改写」过的名字。
   const rowsOf = (list: GroupingStoryRef[]) =>
     [...list]
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map((r) => ({
-        id: r.id,
-        // 去掉 `bbm06_` 前缀剩下 `BT01` / `01`，卡头已说明章节；保留 id 自己的大小写，不另行改写
-        name: r.id.replace(BBM_CHAPTER_RE, ''),
-        lines: r.commandCount,
-        summary: r.summary,
-      }))
+      .map((r) => ({ id: r.id, name: r.id, lines: r.commandCount, summary: r.summary }))
   const sets: StorySet[] = [...byChapter.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([chapter, list]) => ({

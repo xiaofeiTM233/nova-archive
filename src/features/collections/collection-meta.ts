@@ -12,8 +12,9 @@
  *   条目名是「档案 / 简历摘录」），
  *   `cg_disc<N>` 是**秘纹故事**（`cg-standee`，游戏内 `UIText.Disc_Appendix_Stroy` = 秘纹故事，
  *   一张秘纹配一段附文）——三种性质不同，各拆一页；
- * - `commission` 目录同样混着两种：`dp_single<编号>`（`commission-single`）与
- *   `dp_multi<编号>`（`commission-multi`），后者是多角色合演的委托，拆开更清楚；
+ * - `commission` 目录（`dp_single*` / `dp_multi*`）不单开分类：单人 / 多人委托合并成一张「委托」卡，
+ *   落在「其它」里（见 `story-groups.ts` 的 `groupOther`）；
+ * - 系统剧情 `ST_sys*`（回归 / 士兵介绍）没有中文名也不属活动期次，同样归「其它」；
  * - 「诺瓦异闻」在数据包目录树里被并进主线（组 id `sp`，`StoryCategory = 'special'`），
  *   但它和主线是两套系统（`StorySetChapter` / `StorySetSection` 表 vs 主线章节表），
  *   所以合集页单开一页，主线页只收 `stm*`；
@@ -30,9 +31,6 @@ export type CollectionKey =
   | 'cg-npc'
   | 'cg-standee'
   | 'event'
-  | 'commission'
-  | 'commission-single'
-  | 'commission-multi'
   | 'battle-bubble'
   | 'other'
 
@@ -160,52 +158,13 @@ export const COLLECTION_META: readonly CollectionMeta[] = [
     idPrefix: ['cg_disc'],
   },
   {
-    key: 'commission',
-    label: '委托对话',
-    tagline: '',
-    tone: 'bg-emerald-500',
-    color: '#10b981',
-    colorInk: '#087f66',
-    groupNoun: '条委托',
-    // 与 `commission-single` / `commission-multi` 共用 `commission` 目录 kind：本分类收
-    // `dp_misc*` 这类两边都不属于的委托（当前数据中为 0 篇，故不声明 idPrefix）。
-    collectionKinds: ['commission'],
-    useCollectionGroups: false,
-  },
-  {
-    key: 'commission-single',
-    label: '单人委托',
-    tagline: '',
-    tone: 'bg-emerald-500',
-    color: '#16b981',
-    colorInk: '#077a63',
-    groupNoun: '条',
-    // `dp_single<编号>`：单人委托，一篇一卡（标题多为原始 id，照用不编）
-    collectionKinds: ['commission'],
-    useCollectionGroups: false,
-    idPrefix: ['dp_single'],
-  },
-  {
-    key: 'commission-multi',
-    label: '多人委托',
-    tagline: '',
-    tone: 'bg-emerald-500',
-    color: '#059669',
-    colorInk: '#046b4f',
-    groupNoun: '条',
-    // `dp_multi<编号>`：多人委托，一篇一卡
-    collectionKinds: ['commission'],
-    useCollectionGroups: false,
-    idPrefix: ['dp_multi'],
-  },
-  {
     key: 'battle-bubble',
     label: '战斗气泡',
     tagline: '',
     tone: 'bg-ss-danger',
     color: '#e05666',
     colorInk: '#b52132',
-    groupNoun: '章节',
+    groupNoun: '章',
     collectionKinds: ['battle-bubble'],
     useCollectionGroups: false,
   },
@@ -217,7 +176,7 @@ export const COLLECTION_META: readonly CollectionMeta[] = [
     tone: 'bg-ss-ink-soft',
     color: '#5f7bb8',
     colorInk: '#33477f',
-    groupNoun: '条',
+    groupNoun: '组',
     // 故意留空、也不声明 idPrefix：`buildAllGroups` 把「目录树和前缀都认不出来」的篇目落到这里
     collectionKinds: [],
     useCollectionGroups: false,

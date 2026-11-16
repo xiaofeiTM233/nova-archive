@@ -271,24 +271,25 @@ const COLLECTION_META_KEYS: CollectionKey[] = [
   'cg',
   'cg-npc',
   'cg-standee',
-  'commission',
-  'commission-single',
-  'commission-multi',
   'battle-bubble',
   'other',
 ]
 
 /**
- * 「认不出属于哪个分类」的篇目：目录树和 id 前缀都给不出依据时，落到 `other`（「其它」）。
+ * 显式改投「其它」的篇目：目录树给了别的分类、但它不该占那个分类的位置。
  *
- * `gd_gacha`（抽卡演示，19 句，无标题无所有者）虽然目录树把它塞进活动目录的 `all/全部` 组，
- * 但它既不是活动期次（`stev_NN_xx`）也不属于任何分类的依据，所以显式排除到「其它」，
- * 避免污染活动剧情的组数与顺序。新增其它这类无标题的杂项 id 时，往这里加即可。
+ * - `gd_gacha`（抽卡演示，19 句，无标题无所有者）：目录树把它塞进活动目录的 `all/全部` 组，
+ *   但它既不是活动期次（`stev_NN_xx`）也不是任何分类的依据；
+ * - `st_sys*`（回归引导 / 士兵介绍这类系统剧情）：同样被目录树归进活动目录，
+ *   但和活动期次无关，留在活动里会让活动页多出不是活动的卡；
+ * - `dp_*`（单人 / 多人委托）：不单开分类，合并成一张「委托」卡放在「其它」里（见 `groupOther`）。
  */
 const OTHER_IDS: ReadonlySet<string> = new Set(['gd_gacha'])
+const OTHER_PREFIXES: readonly string[] = ['st_sys', 'dp_']
 
 function isOtherId(id: string): boolean {
-  return OTHER_IDS.has(id)
+  const lower = id.toLowerCase()
+  return OTHER_IDS.has(lower) || OTHER_PREFIXES.some((p) => lower.startsWith(p))
 }
 
 /** 篇目 id → 分类（目录树没标或标错时的兜底）。前缀越长越优先，`cg_disc`/`cg_npc` 先于 `cg`。 */
@@ -300,9 +301,7 @@ const PREFIX_KEYS: Array<[string, CollectionKey]> = [
   ['stsp', 'nova'],
   ['pm', 'heartlink'],
   ['stev', 'event'],
-  ['dp_single', 'commission-single'],
-  ['dp_multi', 'commission-multi'],
-  ['dp_', 'commission'],
+  ['dp_', 'other'],
   ['bbm', 'battle-bubble'],
 ]
 
@@ -369,38 +368,14 @@ function regroupByStoryFacts(
     )
   if (key === 'event')
     return groupByPrefix(refs, PREFIX_RE, (id) => eventEpisode(id), (id) => eventBanner(id, input))
+  if (key === 'battle-bubble') return groupBubble(refs)
   if (key === 'other') return groupOther(refs)
-  if (key === 'commission-single') return groupPerStory(refs, '第', '话')
-  if (key === 'commission-multi') return groupPerStory(refs, '第', '篇')
-  // 委托 / 战斗气泡：一篇一卡。篇名就是数据包的原始 id（索引里没有中文名），照用不编，
-  // 副标留空以免卡头和正文行重复同一串 id。
+  // 认不出特征的分类：一篇一卡，篇名照用原始 id（索引里没有中文名，不编）���
   return refs.map((r) => ({
     key: r.id,
     title: r.title,
     items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
   }))
-}
-
-/**
- * 单篇 = 一条委托（`dp_*` / `bubble_*` / `bbm*`）。
- *
- * 数据包里这类短委托**索引标题就是原始 id**（`dp_single01`），直接上屏太生硬；
- * 于是每组按包内序号补一个「第 N 话 / 篇」副标（`naming` 决定单位），正文行名仍是原始 id（不编造）。
- * 序号取 id 末尾数字；取不到（如 `bbm00_01`）就退化成数组内的 1-based 顺序。
- */
-function groupPerStory(refs: GroupingStoryRef[], unit: string, suffix: string): StorySet[] {
-  return [...refs]
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((r, i) => {
-      const tail = /(\d+)$/.exec(r.id)
-      const n = tail !== null ? Number(tail[1]) : i + 1
-      return {
-        key: r.id,
-        title: r.title,
-        subtitle: `${unit} ${n} ${suffix}`,
-        items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
-      }
-    })
 }
 
 /**
@@ -530,13 +505,123 @@ function groupCG(refs: GroupingStoryRef[], input: BuildInput, mode: RegExp): Sto
  * 这里一篇一卡、原样显示标题——**不猜名字**（README 硬约束：视觉还原优先，不发明内容）。
  */
 function groupOther(refs: GroupingStoryRef[]): StorySet[] {
-  return [...refs]
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((r) => ({
-      key: r.id,
-      title: r.title,
-      items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+  const commissions = refs.filter((r) => /^dp_/i.test(r.id))
+  const rest = refs.filter((r) => !/^dp_/i.test(r.id))
+  const sets: StorySet[] = []
+  // 单人 / 多人委托合并成一张「委托」卡：两边都是 `dp_*`、标题都是原始 id，
+  // 拆成两页只是把 19 条短委托摊在两个标签下，看的人还得来回切。
+  if (commissions.length > 0) {
+    sets.push({
+      key: 'commission',
+      title: '委托',
+      subtitle: '单人 · 多人',
+      // 行名就是原始 id：`dp_single114` 的尾号是角色编号，不是「第几话」，
+      // 拼成「第 114 话」反而误导；单人 / 多人从 id 前缀就能看出来。
+      items: [...commissions]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((r) => ({ id: r.id, name: r.id, lines: r.commandCount, summary: r.summary })),
+    })
+  }
+  sets.push(
+    ...rest
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((r) => ({
+        key: r.id,
+        title: r.title,
+        items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+      })),
+  )
+  return sets
+}
+
+/** 中文数字（第零…第九）→ 数值；章名兜底与战斗气泡卡名共用这一张。 */
+const CN_DIGITS: Record<string, number> = {
+  零: 0,
+  一: 1,
+  二: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+}
+
+/** `bbm06_bt01` / `BBm06_BT01` → 章节号 6；`bbm_dorm*` 不是章节篇目。 */
+const BBM_CHAPTER_RE = /^bbm(\d+)_/i
+/** `bbm_dorm*` 三篇是宿舍（魔王之塔）的气泡，不属任何章节。 */
+const BBM_DORM_RE = /^bbm_dorm/i
+/** `BBm10001_BT0x` 与主线 `STm10001_*` 同属「特别篇」，按章号拼会变成「第10001章」。 */
+const BBM_SPECIAL = 10001
+
+/** 章号 → 中文数字（复用下面的 `CN_DIGITS` 反查表，避免两张表各说一套）。 */
+const CN_DIGIT_BY_NUM = Object.entries(CN_DIGITS).reduce<Record<number, string>>((m, [ch, n]) => {
+  m[n] = ch
+  return m
+}, {})
+
+/** 战斗气泡卡名：按章号 → 「第零章 / 第N章」，特别篇（10001）单独叫「特别篇」。 */
+function bubbleChapterTitle(chapter: number): string {
+  if (chapter === BBM_SPECIAL) return '特别篇'
+  const cn = CN_DIGIT_BY_NUM[chapter]
+  return cn !== undefined ? `第${cn}章` : `第 ${chapter} 章`
+}
+
+/**
+ * 战斗气泡（实测 37 篇）：按**章节**合并卡片——气泡是战斗里的喊话，同一章的零散几篇
+ * 单独成卡既占地方又看不出归属。`bbm_dorm*` 三篇（宿舍三处）不属章节，单开一张「魔王之塔」。
+ * 行名去掉章节前缀（`BBm06_BT01` → `BT01`），卡头已经写明是哪一章。
+ */
+function groupBubble(refs: GroupingStoryRef[]): StorySet[] {
+  const byChapter = new Map<number, GroupingStoryRef[]>()
+  const dorm: GroupingStoryRef[] = []
+  const loose: GroupingStoryRef[] = []
+  for (const r of refs) {
+    if (BBM_DORM_RE.test(r.id)) {
+      dorm.push(r)
+      continue
+    }
+    const m = BBM_CHAPTER_RE.exec(r.id)
+    if (m === null) {
+      loose.push(r)
+      continue
+    }
+    const chapter = Number(m[1])
+    const list = byChapter.get(chapter) ?? []
+    list.push(r)
+    byChapter.set(chapter, list)
+  }
+  const rowsOf = (list: GroupingStoryRef[]) =>
+    [...list]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((r) => ({
+        id: r.id,
+        // 去掉 `bbm06_` 前缀剩下 `BT01` / `01`，卡头已说明章节；大小写统一到 BT01 写法
+        name: r.id.replace(BBM_CHAPTER_RE, '').toUpperCase(),
+        lines: r.commandCount,
+        summary: r.summary,
+      }))
+  const sets: StorySet[] = [...byChapter.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([chapter, list]) => ({
+      key: `bbm_${chapter}`,
+      title: bubbleChapterTitle(chapter),
+      items: rowsOf(list),
     }))
+  if (dorm.length > 0) {
+    sets.push({ key: 'bbm_dorm', title: '魔王之塔', items: rowsOf(dorm) })
+  }
+  sets.push(
+    ...loose
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((r) => ({
+        key: r.id,
+        title: r.title,
+        items: [{ id: r.id, name: r.title, lines: r.commandCount, summary: r.summary }],
+      })),
+  )
+  return sets
 }
 
 /** 一组标题的最长公共前缀（剥上下中篇后缀后再比）；太短（<2 字）判无意义返回空。 */
@@ -799,20 +884,6 @@ function joinMainlineChapter(
     if (v.n > best.n || (v.n === best.n && v.ref.chapter < best.ref.chapter)) best = v
   }
   return best.ref
-}
-
-/** 中文数字（第零…第九）→ 数值。 */
-const CN_DIGITS: Record<string, number> = {
-  零: 0,
-  一: 1,
-  二: 2,
-  三: 3,
-  四: 4,
-  五: 5,
-  六: 6,
-  七: 7,
-  八: 8,
-  九: 9,
 }
 
 /**

@@ -561,9 +561,10 @@ const CN_DIGIT_BY_NUM = Object.entries(CN_DIGITS).reduce<Record<number, string>>
   return m
 }, {})
 
-/** 战斗气泡卡名：按章号 → 「第零章 / 第N章」，特别篇（10001）单独叫「特别篇」。 */
+/** 战斗气泡卡名：第 0 章叫「序章」，其余「第N章」，特别篇（10001）单独叫「特别篇」。 */
 function bubbleChapterTitle(chapter: number): string {
   if (chapter === BBM_SPECIAL) return '特别篇'
+  if (chapter === 0) return PROLOGUE_TITLE
   const cn = CN_DIGIT_BY_NUM[chapter]
   return cn !== undefined ? `第${cn}章` : `第 ${chapter} 章`
 }
@@ -898,10 +899,13 @@ function chapterByGroupNumber(
   return undefined
 }
 
-/** 连文本表都没有时的最后兜底章名（`00` → `第零章`，`01` → `第 1 章`）。 */
+/** 第 0 章在游戏里是「序章」这一册，不叫「第零章」（`StoryChapter` 文本表里也没有 0 号）。 */
+const PROLOGUE_TITLE = '序章'
+
+/** 连文本表都没有时的最后兜底章名（`00` → `序章`，`01` → `第 1 章`）。 */
 function fallbackChapterTitle(groupId: string): string {
   const n = Number(groupId)
-  return n === 0 ? '第零章' : `第 ${n} 章`
+  return n === 0 ? PROLOGUE_TITLE : `第 ${n} 章`
 }
 
 /**

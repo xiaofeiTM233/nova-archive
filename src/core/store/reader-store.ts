@@ -13,6 +13,26 @@ export function usePlayerName(): string {
   return useReaderStore((s) => (s.playerName !== '' ? s.playerName : DEFAULT_PLAYER_NAME))
 }
 
+/**
+ * 按篇目 id 取阅读进度：先精确命中，再退回大小写不敏感的匹配。
+ *
+ * 数据包曾把 208 篇剧本 id 写成小写（`bbm00_01`，游戏原名 `BBm00_01`）。
+ * 包修正后 id 变了大小写，用户的旧进度按老键存在 localStorage 里，
+ * 只做精确查找会让这些篇目「进度归零」——这里顺带把老键迁移到新键。
+ */
+export function progressOf(
+  progress: Record<string, ReaderProgress>,
+  storyId: string,
+): ReaderProgress | undefined {
+  const exact = progress[storyId]
+  if (exact !== undefined) return exact
+  const lower = storyId.toLowerCase()
+  for (const [key, value] of Object.entries(progress)) {
+    if (key.toLowerCase() === lower) return value
+  }
+  return undefined
+}
+
 /** 台词变体偏好：文本语言 × 语音语言 × 主角性别，交给 text-rules 的回退表取词。 */
 export function useTextPrefs(): TextPrefs {
   const textLang = useReaderStore((s) => s.textLang)
@@ -96,7 +116,16 @@ export const useReaderStore = create<ReaderStore>()(
       setVoiceLang: (voiceLang) => set({ voiceLang }),
       setSexWords: (sexWords) => set({ sexWords }),
       saveProgress: (storyId, p) =>
-        set((s) => ({ progress: { ...s.progress, [storyId]: p } })),
+        set((s) => {
+          const progress = { ...s.progress }
+          // 同一篇目只留一个键：老包的小写 id 与新包的大写 id 视为同一篇
+          const lower = storyId.toLowerCase()
+          for (const key of Object.keys(progress)) {
+            if (key !== storyId && key.toLowerCase() === lower) delete progress[key]
+          }
+          progress[storyId] = p
+          return { progress }
+        }),
       clearProgress: (storyId) =>
         set((s) => {
           const progress = { ...s.progress }

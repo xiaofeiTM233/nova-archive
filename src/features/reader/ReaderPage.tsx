@@ -19,7 +19,7 @@ import {
   useStoryIndex,
 } from '@/core/queries/useLibrary'
 import { useDataSourceStore } from '@/core/store/data-source-store'
-import { usePlayerName, useReaderStore, useTextPrefs } from '@/core/store/reader-store'
+import { progressOf, usePlayerName, useReaderStore, useTextPrefs } from '@/core/store/reader-store'
 import { speakerNames } from '@/core/data/speakers'
 import { useAssetResolver } from '@/core/assets/useAssets'
 import { extractBeats } from '@/core/passes/beats'
@@ -46,10 +46,15 @@ export function ReaderPage() {
   const storyId = params.get('story')
   useSexWordsSync()
   const storyIndexData = useStoryIndex().data
-  const ref = useMemo(
-    () => (storyIndexData ?? []).find((r) => r.id === storyId) ?? null,
-    [storyIndexData, storyId],
-  )
+  // 篇目 id 精确匹配优先；老链接 / 旧进度里的 id 可能少大小写（数据包曾把 208 篇写成小写），
+  // 退一步按大小写不敏感再找一次，避免这种链接直接落到「找不到篇目」
+  const ref = useMemo(() => {
+    const list = storyIndexData ?? []
+    const exact = list.find((r) => r.id === storyId)
+    if (exact !== undefined) return exact
+    const lower = (storyId ?? '').toLowerCase()
+    return list.find((r) => r.id.toLowerCase() === lower) ?? null
+  }, [storyIndexData, storyId])
   const storyQuery = useStory(ref)
   const story = storyQuery.data
   const speakersQ = useSpeakers()
@@ -101,7 +106,7 @@ export function ReaderPage() {
   const progress = useReaderStore((s) => s.progress)
   // 台词变体偏好（文本语言 × 语音语言 × 性别）：换偏好要重算全文模式的 Beat 流
   const textPrefs = useTextPrefs()
-  const saved = storyId !== null ? progress[storyId] : undefined
+  const saved = storyId !== null ? progressOf(progress, storyId) : undefined
   // 阅读模式：全文（Beat 流）或播放（解释器逐句 + 选项交互）；URL ?mode=play 可直入播放
   const [mode, setMode] = useState<'full' | 'play'>(() =>
     params.get('mode') === 'play' ? 'play' : 'full',

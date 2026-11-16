@@ -21,7 +21,7 @@ import {
   type PlaybackSession,
 } from '@/core/player/session'
 import { pickKey, type PlayerContext, type PlayerEvent } from '@/core/player/interpreter'
-import { useReaderStore } from '@/core/store/reader-store'
+import { progressOf, useReaderStore } from '@/core/store/reader-store'
 import { useAssetResolver } from '@/core/assets/useAssets'
 
 /** 自动播放时非台词事件的停留毫秒（除以倍速）。 */
@@ -65,7 +65,7 @@ export function PlayMode(props: {
   const [session, setSession] = useState<PlaybackSession>(() => {
     // 进度恢复（播放模式存「最后事件 idx + picks」）：初始化时确定性重放到该处
     // fresh=1（从「下一话」进入）时跳过恢复，从头播这一话
-    const sv = props.fresh === true ? undefined : useReaderStore.getState().progress[props.storyId]
+    const sv = props.fresh === true ? undefined : progressOf(useReaderStore.getState().progress, props.storyId)
     if (sv !== undefined && sv.mode === 'play' && sv.idx > 0) {
       return sessionSeek(commands, skip, ctx, sv.idx, sv.picks)
     }

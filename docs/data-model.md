@@ -160,6 +160,11 @@ stella-data-package/
 
 > 软件只读 `manifest.json`，其余按 `manifest.paths` 按需加载。**没有独立 heartlink 目录**——pm 篇目在 `stories/` 内，以 `entry:"phone"` 标记。
 
+> **篇目 id 的大小写就是游戏剧本文件名的大小写**（`STm04_01` / `BBm00_01` / `DP_single04` / `PM10302` / `CG_110_01`）。
+> 解包时靠 `HashName.lst` 还原名字，而那份清单是全小写的，曾让 208 篇 id 丢掉大小写；现在构建期按 LuaS 头部的
+> debug source 串（`...\Config\STm04_01.lua`）逐篇归一，包内不再混写。前端仍按大小写不敏感兜底
+> （旧链接 / 旧进度里的 id 可能少大小写），见 `reader-store` 的 `progressOf` 与 `ReaderPage` 的 ref 查找。
+
 > **检索索引版本**：每条 doc 带 `kind`（`talk` / `bubble` / `choice` / `scene`）、`time`
 > （向上推到最近的日期/时钟标记：场景标题的日期时钟，或旁白里的「第二天」「花月 26日」）、
 > `era`（向上推到最近的年代标记：「星塔历996年」这类年份，或「遥远的过去」这类年代词，

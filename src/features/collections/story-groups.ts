@@ -597,8 +597,8 @@ function groupBubble(refs: GroupingStoryRef[]): StorySet[] {
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((r) => ({
         id: r.id,
-        // 去掉 `bbm06_` 前缀剩下 `BT01` / `01`，卡头已说明章节；大小写统一到 BT01 写法
-        name: r.id.replace(BBM_CHAPTER_RE, '').toUpperCase(),
+        // 去掉 `bbm06_` 前缀剩下 `BT01` / `01`，卡头已说明章节；保留 id 自己的大小写，不另行改写
+        name: r.id.replace(BBM_CHAPTER_RE, ''),
         lines: r.commandCount,
         summary: r.summary,
       }))

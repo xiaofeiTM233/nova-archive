@@ -39,19 +39,21 @@ const CG_STANDEE_RE = /^cg_disc(\d+)$/
 const NOVA_SET_RE = /^stsp_(\d+)_\d+$/
 
 /**
- * 侧边竖版立绘（`head_*_XL`）：旅人剧情卡与员工手册卡各用一张人物立绘当侧海报。
+ * 侧边竖版立绘：旅人剧情卡与员工手册卡各用一张人物立绘当侧海报。
  *
- * - 旅人：`cg_133_01` → `head_13301_XL`（与该旅人的立绘大图同一档，290×372）；
- * - 员工手册：`cg_npc133_01` → `head_npc13301_XL`。
+ * - 旅人：`cg_133_01` → `head_13301_XL`（290×372 半身立绘），**按栏宽铺满**、不裁切；
+ * - 员工手册：`cg_npc133_01` → `head_npc13301_TJ`（322×787 全身立绘）。
+ *
+ * TJ 是员工手册原本用的那一档：**竖长条**，塞进侧栏会把整条都拉出来，
+ * 所以渲染时只取中段（见 `CollectionCards` 的 `PortraitPoster`）。
  *
  * 用**组内第一篇**的编号取图：同一位角色的三篇共用第一篇的立绘。
- * 注意 NPC 里只有 133（波西亚）有 `head_npc*` 素材，另三位 NPC 缺图——
- * 卡片侧栏在图加载失败时自动收掉，不留空位（见 `CollectionCards` 的海报错误兜底）。
+ * NPC 的 `_02` 没有单独素材（`head_npc*02_TJ` 全 404），所以一律取第一篇那张。
  */
 export function portraitAssetName(storyId: string): string | undefined {
   const id = storyId.toLowerCase()
   const npc = CG_NPC_PART_RE.exec(id)
-  if (npc !== null) return `head_npc${npc[1]}${npc[2]}_XL`
+  if (npc !== null) return `head_npc${npc[1]}${npc[2]}_TJ`
   const cg = CG_CHARACTER_RE.exec(id)
   if (cg !== null) return `head_${cg[1]}${cg[2]}_XL`
   return undefined

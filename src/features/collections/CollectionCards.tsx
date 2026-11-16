@@ -345,19 +345,21 @@ function SetHead(props: { set: StorySet; accent: string }) {
 }
 
 /**
- * 侧边海报栏：两种素材两种画法。
+ * 侧边海报栏：三种素材三种画法。
  *
  * - `stage` = 主线章节竖图（`chapter_stage_XX`），素材自带外框，按画面区裁（`StagePoster`）；
- * - `portrait` = 人物立绘（`head_*_XL`，290×372 竖版半身像），满幅铺满栏、顶部对齐。
+ * - `portrait` = 人物立绘，**按栏宽铺满、原比例不裁**（旅人剧情 `head_*_XL`，290×372 半身像）；
+ * - `strip` = 员工手册的全身立绘（`head_npc*_TJ`，322×787 竖长条），**只取中段**：
+ *   整条塞进侧栏会把人拉成一根细长条，所以横向取中间一半、纵向取上半身（头 + 躯干）。
  *
- * 立绘素材并非人人都有（NPC 员工手册里只有 133 有 `head_npc*`），图 404 时**整栏收掉**，
- * 不留一条空白竖栏；失败过的素材记进模块级集合，重渲染不再重复请求。
+ * 立绘素材未必人人都有，图 404 时**整栏收掉**，不留一条空白竖栏；
+ * 失败过的素材记进模块级集合，重渲染不再重复请求。
  */
 const FAILED_POSTERS = new Set<string>()
 
 function SidePoster(props: {
   name: string
-  kind: 'stage' | 'portrait'
+  kind: 'stage' | 'portrait' | 'strip'
   alt: string
   /** 可点进第一篇时的链接 */
   to?: string
@@ -373,6 +375,7 @@ function SidePoster(props: {
     ) : (
       <PortraitPoster
         name={props.name}
+        fit={props.kind === 'strip' ? 'strip' : 'width'}
         onError={() => {
           FAILED_POSTERS.add(props.name)
           setFailed(true)
@@ -380,10 +383,22 @@ function SidePoster(props: {
         }}
       />
     )
+  // 立绘按原比例铺宽后比侧栏矮，纵向居中才不像「贴顶的小图」；TJ 长条按上半身取段，贴顶。
+  const centered = props.kind === 'portrait'
   return (
-    <div className={cn('relative shrink-0 overflow-hidden bg-ss-card', STAGE_POSTER_W)}>
+    <div
+      className={cn(
+        'relative flex shrink-0 flex-col overflow-hidden bg-ss-card',
+        centered && 'justify-center',
+        STAGE_POSTER_W,
+      )}
+    >
       {props.to !== undefined ? (
-        <Link to={props.to} aria-label={`阅读 ${props.alt}`} className="block size-full">
+        <Link
+          to={props.to}
+          aria-label={`阅读 ${props.alt}`}
+          className={cn('block size-full', centered && 'flex flex-col justify-center')}
+        >
           {img}
         </Link>
       ) : (
@@ -393,8 +408,27 @@ function SidePoster(props: {
   )
 }
 
-/** 人物立绘（`head_*_XL`）：满幅铺满侧栏、顶部对齐，横向溢出部分裁掉。 */
-function PortraitPoster(props: { name: string; onError?: () => void }) {
+/**
+ * 人物立绘：两种铺法。
+ *
+ * - `width`（旅人剧情 `head_*_XL`）：按侧栏宽度铺满、保持原比例，不做裁切——
+ *   主线那套「按画面区裁」是章节竖图专用（素材自带外框），立绘没有框，套上去只会把人物切掉两边；
+ * - `strip`（员工手册 `head_npc*_TJ`）：竖长条全身像，只取中段——横向取中间一半、
+ *   纵向从上到上半身，缩放后铺满侧栏上半，底部留白。
+ */
+function PortraitPoster(props: { name: string; fit: 'width' | 'strip'; onError?: () => void }) {
+  if (props.fit === 'strip') {
+    return (
+      <img
+        src={enneadAssetUrl(props.name)}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        onError={props.onError}
+        className="absolute left-1/2 top-0 block max-w-none w-[200%] -translate-x-1/2"
+      />
+    )
+  }
   return (
     <img
       src={enneadAssetUrl(props.name)}
@@ -402,7 +436,7 @@ function PortraitPoster(props: { name: string; onError?: () => void }) {
       loading="lazy"
       draggable={false}
       onError={props.onError}
-      className="size-full object-cover object-top"
+      className="block h-auto w-full"
     />
   )
 }
@@ -424,7 +458,7 @@ function ChapterPosterCard(props: {
     set.stageImage !== undefined
       ? { name: set.stageImage, kind: 'stage' as const }
       : set.portrait !== undefined
-        ? { name: set.portrait, kind: 'portrait' as const }
+        ? { name: set.portrait, kind: set.portrait.includes('_TJ') ? ('strip' as const) : ('portrait' as const) }
         : undefined
   // 立绘素材未必存在（NPC 员工手册只有 133 有）：图加载失败就整张卡退回无图版式，
   // 否则留下一张固定高度、半张卡空白的壳。

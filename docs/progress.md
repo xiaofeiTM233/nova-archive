@@ -20,6 +20,12 @@
 
 ## 2. 已交付能力
 
+### 横切质量
+- 路由按需加载：阅读器 / 检索 / 设置 / 主线 / 线路图 / 映射 拆为独立分块，首屏主包 719kB → 344kB（gzip 223kB → 107kB）；首页 / 档案库 / 心链保持静态导入，不让一级导航点击时等下载。
+- 缓存降级：IndexedDB 读写失败（配额满 / 隐私模式 / 浏览器清理策略）不再连累数据读取，回退到真实拉取。
+- 减弱动效：`prefers-reduced-motion: reduce` 下入场动画与过渡压到近似零，打字机直接出全文。
+- 键盘可达性：打字机（显示全文）、心链聊天区（翻下一条）、主线海报与线路图画布（方向键横向滚动）均可聚焦操作。
+
 ### 数据与数据包
 - Lua → 无损命令流 596 篇；9 大类集合目录；说话人表；联系人表（含 Chat 表 protobuf 解码，pm → 联系人权威映射，标题「联系人 · 第N话」）。
 - `mainline-topo.json`：Story 配置表解码 → 章/节点/边/列时间轴；两套列规则（f3 章按映射分列、无 f3 章同编号合列）；车道分配与列内去重叠（模型见 [`data-model.md`](./data-model.md) §4.11）。
@@ -77,6 +83,7 @@
 - 私有原语 `src/features/settings/ui.tsx`（`Set` 前缀 15 个）+ `data-table.tsx`（`DataTable` / `DataRow` / `EditField` / `CurrentBadge` / `RowActions`）+ `hooks.ts`（`useTransientNotice`，success/info 3.2s 自动消失、error 常驻；`useSingleFlight` + `BLOCKED` 哨兵；独立成文件避开 `react-refresh/only-export-components`）。
 - 破坏性操作一律行内二次确认（断开 / 删除源 / 三档清理），`Esc` 取消；异步动作统一过 `runTask(label, fn)`，成功失败都有 `SetNotice` 反馈，`busyRef` 同步闸门防连点。
 - 新增能力：数据源「重新加载」（`useDataSourceStore.reconnect()`）、数据源表支持内置源地址覆盖（`builtinOverrides` / `setBuiltinOverride`）、缓存统计与三档清理（`cacheStats()` / `cacheClearSource()` / `cacheClearAll()`，`src/core/data/cache.ts`）、字体加载页内自检（`document.fonts.check` 轮询）、数据包能力与诊断集中展示。
+- **「重新加载」必须穿透 Service Worker**：`getManifest` 成功后的 promise 一直缓存（同一次连接内去重），`nova-data` 的 StaleWhileRevalidate 又会先返回旧 manifest，两者叠加会让按钮变成空转。现由 `PackageSource.refresh()` + `readManifestFresh` 通道解决：`cache: 'no-store'` 绕过 SW 与 HTTP 缓存，并顺手删掉 `nova-data` 里该 manifest 的旧条目；重新加载成功后还会 `invalidateQueries`，否则目录树/剧本/拓扑仍是旧包的。
 - 行为变更：`data-source-store` 的 activate() 失败由**静默吞掉**改为置 `status:'error'` 并**抛出**，调用方必须 `.catch()`（`SourceAutoLoader` / `AppShell` 已补）。
 - 删除死代码：`src/components/ui/field.tsx`（随旧设置页一并移除，已无引用）。
 - 验证：`tsc -b` 0 error、`eslint src` 0 problem、`npm run build` 通过；另用 CDP 驱动 headless Chrome 在 1280 / 420 两档宽度实测连接、新增、编辑、还原、删除、清缓存全流程（SSR 只验空态——zustand 的 `useSyncExternalStore` 在 SSR 下恒取 `getInitialState()`，切换状态也验不出 ready 分支）。

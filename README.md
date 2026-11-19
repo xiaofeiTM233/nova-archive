@@ -53,4 +53,4 @@ React 19 / Vite / TypeScript(strict) / Tailwind CSS v4 / Zustand / TanStack Quer
 
 ## 路线图
 
-进度与状态见 [docs/progress.md](docs/progress.md)。简述：Phase 0-3 已完成，Phase 4（部署执行 / 降级终检）进行中。
+进度与状态见 [docs/progress.md](docs/progress.md)。简述：Phase 0-4 均已完成，交付方式为本地使用；公网部署转为按需 P3。

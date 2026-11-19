@@ -781,6 +781,20 @@ function ChatFlow(props: {
         onClick={advanceByClick}
         onClickCapture={drag.onClickCapture}
         onPointerDown={drag.onPointerDown}
+        // 键盘等价于「点一下聊天区」：仅当还有下一条时才是可操作区域
+        role={canAdvance ? 'button' : undefined}
+        tabIndex={canAdvance ? 0 : undefined}
+        aria-label={canAdvance ? '下一条消息' : undefined}
+        onKeyDown={
+          canAdvance
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  advanceByClick()
+                }
+              }
+            : undefined
+        }
         className={cn(
           'h-[min(35rem,calc(100vh-21.75rem))] space-y-2.5 overflow-auto bg-ss-tint-deep/40 p-3',
           drag.dragging ? 'cursor-grabbing select-none' : canAdvance ? 'cursor-pointer' : '',
@@ -920,6 +934,7 @@ function ChatFlow(props: {
             // 要让开左侧头像列），右侧另挂一枚玩家头像（与面板底边对齐，不在面板框内）
             return (
               // 阻止冒泡：点选项不能同时触发聊天区的「翻下一条」
+              // 这层只是布局与事件拦截，不是可操作控件，故不加 role/tabIndex
               <div
                 key={i}
                 className="flex items-end gap-2"

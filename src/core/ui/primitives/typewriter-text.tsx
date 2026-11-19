@@ -172,8 +172,28 @@ export const TypewriterText = (props: {
     return () => window.clearTimeout(t)
   }, [count, toks, props.msPerChar])
 
+  const skip = (): void => setCount(toks.length)
+  const fullyTyped = count >= toks.length
+
   return (
-    <span onClick={() => setCount(toks.length)} className="cursor-pointer">
+    // 点击 / 回车 / 空格均立即完成打字；已出全文时不再冒充可交互控件
+    <span
+      onClick={skip}
+      role={fullyTyped ? undefined : 'button'}
+      tabIndex={fullyTyped ? undefined : 0}
+      aria-label={fullyTyped ? undefined : '显示全部文字'}
+      onKeyDown={
+        fullyTyped
+          ? undefined
+          : (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                skip()
+              }
+            }
+      }
+      className={fullyTyped ? undefined : 'cursor-pointer'}
+    >
       {renderToks(toks.slice(0, count), honorSize)}
     </span>
   )

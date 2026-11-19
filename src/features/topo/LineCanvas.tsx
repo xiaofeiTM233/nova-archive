@@ -96,6 +96,10 @@ export function LineCanvas(props: { ch: MainlineChapter; onOpen: (id: string) =>
       ref={scrollRef}
       onPointerDown={ds.onPointerDown}
       onClickCapture={ds.onClickCapture}
+      // 横向滚动的线路画布：键盘可聚焦后用方向键滚动
+      tabIndex={0}
+      role="group"
+      aria-label="主线线路图，可左右滚动"
       className={
         'overflow-x-auto rounded-game py-1 select-none ' + (ds.dragging ? 'cursor-grabbing ' : 'cursor-grab ')
       }

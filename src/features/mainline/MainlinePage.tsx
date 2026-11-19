@@ -86,6 +86,10 @@ export function MainlinePage() {
                 ref={posterRef}
                 onPointerDown={posterDs.onPointerDown}
                 onClickCapture={posterDs.onClickCapture}
+                // 横向滚动的拖拽区：给键盘一个可聚焦入口，方向键可滚动（不用 role=button，它不是按钮）
+                tabIndex={0}
+                role="group"
+                aria-label="章节海报，可左右滚动"
               >
                 {chapters.map((c, i) => (
                   <StoryCard

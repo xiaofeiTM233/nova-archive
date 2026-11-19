@@ -23,6 +23,8 @@ export interface PackageSourceOptions {
   kind: 'remote' | 'local'
   readJson: ReadJson
   readText?: ReadText
+  /** 绕过缓存重读 manifest（远程源提供；缺省时 refresh 退化为普通重读） */
+  readManifestFresh?: () => Promise<unknown>
 }
 
 export function normalizePath(path: string): string {
@@ -57,6 +59,7 @@ export class PackageSource implements DataSource {
 
   private readonly readJson: ReadJson
   private readonly readText?: ReadText
+  private readonly readManifestFresh?: () => Promise<unknown>
   private manifestPromise: Promise<DataPackageManifest> | null = null
 
   constructor(opts: PackageSourceOptions) {
@@ -65,6 +68,7 @@ export class PackageSource implements DataSource {
     this.kind = opts.kind
     this.readJson = opts.readJson
     this.readText = opts.readText
+    this.readManifestFresh = opts.readManifestFresh
   }
 
   private async fetchJsonCached(path: string): Promise<unknown> {
@@ -115,9 +119,20 @@ export class PackageSource implements DataSource {
    * 丢掉已缓存的 manifest 重新读取，供「重新加载数据包」使用。
    * `getManifest` 成功后 promise 永不清空（那是同一次连接内的去重），
    * 不先清掉的话 `reconnect()` 拿到的还是连接时的旧 manifest，按钮等于空转。
+   * 远程源还要绕过 Service Worker 的 nova-data 缓存，否则重读仍会命中旧条目。
    */
   async refresh(): Promise<DataPackageManifest> {
     this.manifestPromise = null
+    if (this.readManifestFresh !== undefined) {
+      const raw = await this.readManifestFresh()
+      const result = validateManifest(raw)
+      if (!result.ok) throw new Error(`manifest.json 校验失败：\n- ${result.errors.join('\n- ')}`)
+      const versionError = checkSchemaVersion(result.value)
+      if (versionError) throw new Error(versionError)
+      // 缓存新的成功结果，后续 getManifest 直接复用
+      this.manifestPromise = Promise.resolve(result.value)
+      return result.value
+    }
     return this.getManifest()
   }
 

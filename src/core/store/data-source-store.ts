@@ -236,7 +236,9 @@ export const useDataSourceStore = create<DataSourceState>()(
         const current = get().activeSource
         if (current === null) throw new Error('当前没有已连接的数据源')
         try {
-          const manifest = await current.getManifest()
+          // 必须走 refresh：getManifest 成功后 promise 一直缓着，
+          // 直接调它只会把连接时那份旧 manifest 再 set 一遍，数据包更新了也拉不到
+          const manifest = await (current.refresh?.() ?? current.getManifest())
           set({ status: 'ready', manifest, error: null })
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err)

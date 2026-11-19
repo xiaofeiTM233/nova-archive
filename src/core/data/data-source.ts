@@ -23,6 +23,8 @@ export interface DataSource {
   readonly id: string
   readonly name: string
   getManifest(): Promise<DataPackageManifest>
+  /** 丢弃已缓存的 manifest 重新读取（「重新加载数据包」）；未实现时退化为 getManifest */
+  refresh?(): Promise<DataPackageManifest>
   getCollections(): Promise<Collection[]>
   getStoryIndex(): Promise<StoryRef[]>
   getStory(idOrRef: string | StoryRef): Promise<Story>

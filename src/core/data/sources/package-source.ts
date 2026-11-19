@@ -29,6 +29,27 @@ export function normalizePath(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '')
 }
 
+/**
+ * 缓存降级：配额满、隐私模式、浏览器清理策略下 IndexedDB 读写都会抛错，
+ * 而数据本身此时可能已经读到并校验通过。缓存只是加速手段，不应连累读取本身失败。
+ */
+async function putQuietly(write: () => Promise<void>): Promise<void> {
+  try {
+    await write()
+  } catch {
+// 写不进缓存就跳过，下次重新拉取
+  }
+}
+
+/** 读缓存失败（库打不开 / 事务异常）等同于未命中，回退到真实拉取。 */
+async function getQuietly<T>(read: () => Promise<T | undefined>): Promise<T | undefined> {
+  try {
+    return await read()
+  } catch {
+    return undefined
+  }
+}
+
 export class PackageSource implements DataSource {
   readonly kind: 'remote' | 'local'
   readonly id: string
@@ -49,10 +70,10 @@ export class PackageSource implements DataSource {
   private async fetchJsonCached(path: string): Promise<unknown> {
     const manifest = await this.getManifest()
     const key = `${this.id}:${manifest.version}:${manifest.generatedAt}:${path}`
-    const cached = await cacheGet<unknown>(key)
+    const cached = await getQuietly(() => cacheGet<unknown>(key))
     if (cached !== undefined) return cached
     const json = await this.readJson(path)
-    await cachePut(key, json)
+    await putQuietly(() => cachePut(key, json))
     return json
   }
 
@@ -90,6 +111,16 @@ export class PackageSource implements DataSource {
     }
   }
 
+  /**
+   * 丢掉已缓存的 manifest 重新读取，供「重新加载数据包」使用。
+   * `getManifest` 成功后 promise 永不清空（那是同一次连接内的去重），
+   * 不先清掉的话 `reconnect()` 拿到的还是连接时的旧 manifest，按钮等于空转。
+   */
+  async refresh(): Promise<DataPackageManifest> {
+    this.manifestPromise = null
+    return this.getManifest()
+  }
+
   async getCollections(): Promise<Collection[]> {
     const manifest = await this.getManifest()
     const json = await this.fetchJsonCached(manifest.paths.collections)
@@ -107,7 +138,7 @@ export class PackageSource implements DataSource {
     const file = normalizePath(ref.file)
 
     const scope = await this.storyScope()
-    const cached = await cacheGetStory<Story>(scope, ref.id)
+    const cached = await getQuietly(() => cacheGetStory<Story>(scope, ref.id))
     if (cached) return cached
 
     const json = await this.readJson(file)
@@ -115,7 +146,7 @@ export class PackageSource implements DataSource {
     if (!result.ok) {
       throw new Error(`剧本 ${ref.id}（${file}）校验失败：\n- ${result.errors.join('\n- ')}`)
     }
-    await cachePutStory(scope, ref.id, result.value)
+    await putQuietly(() => cachePutStory(scope, ref.id, result.value))
     return result.value
   }
 

@@ -13,6 +13,7 @@
  * 「断开」「删除」是破坏性操作，走行内 `SetConfirm` 二次确认。
  */
 import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Database,
   FolderOpen,
@@ -98,6 +99,7 @@ export function SourcePanel(props: {
   const removeRemote = useDataSourceStore((s) => s.removeRemote)
   const setBuiltinOverride = useDataSourceStore((s) => s.setBuiltinOverride)
   const deactivate = useDataSourceStore((s) => s.deactivate)
+  const queryClient = useQueryClient()
 
   const entries = selectEntries(remoteSources, builtinOverrides)
   // 编辑态的键：远程源用 url，内置源用 `builtinId`
@@ -214,7 +216,12 @@ export function SourcePanel(props: {
                 icon={RefreshCw}
                 loading={props.busy}
                 onClick={() => {
-                  void props.runTask('重新加载数据包', () => reconnect())
+                  void props.runTask('重新加载数据包', async () => {
+                    await reconnect()
+                    // manifest 换了之后，目录树/剧本/拓扑/检索都是按旧包取的，
+                    // 不失效就会继续显示旧内容（这些 query 的 staleTime 是 Infinity）
+                    await queryClient.invalidateQueries()
+                  })
                 }}
               >
                 重新加载

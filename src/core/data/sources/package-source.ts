@@ -47,8 +47,6 @@ export class PackageSource implements DataSource {
   }
 
   private async fetchJsonCached(path: string): Promise<unknown> {
-// 缓存 key 掺入数据包版本/构建时间：数据包重建后自动失效，不再吃到旧 JSON
-
     const manifest = await this.getManifest()
     const key = `${this.id}:${manifest.version}:${manifest.generatedAt}:${path}`
     const cached = await cacheGet<unknown>(key)
@@ -56,6 +54,12 @@ export class PackageSource implements DataSource {
     const json = await this.readJson(path)
     await cachePut(key, json)
     return json
+  }
+
+  // 剧本缓存的命名空间：与 fetchJsonCached 的 key 同口径，数据包重建后旧剧本自然失效
+  private async storyScope(): Promise<string> {
+    const manifest = await this.getManifest()
+    return `${this.id}:${manifest.version}:${manifest.generatedAt}`
   }
 
   async getManifest(): Promise<DataPackageManifest> {
@@ -102,7 +106,8 @@ export class PackageSource implements DataSource {
     const ref = typeof idOrRef === 'string' ? await this.resolveRef(idOrRef) : idOrRef
     const file = normalizePath(ref.file)
 
-    const cached = await cacheGetStory<Story>(this.id, ref.id)
+    const scope = await this.storyScope()
+    const cached = await cacheGetStory<Story>(scope, ref.id)
     if (cached) return cached
 
     const json = await this.readJson(file)
@@ -110,7 +115,7 @@ export class PackageSource implements DataSource {
     if (!result.ok) {
       throw new Error(`剧本 ${ref.id}（${file}）校验失败：\n- ${result.errors.join('\n- ')}`)
     }
-    await cachePutStory(this.id, ref.id, result.value)
+    await cachePutStory(scope, ref.id, result.value)
     return result.value
   }
 

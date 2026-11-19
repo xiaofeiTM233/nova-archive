@@ -46,15 +46,20 @@ export async function cacheGet<T>(key: string): Promise<T | undefined> {
   return (await db.get('kv', key)) as T | undefined
 }
 
-/** 单篇剧本（体积大、按需） */
-export async function cachePutStory(sourceId: string, storyId: string, value: unknown): Promise<void> {
+/**
+ * 单篇剧本（体积大、按需）。
+ * `scope` 是数据源命名空间（`数据源 id:版本:构建时间`），必须含数据包版本——
+ * 否则数据包重建后旧剧本永远命中，出现「目录是新的、正文是旧的」。
+ * 该前缀仍以 `数据源 id:` 开头，`cacheClearSource` 的前缀匹配照常命中。
+ */
+export async function cachePutStory(scope: string, storyId: string, value: unknown): Promise<void> {
   const db = await getDB()
-  await db.put('stories', value, `${sourceId}:${storyId}`)
+  await db.put('stories', value, `${scope}:${storyId}`)
 }
 
-export async function cacheGetStory<T>(sourceId: string, storyId: string): Promise<T | undefined> {
+export async function cacheGetStory<T>(scope: string, storyId: string): Promise<T | undefined> {
   const db = await getDB()
-  return (await db.get('stories', `${sourceId}:${storyId}`)) as T | undefined
+  return (await db.get('stories', `${scope}:${storyId}`)) as T | undefined
 }
 
 /** 检索索引持久化（每数据源一份，附指纹校验数据包版本） */

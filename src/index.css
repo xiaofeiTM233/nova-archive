@@ -276,6 +276,20 @@
   .font-bold {
     font-family: 'MiSans', var(--font-ui);
   }
+
+  /* 前庭敏感 / 晕动症用户要求减少动效时，把入场动画与过渡压到零。
+     打字机不走 CSS 动画，由 typewriter-text 自己读同一个 media 直接出全文。
+     不写成 `animation: none`：那会让 `both` 填充失效、元素停在动画首帧（透明）。 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 /* ============================================================================

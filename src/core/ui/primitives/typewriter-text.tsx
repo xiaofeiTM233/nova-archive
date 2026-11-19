@@ -62,6 +62,11 @@ function sizePx(v: number): string {
   return Math.max(12, Math.min(30, Math.round(v / 2))) + 'px'
 }
 
+/** 系统是否要求减弱动效；SSR / 旧浏览器无 matchMedia 时视为否。 */
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 /** 相邻同款 token 合并为 span；ruby 组外包注音结构。 */
 function renderToks(toks: Array<Tok | BrTok>, honorSize: boolean) {
   const out: React.ReactNode[] = []
@@ -134,7 +139,10 @@ export const TypewriterText = (props: {
     () => tokenize(props.raw, ph, stripBreaks),
     [props.raw, ph, stripBreaks],
   )
-  const [count, setCount] = useState(0)
+  // 减弱动效偏好下不走逐字计时，初始就给全文长度（在 effect 里改会引发级联渲染）
+  const [count, setCount] = useState(() =>
+    prefersReducedMotion() ? Number.MAX_SAFE_INTEGER : 0,
+  )
   const doneRef = useRef(false)
   const onDoneRef = useRef(props.onDone)
   useEffect(() => {
@@ -145,7 +153,7 @@ export const TypewriterText = (props: {
   const [seenToks, setSeenToks] = useState(toks)
   if (seenToks !== toks) {
     setSeenToks(toks)
-    setCount(0)
+    setCount(prefersReducedMotion() ? Number.MAX_SAFE_INTEGER : 0)
   }
   useEffect(() => {
     doneRef.current = false
@@ -159,6 +167,7 @@ export const TypewriterText = (props: {
       }
       return
     }
+    // 减弱动效偏好下不走逐字计时，初始状态已是全文长度（见 useState 初始化）
     const t = window.setTimeout(() => setCount((c) => Math.min(c + 1, toks.length)), props.msPerChar ?? 24)
     return () => window.clearTimeout(t)
   }, [count, toks, props.msPerChar])

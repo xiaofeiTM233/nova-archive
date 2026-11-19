@@ -100,6 +100,7 @@ npm install
 npm run dev                 # 开发（5173）
 npm run build               # tsc -b + vite build → dist/
 npm run lint                # ESLint
+npm test                    # 单元测试（vitest）
 npm run preview             # 预览构建产物
 
 # 数据包自检（对真实数据包回归，需 NOVA_DATA 或 ../story-data）

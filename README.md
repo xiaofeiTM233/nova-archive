@@ -40,6 +40,7 @@ React 19 / Vite / TypeScript(strict) / Tailwind CSS v4 / Zustand / TanStack Quer
     npm run dev        # 开发
     npm run build      # 构建（tsc --strict + vite build）
     npm run lint       # ESLint
+    npm test           # 单元测试（vitest）
 
 数据包由独立项目 [nova-archive-data](../nova-archive-data) 生产（解包 → 解析 → 出包 → 验收），
 本仓库不含任何游戏数据，也不含构建脚本。需要数据包时到那个仓库跑：

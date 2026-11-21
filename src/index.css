@@ -178,6 +178,8 @@
 @layer base {
   html {
     color-scheme: light;
+    /* 始终为纵向滚动条留位，长短页面的内容宽度一致，页首旗标不会左右跳。 */
+    scrollbar-gutter: stable;
   }
 
   /* 页面底：拓扑页同款深蓝到浅蓝渐变 + 星点氛围 */

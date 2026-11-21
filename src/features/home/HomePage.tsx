@@ -50,15 +50,9 @@ function SourcePanel() {
       {manifest && (
         <div className="mt-4 border-t border-ss-card-border pt-4">
           <h3 className="text-lg font-bold wrap-anywhere">{manifest.name}</h3>
-          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-            {[
-              ['版本', manifest.version], ['Schema', manifest.schemaVersion], ['语言', manifest.locales.join(' / ')],
-              ['篇目', manifest.capabilities.stories ? '有' : '无'], ['短信', manifest.capabilities.phone ? '有' : '无'],
-              ['说话人', manifest.capabilities.speakers ? '有' : '无'],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0"><dt className="text-ss-ink-soft">{label}</dt><dd className="mt-0.5 font-medium wrap-anywhere">{value}</dd></div>
-            ))}
-          </dl>
+          <p className="mt-1 text-xs text-ss-ink-soft wrap-anywhere">
+            版本 {manifest.version} · 语言 {manifest.locales.join(' / ')}
+          </p>
         </div>
       )}
       <div className="mt-auto pt-4">

@@ -142,7 +142,7 @@ export function HeartlinkPage() {
             onClick={() => navigate('/')}
             title="返回首页"
             aria-label="返回首页"
-            className="grid size-9 place-items-center rounded-pill border-2 border-white/70 text-white/90 transition-colors hover:border-white hover:text-white"
+            className="grid size-8 place-items-center rounded-pill border-2 border-white/70 text-white/90 transition-colors hover:border-white hover:text-white"
           >
             <svg viewBox="0 0 24 24" fill="none" className="size-4.5">
               <path d="M12 3.5v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

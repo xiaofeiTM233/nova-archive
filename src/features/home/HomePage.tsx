@@ -72,6 +72,10 @@ function SourcePanel() {
 
 // 首页先提供浏览与查找两个入口，再按目录列出专项视图。
 export function HomePage() {
+  const status = useDataSourceStore((s) => s.status)
+  const manifest = useDataSourceStore((s) => s.manifest)
+  // 未连接时拿不到能力表，先保留全部入口，避免心链随连接状态一起消失。
+  const directory = DIRECTORY.filter(({ to }) => status !== 'ready' || to !== '/heartlink' || manifest?.capabilities.phone === true)
   return (
     <div className="space-y-4">
       <PageBanner title={pageTitle('/')} />
@@ -90,7 +94,7 @@ export function HomePage() {
         <nav aria-labelledby="home-directory" className="overflow-hidden rounded-game border border-ss-card-border bg-ss-card text-ss-ink shadow-game">
           <h2 id="home-directory" className="flex items-center gap-2 border-b border-ss-row-line px-5 py-4 font-semibold"><span className="h-4 w-1 bg-ss-primary" />剧情目录</h2>
           <div className="grid gap-px bg-ss-row-line sm:grid-cols-2">
-            {DIRECTORY.map(({ to, label, asset, icon: Icon }, index) => (
+            {directory.map(({ to, label, asset, icon: Icon }, index) => (
               <Link key={to} to={to} className="group flex items-center gap-3 bg-ss-card px-5 py-4 transition-colors hover:bg-ss-tint focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ss-primary">
                 <span className="grid size-12 shrink-0 place-items-center rounded-card bg-ss-tint"><AssetImage name={asset} className="max-h-9 max-w-9 object-contain" fallback={<Icon aria-hidden className="size-5 text-ss-primary" />} /></span>
                 <span><span aria-hidden className="block font-mono text-10px tracking-widest text-ss-ink-soft">0{index + 1}</span><span className="font-semibold">{label}</span></span>

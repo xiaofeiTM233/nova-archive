@@ -54,14 +54,10 @@ export function GraphPage() {
       <PageBanner title={pageTitle('/graph')} />
       {entry === undefined ? (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">没有这个线路图（?map={mapKey}）。</GamePanel>
+      ) : status !== 'ready' ? (
+        <NeedSource error={error} status={status} />
       ) : chapters.length === 0 ? (
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          {status !== 'ready' ? (
-            <NeedSource error={error} status={status} />
-          ) : (
-            '该线路图暂无数据。'
-          )}
-        </GamePanel>
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">该线路图暂无数据。</GamePanel>
       ) : (
         chapters.map((c, ci) => (
           <section key={c.chapter} className="space-y-2">

@@ -54,14 +54,10 @@ export function MainlinePage() {
   return (
     <div className="space-y-4">
       <PageBanner title={pageTitle('/mainline')} />
-      {chapters.length === 0 ? (
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">
-          {status !== 'ready' ? (
-            <NeedSource error={error} status={status} />
-          ) : (
-            '数据包不含线路图数据。'
-          )}
-        </GamePanel>
+      {status !== 'ready' ? (
+        <NeedSource error={error} status={status} />
+      ) : chapters.length === 0 ? (
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">数据包不含线路图数据。</GamePanel>
       ) : (
         activeCh !== null && (
           <>

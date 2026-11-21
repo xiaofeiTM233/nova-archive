@@ -84,7 +84,7 @@ export function HomePage() {
           </div>
         </div>
       </section>
-      <div className="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <nav aria-labelledby="home-directory" className="overflow-hidden rounded-game border border-ss-card-border bg-ss-card text-ss-ink shadow-game">
           <h2 id="home-directory" className="flex items-center gap-2 border-b border-ss-row-line px-5 py-4 font-semibold"><span className="h-4 w-1 bg-ss-primary" />剧情目录</h2>
           <div className="grid gap-px bg-ss-row-line sm:grid-cols-2">

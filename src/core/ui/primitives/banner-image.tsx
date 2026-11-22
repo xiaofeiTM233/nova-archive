@@ -21,7 +21,7 @@ export interface BannerImageProps {
   onError?: () => void
   /**
    * 裁法：`framed`（缺省）= 带硬边框的卡面，按上面那套放大裁切露出框；
-   * `cover` = 满幅插画（如 `outfit_*_d`），铺满画框不做裁切。
+   * `cover` = 满幅插画（如 `outfit_*_d`），铺满画框，素材自带的透明边裁掉。
    */
   fit?: 'framed' | 'cover'
 }
@@ -39,7 +39,9 @@ export function BannerImage(props: BannerImageProps) {
         loading={props.loading}
         draggable={false}
         onError={props.onError}
-        className={cn('absolute inset-0 size-full object-cover', props.className)}
+        // 满幅插画（`outfit_*_d`）四边与四角的 alpha 不是满值：外沿留白 2px、四角圆角半径约 7px（逐像素实测）。
+        // 直接铺会在画面四周留一圈画框底色的细边（看着像“海报镶了白边”），所以放大 5% 把透明边推出画框。
+        className={cn('absolute inset-0 size-full scale-[1.05] object-cover', props.className)}
       />
     )
   }

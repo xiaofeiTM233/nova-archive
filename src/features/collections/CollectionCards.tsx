@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -541,8 +541,18 @@ function ChapterPosterCard(props: {
 }
 
 /**
- * 卡面图在上方的卡片（诺瓦异闻选章图 `banner_StorySet_NN`）：横图铺在卡片最上方，下面才是卡头与篇目列表——与主线「侧边竖图」版互为镜像，但两种图不共用组件（素材比例与裁切方式都不同）。
+ * 卡面图在上方的卡片（诺瓦异闻选章图 `banner_StorySet_NN`、秘纹故事 `outfit_*_d`、活动期横幅）：
+ * 横图铺在卡片最上方，下面才是卡头与篇目列表——与主线「侧边竖图」版互为镜像，但两种图不共用组件（素材比例与裁切方式都不同）。
  * 素材是**带硬边框的卡面**（描边 + 白线 + 底部投影留白），直接铺会露框，裁法统一走 `BannerImage`（放大 113.5% + 上移 4.1%）。
+ *
+ * **卡面图跟卡片圆角走，不透出页面背景**：卡片本体保留 1px 浅色描边（`ss-card-border`）与 10px 圆角（全站卡片统一样式）。
+ * 卡片的 `overflow-hidden` 会把子元素按「圆角减掉描边宽度」= 9px 的圆弧裁掉——
+ * 海报是矩形，直接铺就被切掉两角，切口处露页面背景（看着像「海报右上角缺了一块、透明的」，
+ * 用户报的“右边还是透明的”）。所以海报框自己带上**同半径的圆角**（9px）：
+ * 裁切弧与卡片裁切弧完全重合 → 卡片不再切它，两角露出的是海报框自己的底色，不是页面背景。
+ *
+ * 海报框底色用卡片白（`bg-ss-card`）而不是深蓝：秘纹插画 `outfit_*_d` 自带透明留白与圆角，
+ * 底色是白时它像一张贴在白卡上的圆角照片；深蓝会在插画四周留一圈蓝边。
  */
 function TopBannerCard(props: {
   set: StorySet
@@ -565,7 +575,8 @@ function TopBannerCard(props: {
           aria-label={`阅读 ${set.title}`}
           className="block"
         >
-          <div className="relative aspect-[21/9] w-full overflow-hidden border-b border-ss-row-line bg-ss-deep">
+          {/* 圆角与卡片的裁切弧对齐（卡片圆角 10px − 1px 描边 = 9px）：卡片不会再切掉海报两角 */}
+          <div className="relative aspect-[21/9] w-full overflow-hidden rounded-t-[calc(var(--radius-game)-1px)] border-b border-ss-row-line bg-ss-card">
             <BannerImage asset={set.banner} alt={set.title} loading="lazy" fit={set.bannerFit} />
           </div>
         </Link>

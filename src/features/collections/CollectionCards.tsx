@@ -330,25 +330,24 @@ function cardKind(set: StorySet, showPoster: boolean): 'side' | 'top' | 'plain' 
 function SetHead(props: { set: StorySet; accent: string }) {
   const { set, accent } = props
   return (
-    <CardHeader className="relative shrink-0 border-b border-ss-set-head-edge bg-ss-set-head py-2 pl-3.5 pr-2">
+    <CardHeader className="relative shrink-0 border-b border-ss-set-head-edge bg-ss-set-head py-2.5 pl-4 pr-3">
       {/* 家族色竖条用内联 style：颜色来自分类元数据，不是静态类名 */}
-      <span className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: accent }} aria-hidden />
-      <CardTitle className="truncate text-[13px] font-bold leading-snug text-ss-primary-deep" title={set.title}>
+      <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full" style={{ backgroundColor: accent }} aria-hidden />
+      <CardTitle className="truncate text-base font-semibold leading-snug" title={set.title}>
         {set.title}
       </CardTitle>
       {set.subtitle !== undefined && set.subtitle !== '' && (
-        <CardDescription className="truncate text-[11px] leading-snug text-ss-ink-soft" title={set.subtitle}>
+        <CardDescription className="truncate text-xs leading-snug text-muted-foreground" title={set.subtitle}>
           {set.subtitle}
         </CardDescription>
       )}
-      <CardAction className="flex items-center gap-1.5">
-        {/* 年份（纪年）排在「N 篇」前面：它是章的时间坐标，和篇数同属「这一章的元信息」 */}
+      <CardAction className="flex flex-col-reverse items-end gap-1">
         {set.era !== undefined && set.era !== '' && (
           <span className="text-[11px] font-medium leading-none tabular-nums text-ss-ink-faint" title={set.era}>
             {set.era}
           </span>
         )}
-        <span className="rounded-pill bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums text-ss-primary-deep ring-1 ring-ss-set-head-edge">
+        <span className="rounded-pill border border-border bg-card px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
           {set.items.length} 篇
         </span>
       </CardAction>
@@ -655,11 +654,11 @@ function StoryRow(props: {
       <Link
         to={`/reader?story=${encodeURIComponent(item.id)}`}
         title={showTitle ? item.name : undefined}
-        className="group/row flex items-baseline gap-2 px-3 py-1.5 text-[13px] text-ss-ink transition-colors hover:bg-ss-tint hover:text-ss-primary"
+        className="group/row flex items-center gap-2 px-3 py-2 text-[13px] text-ss-ink transition-colors hover:bg-muted hover:text-ss-primary-deep focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         {...triggerProps}
       >
         <span
-          className="mt-[7px] size-1.5 shrink-0 rounded-full"
+          className="size-1 shrink-0 rounded-full"
           style={{ backgroundColor: accent }}
           aria-hidden
         />
@@ -669,10 +668,6 @@ function StoryRow(props: {
             {item.lines} 句
           </span>
         )}
-        <ChevronRight
-          className="size-3 shrink-0 text-transparent transition-colors group-hover/row:text-ss-primary"
-          aria-hidden
-        />
       </Link>
       <StoryTooltip
         anchor={anchor}

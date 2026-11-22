@@ -47,7 +47,8 @@ export function SetSection(props: {
   const Icon = props.icon
   return (
     <section className={cn('overflow-hidden rounded-game bg-white shadow-[0_6px_24px_rgb(23_52_111_/_0.12)]', props.className)}>
-      <header className="flex items-center gap-2 bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-3 py-2">
+      {/* 标题条固定 40px：aside 里可能是胶囊、标签或按钮，不能让它把条高撑开 */}
+      <header className="flex h-10 items-center gap-2 bg-gradient-to-r from-ss-cyan to-ss-cyan-deep px-3">
         <Icon className="size-4 shrink-0 text-white" aria-hidden />
         <h2 className="min-w-0 flex-1 truncate text-sm font-bold text-white">{props.title}</h2>
         {props.aside !== undefined && <div className="shrink-0">{props.aside}</div>}

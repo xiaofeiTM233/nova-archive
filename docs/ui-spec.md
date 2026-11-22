@@ -681,7 +681,7 @@ PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「
 
 **视觉四条**：
 
-1. **卡片头是合集专属的，不复用章节标题族**。主线选章那一族——`StoryCard` 的章名条（深蓝渐变右端淡出 + `✦` 青色前缀，位于海报卡内）与 `SectionBar` 的分节条（斜切 `skewX(-10deg)` 的青色渐变胶囊）——语义是「一章主线 / 一个游戏分节」，套到「一个篇目集合」上会被读成主线章节。
+1. **卡片头是合集专属的，不复用章节标题族**。主线选章那一族——`StoryCard` 的章名条（深蓝渐变右端淡出 + `✦` 青色前缀，位于海报卡内）与 `SectionBar` 的分节条（左端 `clip-path` 斜切、右端真圆的青色渐变胶囊）——语义是「一章主线 / 一个游戏分节」，套到「一个篇目集合」上会被读成主线章节。
 
    合集卡头改用：**中性浅蓝灰底**（`--color-ss-set-head` `#e9f0fa`，下边 `--color-ss-set-head-edge` `#cfe0f4`）+ **左侧 3px 家族色竖条**（`collection-meta.ts` 的 `colorInk`，内联 `style`）+ 主色深蓝标题 `text-ss-primary-deep` + 白底描边的 `N 篇` 胶囊。识别靠**家族色**而不是斜切造型，一眼就能和章节卡区分开；标题、卡壳、行样式仍走全站令牌（`bg-ss-card` / `border-ss-card-border` / `rounded-game` / `shadow-game` / `ss-row-line` / `ss-tint`）。
 

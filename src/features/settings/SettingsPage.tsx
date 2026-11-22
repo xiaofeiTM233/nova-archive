@@ -1,8 +1,8 @@
 /**
  * 设置页。
  *
- * 结构：页首 `PageBanner`（标题取自顶栏 tab，见 ui-spec §12.11）
- * → 左侧分区导航 + 右侧分区面板（窄屏导航变横排胶囊）。
+ * 结构：页首 `PageBanner`（标题取自顶栏 tab，见 ui-spec §12.11，不带右侧数据包名）
+ * → 左侧分区导航（`SideTabs`，与游戏侧栏同款）+ 右侧分区面板（窄屏导航变横排可横滑）。
  *
  * 分区（按「用户想改什么」切，而不是按代码模块切）：
  *   source   数据源   —— 接哪个包：内置 / 远程 / 本地，以及连接状态与断开
@@ -16,12 +16,10 @@
  * 数据源操作全部走 `beginTask`（并发保护 + 结果反馈 + 行内二次确认）。
  */
 import { useCallback, useMemo, useState } from 'react'
-import { Database, HardDrive, Info, SlidersHorizontal, Type } from 'lucide-react'
 
 import { pageTitle } from '@/app/nav-items'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
-import { useDataSourceStore } from '@/core/store/data-source-store'
-import { cn } from '@/lib/cn'
+import { SideTabs } from '@/core/ui/primitives/side-tabs'
 
 import { AboutPanel } from './about-panel'
 import { FontPanel } from './font-panel'
@@ -30,21 +28,19 @@ import { ReadingPanel } from './reading-panel'
 import { SourcePanel } from './source-panel'
 import { StoragePanel } from './storage-panel'
 
-/** 分区定义。`icon` 同时用在左侧导航与窄屏横向胶囊上。 */
+// 分区只有名称：导航与风格页的分类同款，标签本身就是全部信息
 const SECTIONS = [
-  { id: 'source', label: '数据源', icon: Database },
-  { id: 'reading', label: '阅读偏好', icon: SlidersHorizontal },
-  { id: 'font', label: '字体', icon: Type },
-  { id: 'storage', label: '存储', icon: HardDrive },
-  { id: 'about', label: '数据包', icon: Info },
+  { value: 'source', label: '数据源' },
+  { value: 'reading', label: '阅读偏好' },
+  { value: 'font', label: '字体' },
+  { value: 'storage', label: '存储' },
+  { value: 'about', label: '数据包' },
 ] as const
 
-type SectionId = (typeof SECTIONS)[number]['id']
+type SectionId = (typeof SECTIONS)[number]['value']
 
 export function SettingsPage() {
   const [active, setActive] = useState<SectionId>('source')
-  const status = useDataSourceStore((s) => s.status)
-  const manifest = useDataSourceStore((s) => s.manifest)
   // 页级反馈：错误常驻（不自动消失），成功短暂
   const { notice, show, dismiss } = useTransientNotice()
 
@@ -88,49 +84,17 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageBanner
-        title={pageTitle('/settings')}
-        actions={
-          <span className="text-10px text-white/55">
-            {status === 'ready' && manifest !== null ? manifest.name : '未连接数据包'}
-          </span>
-        }
-      />
+      <PageBanner title={pageTitle('/settings')} />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        {/* 分区导航：≥lg 竖排（选中=深蓝斜切旗标，同游戏侧栏）；<lg 横排胶囊可横滑 */}
-        <nav
-          aria-label="设置分区"
-          className={cn(
-            '-mx-4 flex snap-x gap-1.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:w-44 lg:shrink-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0',
-          )}
-        >
-          {SECTIONS.map((s) => {
-            const Icon = s.icon
-            const on = s.id === active
-            return (
-              <button
-                key={s.id}
-                type="button"
-                aria-current={on ? 'true' : undefined}
-                onClick={() => setActive(s.id)}
-                className={cn(
-                  'flex shrink-0 snap-start items-center gap-2 whitespace-nowrap px-3 py-1.5 text-sm transition-colors',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ss-cyan',
-                  on
-                    ? 'rounded-pill bg-ss-primary-deep font-semibold text-white shadow-game lg:rounded-r-pill lg:rounded-l-none lg:pl-4 lg:[transform:skewX(-8deg)]'
-                    : 'rounded-pill bg-white/12 text-white/70 hover:bg-white/20 hover:text-white',
-                )}
-              >
-                {/* 斜切容器内的内容反向斜切，保持字正 */}
-                <span className={cn('flex items-center gap-2', on && 'lg:[transform:skewX(8deg)]')}>
-                  <Icon className="size-4 shrink-0" aria-hidden />
-                  {s.label}
-                </span>
-              </button>
-            )
-          })}
-        </nav>
+        {/* 分区导航与风格页的分类同款：≥lg 竖排定宽，<lg 横排可横滑 */}
+        <SideTabs
+          ariaLabel="设置分区"
+          items={SECTIONS}
+          value={active}
+          onChange={setActive}
+          className="-mx-4 w-auto flex-row gap-1.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:w-44 lg:shrink-0 lg:flex-col lg:gap-2.5 lg:overflow-visible lg:px-0 lg:pb-0"
+        />
 
         <div className="min-w-0 flex-1">{sectionNode}</div>
       </div>

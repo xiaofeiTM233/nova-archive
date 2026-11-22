@@ -464,28 +464,32 @@ export function pageTitle(to: NavRoute): string
 **旧方案（双列分组卡片）已被推翻**，理由记在下面「为什么换」。现行结构：
 
 ```
-PageBanner（title = pageTitle('/settings')，actions = 当前数据包名或「未连接数据包」）
+PageBanner（title = pageTitle('/settings')，无 actions）
 └─ flex flex-col gap-4 lg:flex-row lg:items-start
-   ├─ 分区导航（aside）
+   ├─ 分区导航（SideTabs）
    └─ 单分区面板（唯一可见）
 ```
 
+页首**不带当前数据包名**：包名与版本已经在「数据源 → 当前连接」里以全幅卡片呈现，页首再写一遍是同一信息的第三个出口，且 `text-10px text-white/55` 落在深蓝页顶，读不清也占位置。
+
 #### 分区
 
-五个分区，一次只显示一个。图标 + 名称，顺序固定：
+五个分区，一次只显示一个。顺序固定：
 
-| id | 名称 | 图标（lucide） | 内容 |
-| --- | --- | --- | --- |
-| `source` | 数据源 | `Database` | 当前连接、数据源表格（内置 + 远程同表）、本地数据包 |
-| `reading` | 阅读偏好 | `SlidersHorizontal` | 主角名 / 主角性别、台词渲染开关 |
-| `font` | 字体 | `Type` | MiSans 镜像源、加载状态、CSS 地址 |
-| `storage` | 存储 | `HardDrive` | 缓存占用统计、三档清理 |
-| `about` | 数据包 | `Info` | 包身份、内容规模、能力、诊断 |
+| id | 名称 | 内容 |
+| --- | --- | --- |
+| `source` | 数据源 | 当前连接、数据源表格（内置 + 远程同表）、本地数据包 |
+| `reading` | 阅读偏好 | 主角名 / 主角性别、台词渲染开关 |
+| `font` | 字体 | MiSans 镜像源、加载状态、CSS 地址 |
+| `storage` | 存储 | 缓存占用统计、三档清理 |
+| `about` | 数据包 | 包身份、内容规模、能力、诊断 |
 
-**导航形态随断点变**（`lg` = 1024px）：
+**导航就是风格页那套分类**：直接复用 `SideTabs`（游戏侧栏同款），不另写一套。选中=深蓝斜切旗标（`rounded-r-pill` + `[transform:skewX(-8deg)]`，内容反向摆正），未选=白胶囊 + `text-ss-primary-ink`，两者都带 `shadow-game`。**不带图标**——风格页的分类只有文字，设置页加图标就变成另一种导航。
 
-- `≥ lg`：左侧竖排定宽 `w-44`，斜切旗标——外层 `[transform:skewX(-8deg)]` + 只圆右侧两角（`rounded-r-pill rounded-l-none`），内部内容反向 `skewX(8deg)` 摆正；选中项实心 `bg-ss-primary-deep` 白字加粗 + `shadow-game`，未选中 `bg-white/12` + `text-white/70`，悬停 `bg-white/20`。
-- `< lg`：变为顶部横排胶囊，`-mx-4` 出血 + `px-4` 补回内边距（让胶囊能滑到贴边），`snap-x` 吸附 + `overflow-x-auto`，`rounded-pill` 全圆角，**不再斜切**。
+**形态随断点变**（`lg` = 1024px）：
+
+- `≥ lg`：左侧竖排定宽 `w-44`、`gap-2.5`，左内边距 `pl-5` 比右侧 `pr-3` 多 8px（斜切吃掉左缘一角，等距反而显得贴边）。
+- `< lg`：变为顶部横排可横滑，`-mx-4` 出血 + `px-4` 补回内边距（让胶囊能滑到贴边），`snap-x` 吸附 + `overflow-x-auto`，内边距改回对称 `px-4`；斜切保留，选中态仍是同一套旗标。
 
 选中态在两种断点下都带 `aria-current="true"`，键盘可达（`focus-visible:outline-ss-cyan`）。
 

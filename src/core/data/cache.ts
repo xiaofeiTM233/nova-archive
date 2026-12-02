@@ -195,3 +195,41 @@ export async function cacheClearAll(): Promise<void> {
   ])
   await tx.done
 }
+
+/** 运行时 Cache Storage 名单：数据包 / 素材 / 字体（应用壳预缓存不在此列）。 */
+export const RUNTIME_CACHE_NAMES = ['nova-data', 'nova-assets', 'nova-fonts'] as const
+
+export interface RuntimeCacheStats {
+  entries: number
+  /** `Content-Length` 缺失时按 0 计，只能算个大概 */
+  bytes: number
+  available: boolean
+}
+
+/** 统计运行时 Cache Storage 用量；浏览器不支持或权限受限时返回 available=false。 */
+export async function runtimeCacheStats(): Promise<RuntimeCacheStats> {
+  if (typeof caches === 'undefined') return { entries: 0, bytes: 0, available: false }
+  let entries = 0
+  let bytes = 0
+  try {
+    for (const name of RUNTIME_CACHE_NAMES) {
+      if (!(await caches.has(name))) continue
+      const cache = await caches.open(name)
+      for (const request of await cache.keys()) {
+        entries += 1
+        const response = await cache.match(request)
+        const length = Number(response?.headers.get('content-length') ?? 0)
+        if (Number.isFinite(length) && length > 0) bytes += length
+      }
+    }
+  } catch {
+    return { entries, bytes, available: false }
+  }
+  return { entries, bytes, available: true }
+}
+
+/** 只清运行时缓存（数据包 JSON / 素材 PNG / 字体），保留应用壳预缓存。 */
+export async function clearRuntimeCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return
+  await Promise.all(RUNTIME_CACHE_NAMES.map((name) => caches.delete(name)))
+}

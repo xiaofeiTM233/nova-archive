@@ -5,11 +5,12 @@
  *   - 身份：名称 / 版本 / schema / 游戏版本 / 生成时间 / 来源声明
  *   - 规模：分类数、篇目数、章节数（按分类折算）——数字来自**目录树**而非清单
  *   - 能力：manifest.capabilities 九项，缺失的能力会直接导致某个功能不可用
- *   - 诊断：`data-source-store` 的 diagnostics 累计告警（渲染 / 解析层发现的问题）
+ *   - 诊断：数据包 `diagnostics.json` 的生成期登记 + `data-source-store` 的运行时告警
  *
  * 全部只读：修复是打包侧的事，这里只负责让用户看得见。
  */
 import { AlertTriangle, CircleCheck, FolderTree, Package, Sparkles } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 
 import type { DataPackageManifest } from '@/core/data/types'
 import { useDataSourceStore } from '@/core/store/data-source-store'
@@ -62,8 +63,16 @@ function Stat(props: { label: string; value: number | string; unit?: string }) {
 
 export function AboutPanel() {
   const manifest = useDataSourceStore((s) => s.manifest)
-  const diagnostics = useDataSourceStore((s) => s.diagnostics)
+  const runtimeDiagnostics = useDataSourceStore((s) => s.diagnostics)
+  const source = useDataSourceStore((s) => s.activeSource)
   const { collections } = useCollectionTree()
+  // 数据包自带的生成期诊断（diagnostics.json），与运行时告警合并展示
+  const packageDiagnosticsQ = useQuery({
+    queryKey: ['diagnostics', source?.id ?? 'none'],
+    queryFn: () => source!.getDiagnostics!(),
+    enabled: source?.getDiagnostics !== undefined,
+  })
+  const diagnostics = [...(packageDiagnosticsQ.data?.items ?? []), ...runtimeDiagnostics]
 
   // 诊断里 info 级是正常埋点，只有 warn/error 才算「告警」
   const warnings = diagnostics.filter((d) => d.level !== 'info').length
@@ -205,7 +214,9 @@ export function AboutPanel() {
       {diagnostics.length > 0 && (
         <SetSection icon={AlertTriangle} title="诊断">
           {warnings === 0 ? (
-            <p className="text-xs text-ss-ink-soft">本次会话未发现异常。</p>
+            <p className="text-xs text-ss-ink-soft">
+              仅有 {diagnostics.length} 条提示级登记，没有告警。
+            </p>
           ) : (
             <SetNotice tone="warning">
               <ul className="list-disc space-y-1 pl-4">

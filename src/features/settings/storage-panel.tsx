@@ -1,12 +1,14 @@
 /**
  * 设置页 · 存储分区。
  *
- * 数据包 JSON（manifest / 目录树 / 剧本 / 检索索引）全量落在 IndexedDB（`nova-archive`），
- * 断网可读已浏览过的内容。这里回答两个问题：**占了多少**、**怎么清**。
+ * 数据包 JSON（manifest / 目录树 / 剧本 / 检索索引）落在 IndexedDB（`nova-archive`），
+ * 素材 PNG / 字体 / 数据包响应落在 Service Worker 的 Cache Storage，两者共同构成离线内容。
+ * 这里回答两个问题：**占了多少**、**怎么清**。
  *
  * 清理分三档，破坏性从低到高，全部走行内二次确认：
  *   - 清当前数据源缓存：只删 `{sourceId}:*` 前缀，换源后重新下载即可
- *   - 清全部缓存：三个 object store 清空，阅读进度与设置不受影响（它们在 localStorage）
+ *   - 清全部缓存：IndexedDB 三个 store 与三个运行时 Cache Storage 一起清，
+ *     阅读进度与设置不受影响（它们在 localStorage）；应用壳预缓存保留，断网仍能打开
  *   - 清阅读进度：只清 `readerStore.progress`，不动缓存与偏好
  *
  * 统计是异步的：挂载与换源后各扫一次（放进宏任务，避免 effect 体内同步 setState），
@@ -15,7 +17,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DatabaseZap, HardDrive, Trash2 } from 'lucide-react'
 
-import { cacheClearAll, cacheClearSource, cacheStats, type CacheStats } from '@/core/data/cache'
+import {
+  cacheClearAll,
+  cacheClearSource,
+  cacheStats,
+  clearRuntimeCaches,
+  runtimeCacheStats,
+  type CacheStats,
+  type RuntimeCacheStats,
+} from '@/core/data/cache'
 import { useDataSourceStore } from '@/core/store/data-source-store'
 import { useReaderStore } from '@/core/store/reader-store'
 import { cn } from '@/lib/cn'
@@ -54,14 +64,16 @@ export function StoragePanel(props: {
   const progressCount = useReaderStore((s) => Object.keys(s.progress).length)
   const clearProgress = useReaderStore((s) => s.clearProgress)
   const [stats, setStats] = useState<CacheStats | null>(null)
+  const [runtime, setRuntime] = useState<RuntimeCacheStats | null>(null)
   const [scanning, setScanning] = useState(true)
   const [pending, setPending] = useState<PendingAction>(null)
   const [working, setWorking] = useState(false)
 
   const refresh = useCallback(async () => {
     setScanning(true)
-    const next = await cacheStats()
+    const [next, nextRuntime] = await Promise.all([cacheStats(), runtimeCacheStats()])
     setStats(next)
+    setRuntime(nextRuntime)
     setScanning(false)
   }, [])
 
@@ -85,8 +97,9 @@ export function StoragePanel(props: {
     }
   }
 
-  const bytes = stats?.approxBytes ?? 0
-  const total = stats?.total ?? 0
+  const runtimeEntries = runtime?.entries ?? 0
+  const bytes = (stats?.approxBytes ?? 0) + (runtime?.bytes ?? 0)
+  const total = (stats?.total ?? 0) + runtimeEntries
 
   return (
     <div className="space-y-4">
@@ -128,6 +141,12 @@ export function StoragePanel(props: {
               { label: '已缓存篇目', count: stats?.stories ?? 0, size: stats?.bytes.stories, dot: 'bg-ss-cyan' },
               { label: '检索索引', count: stats?.search ?? 0, size: stats?.bytes.search, dot: 'bg-ss-ink-faint' },
               { label: '阅读进度', count: progressCount, size: undefined, dot: 'bg-ss-tint-deep' },
+              {
+                label: '运行时缓存',
+                count: runtimeEntries,
+                size: runtime?.bytes,
+                dot: 'bg-ss-gold',
+              },
             ].map((item) => (
               <div key={item.label} className="min-w-0">
                 <div className="flex items-center gap-1 truncate">
@@ -148,6 +167,11 @@ export function StoragePanel(props: {
             ))}
           </div>
           {stats === null && !scanning && <SetNotice tone="warning">本地缓存不可用。</SetNotice>}
+          {runtime !== null && !runtime.available && !scanning && (
+            <SetNotice tone="warning">
+              浏览器未提供运行时缓存统计，素材与字体占用未计入。
+            </SetNotice>
+          )}
         </div>
 
         <div className="mt-3 border-t border-ss-row-line pt-3">
@@ -202,7 +226,11 @@ export function StoragePanel(props: {
               question="清空全部离线缓存？阅读进度与设置不受影响。"
               confirmLabel="清空缓存"
               onCancel={() => setPending(null)}
-              onConfirm={() => void run('清空全部缓存', cacheClearAll)}
+              onConfirm={() =>
+                void run('清空全部缓存', async () => {
+                  await Promise.all([cacheClearAll(), clearRuntimeCaches()])
+                })
+              }
             />
           </div>
         )}

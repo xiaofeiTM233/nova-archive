@@ -10,26 +10,10 @@
  * ⚠️ 本次只改外壳。`main` 容器宽度（max-w-6xl）保持不变——
  * 线路图页的全宽画布依赖它，改动会连带影响页面内部布局。
  */
-import { useEffect } from 'react'
-
-import { BUILTIN_PREFIX, useDataSourceStore } from '@/core/store/data-source-store'
 import { LG_SLOT, MD_SLOT, NAV_ITEMS } from './nav-items'
 import { MobileNav, NavItem, OverflowMenu, SiteBrand, SourceStatusDot } from './SiteNav'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  // 启动时自动重连上次的数据源（激活状态不持久化，只记 url / `builtin:<id>`）；
-  // 失败静默——各页会显示具体错误。
-  const lastActive = useDataSourceStore((s) => s.lastActive)
-  const status = useDataSourceStore((s) => s.status)
-  useEffect(() => {
-    if (status !== 'idle' || lastActive === null) return
-    const store = useDataSourceStore.getState()
-    const go = lastActive.startsWith(BUILTIN_PREFIX)
-      ? store.activateBuiltin(lastActive.slice(BUILTIN_PREFIX.length))
-      : store.activateRemote(lastActive)
-    void go.catch(() => {})
-  }, [status, lastActive])
-
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-ss-deep/85 backdrop-blur-md">

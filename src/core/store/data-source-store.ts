@@ -58,6 +58,9 @@ export function selectEntries(
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
+// 每次激活递增；异步响应回来时只有仍属于本次激活才允许写状态
+let activationToken = 0
+
 interface DataSourceState {
   /** 已配置的远程数据源（持久化）。内置源不在此列表——见 `selectEntries` */
   remoteSources: RemoteSourceConfig[]
@@ -93,6 +96,8 @@ interface DataSourceState {
   activateBuiltin(id: string): Promise<void>
   /** 激活任意数据源；成功返回 void，失败抛错——调用方据此给出操作反馈 */
   activate(source: DataSource): Promise<void>
+  /** 激活本地数据源并记住它的 id，刷新后由 SourceAutoLoader 恢复 */
+  activateLocal(source: DataSource): Promise<void>
   /** 重拉当前数据源的 manifest（数据包更新后用），不清空已加载内容直到成功 */
   reconnect(): Promise<void>
   deactivate(): void
@@ -146,6 +151,8 @@ export const useDataSourceStore = create<DataSourceState>()(
         const mergeName =
           get().remoteSources.find((r) => r.url === from)?.name ??
           get().remoteSources.find((r) => r.url === to)?.name
+        // 改的正是当前连接时也要让在途激活作废
+        if (get().activeSource?.id === `remote:${from}`) activationToken += 1
         set((s) => {
           const rest = s.remoteSources.filter((r) => r.url !== from && r.url !== to)
           return {
@@ -189,11 +196,14 @@ export const useDataSourceStore = create<DataSourceState>()(
       async activateRemote(url, name) {
         get().addRemote(url, name)
         const norm = normUrl(url)
+        const source = createRemoteSource(url, name)
         try {
-          await get().activate(createRemoteSource(url, name))
-          set({ lastActive: norm }) // 仅成功时记住，失败不自动重试
+          await get().activate(source)
+          if (get().activeSource === source) set({ lastActive: norm }) // 仅成功且仍当前时记住
         } catch (err) {
-          set({ lastActive: null })
+          if (get().activeSource === null || get().activeSource === source) {
+            set({ lastActive: null })
+          }
           throw err
         }
       },
@@ -209,11 +219,13 @@ export const useDataSourceStore = create<DataSourceState>()(
         // 用内置 id 顶替生成出来的 `remote:…`，列表判等与顶栏状态才认得出是同一条。
         // id 必须在这里传入构造函数——`PackageSource` 是 class 实例，
         // 事后对象展开复制会丢掉原型上的方法（getManifest 等）。
-        await get().activate(createRemoteSource(url, name, preset.id))
-        set({ lastActive: BUILTIN_PREFIX + preset.id })
+        const source = createRemoteSource(url, name, preset.id)
+        await get().activate(source)
+        if (get().activeSource === source) set({ lastActive: BUILTIN_PREFIX + preset.id })
       },
 
       async activate(source) {
+        const token = ++activationToken
         set({
           status: 'loading',
           error: null,
@@ -223,8 +235,12 @@ export const useDataSourceStore = create<DataSourceState>()(
         })
         try {
           const manifest = await source.getManifest()
+          // 请求期间用户已切到别的数据源：丢弃这次迟到的结果
+          if (token !== activationToken) return
           set({ status: 'ready', manifest })
         } catch (err) {
+          // 已被新请求取代的失败不能再把当前连接打成 error
+          if (token !== activationToken) return
           const message = err instanceof Error ? err.message : String(err)
           set({ status: 'error', error: message, activeSource: null })
           // 向上抛：设置页等调用方要能给出「连接失败」的反馈，而不是只留一行静态错误
@@ -232,15 +248,23 @@ export const useDataSourceStore = create<DataSourceState>()(
         }
       },
 
+      async activateLocal(source) {
+        await get().activate(source)
+        if (get().activeSource === source) set({ lastActive: source.id })
+      },
+
       async reconnect() {
         const current = get().activeSource
         if (current === null) throw new Error('当前没有已连接的数据源')
+        const token = activationToken
         try {
           // 必须走 refresh：getManifest 成功后 promise 一直缓着，
           // 直接调它只会把连接时那份旧 manifest 再 set 一遍，数据包更新了也拉不到
           const manifest = await (current.refresh?.() ?? current.getManifest())
+          if (token !== activationToken || get().activeSource !== current) return
           set({ status: 'ready', manifest, error: null })
         } catch (err) {
+          if (token !== activationToken || get().activeSource !== current) return
           const message = err instanceof Error ? err.message : String(err)
           set({ status: 'error', error: message })
           throw new Error(message, { cause: err })
@@ -248,6 +272,7 @@ export const useDataSourceStore = create<DataSourceState>()(
       },
 
       deactivate() {
+        activationToken += 1
         set({
           activeSource: null,
           manifest: null,

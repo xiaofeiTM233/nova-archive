@@ -30,6 +30,7 @@ import { BUILTIN_SOURCES } from '@/core/data/sources/builtin'
 import {
   createFileMapSource,
   pickLocalDirectory,
+  restoreLocalDirectory,
   supportsDirectoryPicker,
 } from '@/core/data/sources'
 import {
@@ -91,7 +92,7 @@ export function SourcePanel(props: {
   const error = useDataSourceStore((s) => s.error)
   const activateRemote = useDataSourceStore((s) => s.activateRemote)
   const activateBuiltin = useDataSourceStore((s) => s.activateBuiltin)
-  const activate = useDataSourceStore((s) => s.activate)
+  const activateLocal = useDataSourceStore((s) => s.activateLocal)
   const reconnect = useDataSourceStore((s) => s.reconnect)
   const addRemote = useDataSourceStore((s) => s.addRemote)
   const renameRemote = useDataSourceStore((s) => s.renameRemote)
@@ -462,11 +463,24 @@ export function SourcePanel(props: {
               void props.runTask('打开本地数据包', async () => {
                 const src = await pickLocalDirectory()
                 if (src === null) throw new Error('当前浏览器不支持目录授权')
-                await activate(src)
+                await activateLocal(src)
               })
             }}
           >
             选择文件夹
+          </SetButton>
+          <SetButton
+            variant="outline"
+            disabled={props.busy || !canDirectory}
+            onClick={() => {
+              void props.runTask('恢复上次数据包', async () => {
+                const src = await restoreLocalDirectory()
+                if (src === null) throw new Error('没有可恢复的本地目录，或读取权限已失效，请重新选择文件夹')
+                await activateLocal(src)
+              })
+            }}
+          >
+            恢复上次目录
           </SetButton>
           <SetButton
             variant="outline"
@@ -492,7 +506,7 @@ export function SourcePanel(props: {
               e.target.value = ''
               if (files.length === 0) return
               void props.runTask('读取本地数据包', () =>
-                activate(createFileMapSource(files, files[0]?.name ?? '本地导入')),
+                activateLocal(createFileMapSource(files)),
               )
             }}
           />

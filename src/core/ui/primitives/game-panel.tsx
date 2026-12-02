@@ -15,27 +15,3 @@ export function GamePanel({ className, ...props }: HTMLAttributes<HTMLDivElement
     />
   )
 }
-
-export function GamePanelHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        'flex items-center justify-between gap-3 border-b border-ss-card-border px-4 py-2.5',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
-export function GamePanelTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h2
-      className={cn(
-        'text-sm font-medium tracking-wide text-ss-primary',
-        className,
-      )}
-      {...props}
-    />
-  )
-}

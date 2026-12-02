@@ -9,6 +9,3 @@ export const ENNEAD_ASSET_BASE = 'https://api.ennead.cc/stella/assets/'
 export function enneadAssetUrl(name: string): string {
   return ENNEAD_ASSET_BASE + encodeURIComponent(name.endsWith('.png') ? name : name + '.png')
 }
-
-/** ennead characters 接口（角色 id → 头像映射用） */
-export const ENNEAD_CHARACTERS_URL = 'https://api.ennead.cc/stella/characters'

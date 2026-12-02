@@ -1,6 +1,6 @@
 // src/components/ui/combobox.tsx
 import { Check, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { cn } from '@/lib/cn'
@@ -31,6 +31,10 @@ export interface ComboboxProps {
  * 并裁切内容，就地绝对定位的下拉会被结果卡片盖住。
  */
 export function Combobox(props: ComboboxProps): React.ReactElement {
+  // 同一个页面可能有多个筛选下拉，id 前缀用 useId 保证唯一
+  const baseId = useId()
+  const listId = baseId + '-list'
+  const optionId = (value: string): string => baseId + '-opt-' + value
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -139,33 +143,35 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
 
   return (
     <div className={cn('relative', props.className)}>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => (open ? close() : openList())}
-        aria-expanded={open}
+      {/* 触发器与「清除已选」是并列的两个按钮：嵌套 button 在 HTML 里非法，读屏会把它们读成一个 */}
+      <div
         className={cn(
-          'flex h-8 max-w-56 items-center gap-1 rounded-pill border border-ss-card-border bg-white px-3 text-xs',
-          'focus:outline-none focus-visible:border-ss-primary focus-visible:ring-2 focus-visible:ring-ring/40',
+          'flex h-8 max-w-56 items-center gap-1 rounded-pill border border-ss-card-border bg-white pl-3',
           picked.length === 0 ? 'text-ss-ink-soft' : 'font-semibold text-ss-primary',
+          picked.length > 0 ? 'pr-1' : 'pr-3',
         )}
       >
-        <span className="truncate">{summary}</span>
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => (open ? close() : openList())}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          className="min-w-0 flex-1 truncate py-1 text-left text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          {summary}
+        </button>
         {picked.length > 0 && (
-          <span
-            role="button"
-            tabIndex={-1}
+          <button
+            type="button"
             aria-label="清除已选"
-            onClick={(e) => {
-              e.stopPropagation()
-              props.onChange([])
-            }}
+            onClick={() => props.onChange([])}
             className="shrink-0 rounded-pill p-0.5 text-ss-ink-faint hover:bg-ss-tint-deep hover:text-ss-ink-strong"
           >
             <X className="size-3" />
-          </span>
+          </button>
         )}
-      </button>
+      </div>
 
       {open &&
         anchor !== null &&
@@ -184,29 +190,42 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
                   setActive(0)
                 }}
                 onKeyDown={onKeyDown}
+                role="combobox"
+                aria-expanded
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={shown[active] !== undefined ? optionId(shown[active].value) : undefined}
                 placeholder="输入以过滤"
                 className="min-w-0 flex-1 bg-transparent px-1 text-xs text-ss-ink outline-none placeholder:text-ss-ink-faint"
               />
               <Search className="size-3.5 shrink-0 text-ss-ink-faint" />
             </div>
-            <ul ref={listRef} role="listbox" aria-multiselectable className="max-h-64 overflow-auto p-1">
+            <ul
+              id={listId}
+              ref={listRef}
+              role="listbox"
+              aria-multiselectable
+              className="max-h-64 overflow-auto p-1"
+            >
               {shown.map((o, i) => {
                 const on = selected.has(o.value)
                 return (
-                  <li key={o.value} role="option" aria-selected={on}>
-                    <button
-                      type="button"
-                      onMouseEnter={() => setActive(i)}
-                      onClick={() => toggle(o.value)}
-                      className={cn(
-                        'flex w-full items-center gap-1.5 rounded-[8px] px-2 py-1 text-left text-xs',
-                        i === active ? 'bg-ss-tint' : '',
-                        on ? 'font-semibold text-ss-primary' : 'text-ss-ink',
-                      )}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                      {on && <Check className="size-3.5 shrink-0" />}
-                    </button>
+                  // 选项本身就是可点的 listbox option：再套一层 button 会让键盘焦点与语义重复
+                  <li
+                    key={o.value}
+                    id={optionId(o.value)}
+                    role="option"
+                    aria-selected={on}
+                    onClick={() => toggle(o.value)}
+                    onMouseEnter={() => setActive(i)}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1 text-xs',
+                      i === active ? 'bg-ss-tint' : '',
+                      on ? 'font-semibold text-ss-primary' : 'text-ss-ink',
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                    {on && <Check className="size-3.5 shrink-0" />}
                   </li>
                 )
               })}

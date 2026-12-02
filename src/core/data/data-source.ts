@@ -4,6 +4,7 @@ import type {
   Collection,
   ContactsDoc,
   DataPackageManifest,
+  DiagnosticsDoc,
   Locale,
   MainlineTopo,
   SexWordsDoc,
@@ -39,4 +40,6 @@ export interface DataSource {
   getActivityThemes?(): Promise<ActivityThemeDoc>
   /** 随包预置检索索引（capabilities.search 时可用；缺失/为空时回退运行时建索引） */
   getSearchIndex?(): Promise<{ docs: unknown[] } | null>
+  /** 生成期诊断登记（diagnostics.json，可选；缺失时返回空表） */
+  getDiagnostics?(): Promise<DiagnosticsDoc>
 }

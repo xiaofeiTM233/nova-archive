@@ -8,10 +8,19 @@ import {
 } from '@/core/data/cache'
 import {
   checkSchemaVersion,
+  validateActivityThemes,
+  validateAvgCharacter,
+  validateCollections,
+  validateContacts,
+  validateDiagnostics,
+  validateMainlineTopo,
   validateManifest,
+  validateSexWords,
+  validateSpeakers,
   validateStory,
+  validateStoryIndex,
 } from '@/core/data/schema'
-import type { ActivityThemeDoc, AvgCharacterDoc, Collection, ContactsDoc, DataPackageManifest, Locale, MainlineChapter, MainlineTopo, SexWordsDoc, SpeakersDoc, Story, StoryRef } from '@/core/data/types'
+import type { ActivityThemeDoc, AvgCharacterDoc, Collection, ContactsDoc, DataPackageManifest, DiagnosticsDoc, Locale, MainlineTopo, SexWordsDoc, SpeakersDoc, Story, StoryRef } from '@/core/data/types'
 import { decodeSearchPreset } from '@/core/passes/beats'
 import type { DataSource } from '@/core/data/data-source'
 
@@ -51,6 +60,12 @@ async function getQuietly<T>(read: () => Promise<T | undefined>): Promise<T | un
   } catch {
     return undefined
   }
+}
+
+// 只有「文件不存在」才允许可选数据降级，网络错误和校验错误继续向上抛
+function isMissingFileError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return /404|not found|not be found|不存在|未找到/i.test(message)
 }
 
 export class PackageSource implements DataSource {
@@ -140,13 +155,21 @@ export class PackageSource implements DataSource {
   async getCollections(): Promise<Collection[]> {
     const manifest = await this.getManifest()
     const json = await this.fetchJsonCached(manifest.paths.collections)
-    return (json as { collections?: Collection[] }).collections ?? []
+    const result = validateCollections(json)
+    if (!result.ok) {
+      throw new Error(`${manifest.paths.collections} 校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    return result.value
   }
 
   async getStoryIndex(): Promise<StoryRef[]> {
     const manifest = await this.getManifest()
     const json = await this.fetchJsonCached(manifest.paths.storyIndex)
-    return (json as { stories?: StoryRef[] }).stories ?? []
+    const result = validateStoryIndex(json)
+    if (!result.ok) {
+      throw new Error(`${manifest.paths.storyIndex} 校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    return result.value
   }
 
   async getStory(idOrRef: string | StoryRef): Promise<Story> {
@@ -169,26 +192,41 @@ export class PackageSource implements DataSource {
   async getSpeakers(): Promise<SpeakersDoc> {
     const manifest = await this.getManifest()
     if (!manifest.paths.speakers) throw new Error('该数据包不含说话人名字表')
-    return (await this.fetchJsonCached(manifest.paths.speakers)) as SpeakersDoc
+    const result = validateSpeakers(await this.fetchJsonCached(manifest.paths.speakers))
+    if (!result.ok) {
+      throw new Error(`${manifest.paths.speakers} 校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    return result.value
   }
 
   async getAvgCharacter(): Promise<AvgCharacterDoc> {
     const manifest = await this.getManifest()
     if (!manifest.paths.avgCharacter) throw new Error('该数据包不含 AvgCharacter 角色表')
-    const doc = (await this.fetchJsonCached(manifest.paths.avgCharacter)) as AvgCharacterDoc
-    return { records: Array.isArray(doc.records) ? doc.records : [] }
+    const result = validateAvgCharacter(await this.fetchJsonCached(manifest.paths.avgCharacter))
+    if (!result.ok) {
+      throw new Error(`${manifest.paths.avgCharacter} 校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    return result.value
   }
 
   async getContacts(): Promise<ContactsDoc> {
     const manifest = await this.getManifest()
     if (!manifest.paths.contacts) throw new Error('该数据包不含联系人表')
-    return (await this.fetchJsonCached(manifest.paths.contacts)) as ContactsDoc
+    const result = validateContacts(await this.fetchJsonCached(manifest.paths.contacts))
+    if (!result.ok) {
+      throw new Error(`${manifest.paths.contacts} 校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    return result.value
   }
 
   async getSexWords(): Promise<SexWordsDoc> {
     const manifest = await this.getManifest()
     if (!manifest.paths.sexWords) throw new Error('该数据包不含性别代词表')
-    return (await this.fetchJsonCached(manifest.paths.sexWords)) as SexWordsDoc
+    const result = validateSexWords(await this.fetchJsonCached(manifest.paths.sexWords))
+    if (!result.ok) {
+      throw new Error(`${manifest.paths.sexWords} 校验失败：\n- ${result.errors.join('\n- ')}`)
+    }
+    return result.value
   }
 
   async getTextTable(locale: Locale, name: string): Promise<Record<string, string>> {
@@ -202,24 +240,42 @@ export class PackageSource implements DataSource {
 
   async getMainlineTopo(): Promise<MainlineTopo> {
     try {
-      const json = await this.fetchJsonCached('catalog/mainline-topo.json')
-      return (json as { chapters?: MainlineChapter[] }).chapters !== undefined
-        ? (json as MainlineTopo)
-        : { chapters: [] }
+      const result = validateMainlineTopo(await this.fetchJsonCached('catalog/mainline-topo.json'))
+      if (!result.ok) {
+        throw new Error(`catalog/mainline-topo.json 校验失败：\n- ${result.errors.join('\n- ')}`)
+      }
+      return result.value
+    } catch (err) {
+      // 仅文件缺失时降级为无线路图，服务器/网络错误必须让页面显示真实原因
+      if (isMissingFileError(err)) return { chapters: [] }
+      throw err
+    }
+  }
+
+  async getDiagnostics(): Promise<DiagnosticsDoc> {
+    try {
+      const result = validateDiagnostics(await this.fetchJsonCached('diagnostics.json'))
+      if (!result.ok) return { items: [] }
+      return result.value
     } catch {
-// 数据包不含线路图时优雅降级
-      return { chapters: [] }
+      // 诊断是可选的：缺失或格式不符都不影响阅读
+      return { items: [] }
     }
   }
 
   async getActivityThemes(): Promise<ActivityThemeDoc> {
     try {
-      const json = await this.fetchJsonCached('catalog/activity-themes.json')
-      const themes = (json as { themes?: unknown }).themes
-      return Array.isArray(themes) ? { themes: themes as ActivityThemeDoc['themes'] } : { themes: [] }
-    } catch {
+      const result = validateActivityThemes(
+        await this.fetchJsonCached('catalog/activity-themes.json'),
+      )
+      if (!result.ok) {
+        throw new Error(`catalog/activity-themes.json 校验失败：\n- ${result.errors.join('\n- ')}`)
+      }
+      return result.value
+    } catch (err) {
       // 数据包不含活动对照表时优雅降级：活动期次不出图，不报错
-      return { themes: [] }
+      if (isMissingFileError(err)) return { themes: [] }
+      throw err
     }
   }
 

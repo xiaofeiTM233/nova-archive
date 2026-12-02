@@ -268,6 +268,11 @@ export interface Diagnostic {
   commandIndex?: number
 }
 
+/** `diagnostics.json`：数据包生成期登记的诊断。 */
+export interface DiagnosticsDoc {
+  items: Diagnostic[]
+}
+
 /* ------------------------------------------------------------------ */
 /* 检索（句级文档，随包预置索引与运行时建索引共用）                        */
 /* ------------------------------------------------------------------ */

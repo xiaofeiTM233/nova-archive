@@ -68,7 +68,7 @@ async function ensureSearchIndex(
   if (refs.length === 0) return null
   const manifest = await source.getManifest()
   const fingerprint = `${INDEX_REVISION}:${manifest.version}:${manifest.generatedAt ?? ''}:${refs.length}`
-  const cached = await cacheGetSearch<CachedSearch>(source.id)
+  const cached = await cacheGetSearch<CachedSearch>(source.id).catch(() => undefined)
   if (cached !== undefined && cached.fingerprint === fingerprint) return cached.index
 
   // 随包预置索引
@@ -78,7 +78,7 @@ async function ensureSearchIndex(
       // 包里的预置索引可能是旧版格式（无 kind、不含场景）→ 丢弃，下面的 Worker 路径重建
       if (preset !== null && presetIsCurrent(preset.docs)) {
         const index = finalizeIndex(preset.docs as SearchDoc[])
-        await cachePutSearch(source.id, { fingerprint, index } satisfies CachedSearch)
+        await cachePutSearch(source.id, { fingerprint, index } satisfies CachedSearch).catch(() => {})
         onProgress(refs.length, refs.length)
         return index
       }
@@ -122,7 +122,7 @@ async function ensureSearchIndex(
       onProgress(done, refs.length)
     }
     const index = finalizeIndex(docs)
-    await cachePutSearch(source.id, { fingerprint, index } satisfies CachedSearch)
+    await cachePutSearch(source.id, { fingerprint, index } satisfies CachedSearch).catch(() => {})
     return index
   } finally {
     worker.terminate()
@@ -185,8 +185,21 @@ export function SearchPage() {
   const topoMeta = useTopoStoryMeta()
   const topoTitles = topoMeta.titles
 
-  const [index, setIndex] = useState<SearchIndex | null>(null)
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  // 索引与其归属数据源绑在一起：换源后旧索引自动失效，不需要在 effect 里同步清状态
+  const [indexState, setIndexState] = useState<{ sourceId: string; index: SearchIndex } | null>(null)
+  const [progressState, setProgressState] = useState<
+    { sourceId: string; done: number; total: number } | null
+  >(null)
+  const [errorState, setErrorState] = useState<{ sourceId: string; message: string } | null>(null)
+  const [retryToken, setRetryToken] = useState(0)
+  const sourceId = source?.id ?? ''
+  const index = indexState !== null && indexState.sourceId === sourceId ? indexState.index : null
+  const progress =
+    progressState !== null && progressState.sourceId === sourceId
+      ? { done: progressState.done, total: progressState.total }
+      : null
+  const indexError =
+    errorState !== null && errorState.sourceId === sourceId ? errorState.message : null
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState<ResultFilters>(EMPTY_FILTERS)
   const [mode, setMode] = useState<ViewMode>('rendered')
@@ -196,27 +209,37 @@ export function SearchPage() {
   // 索引获取（缓存/预置/Worker 三级管线）；数据源或说话人表变化时重建
   useEffect(() => {
     if (status !== 'ready' || source === null || refs.length === 0) return
+    const id = source.id
     let alive = true
     const t = window.setTimeout(() => {
       if (!alive) return
-      setProgress({ done: 0, total: refs.length })
+      setErrorState(null)
+      setProgressState({ sourceId: id, done: 0, total: refs.length })
       void ensureSearchIndex(source, refs, indexNames, (done, total) => {
-        if (alive) setProgress({ done, total })
+        if (alive) setProgressState({ sourceId: id, done, total })
       })
         .then((idx) => {
-          if (!alive) return
-          setIndex(idx)
-          setProgress(null)
+          if (!alive || idx === null) return
+          setIndexState({ sourceId: id, index: idx })
+          setProgressState(null)
         })
-        .catch(() => {
-          if (alive) setProgress(null)
+        .catch((err) => {
+          if (!alive) return
+          setProgressState(null)
+          setErrorState({
+            sourceId: id,
+            message: err instanceof Error ? err.message : String(err),
+          })
         })
     }, 0)
     return () => {
       alive = false
       window.clearTimeout(t)
     }
-  }, [source, refs, indexNames, status])
+  }, [source, refs, indexNames, status, retryToken])
+
+  const storyIndexError =
+    storyIndexQ.error instanceof Error ? storyIndexQ.error.message : null
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -429,8 +452,29 @@ export function SearchPage() {
       {result !== null && result.total > 0 && hits.length === 0 && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">当前筛选下没有命中，放宽条件或清除筛选。</GamePanel>
       )}
-      {result === null && progress === null && (
-        <GamePanel className="p-6 text-sm text-ss-ink-soft">索引导入中，稍候即可检索。</GamePanel>
+      {result === null && progress === null && indexError === null && (
+        <GamePanel className="p-6 text-sm text-ss-ink-soft">
+          {storyIndexQ.isLoading
+            ? '正在载入篇目索引…'
+            : refs.length === 0
+              ? (storyIndexError ?? '数据包没有可检索的篇目。')
+              : '索引导入中，稍候即可检索。'}
+        </GamePanel>
+      )}
+      {indexError !== null && (
+        <GamePanel className="p-6">
+          <p className="text-sm font-bold text-ss-danger">检索索引建立失败</p>
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-card bg-ss-tint p-3 font-mono text-xs leading-relaxed text-ss-ink">
+            {indexError}
+          </pre>
+          <button
+            type="button"
+            onClick={() => setRetryToken((n) => n + 1)}
+            className="mt-3 rounded-pill bg-ss-primary px-4 py-1.5 text-xs font-semibold text-white"
+          >
+            重新建立索引
+          </button>
+        </GamePanel>
       )}
       {result !== null && deferredQuery.trim() === '' && (
         <GamePanel className="p-6 text-sm text-ss-ink-soft">

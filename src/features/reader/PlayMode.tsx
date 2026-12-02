@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
+import { StickerImage } from '@/core/ui/primitives/sticker-image'
 import { TypewriterText } from '@/core/ui/primitives/typewriter-text'
 import type { Story } from '@/core/data/types'
 import type { TextPrefs } from '@/core/parse/text-rules'
@@ -249,7 +250,7 @@ export function PlayMode(props: {
                 </div>
                 {stickerUrl !== null ? (
                   // 表情包本身即消息（实机不套气泡/白底）
-                  <img src={stickerUrl} alt="表情" className="max-w-40" />
+                  <StickerImage src={stickerUrl} className="max-w-40" />
                 ) : (
                   <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
                     {isLatest && !done ? (
@@ -382,6 +383,8 @@ function PlayBtn(props: {
       onClick={props.onClick}
       disabled={props.disabled === true}
       title={props.title}
+      // 按钮内容只有「▶|」「↻」这类符号，读屏需要 title 作为可读名称
+      aria-label={props.title}
       className={
         'grid h-7 min-w-7 place-items-center rounded-pill px-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ' +
         (props.tone === 'primary'

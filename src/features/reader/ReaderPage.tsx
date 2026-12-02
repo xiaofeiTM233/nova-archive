@@ -9,6 +9,7 @@ import { GamePanel } from '@/core/ui/primitives/game-panel'
 import { PageBanner } from '@/core/ui/primitives/page-banner'
 import { READER_TITLE } from '@/app/nav-items'
 import { MarkupText } from '@/core/ui/primitives/markup-text'
+import { StickerImage } from '@/core/ui/primitives/sticker-image'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import {
   useCollectionTree,
@@ -606,7 +607,7 @@ const BeatCard = memo(function BeatCard(props: {
         {stickerUrl !== null ? (
           // 表情包本身即消息（实机不套气泡/白底）：只留图片，去掉白框与内边距。
           // 阅读器这一层已有 Card 底，所以这里不再叠一层 white。
-          <img src={stickerUrl} alt="表情" className="max-w-40" />
+          <StickerImage src={stickerUrl} className="max-w-40" />
         ) : (
           <p className="whitespace-pre-wrap font-story text-[15px] leading-loose text-ss-ink">
             <MarkupText raw={b.sticker ? '［表情］' : b.text} playerName={props.playerName} />

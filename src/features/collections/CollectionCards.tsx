@@ -286,7 +286,7 @@ function stagePicture(name: string): StagePicture {
  * 侧边竖版海报（纯图）：`<img>` 绝对定位、保持源图比例、高度按百分比给，`clip-path` 把画面区以外的外框切掉（百分比相对 img 自己的盒子 = 源图像素）。
  * 位移要和裁切配套：`clip-path` 只是把框**藏起来**，不会把画面挪上来——纵向补 `translateY(-上切%)` 把画面区上沿对到栏顶（否则栏顶留一条缝），横向补 `translateX(-画面区中心%)`（390 家族的画区并不居中，中心在 50.77%）。
  */
-function StagePoster(props: { name: string; alt?: string }) {
+function StagePoster(props: { name: string; alt?: string; onError?: () => void }) {
   const { name, alt = '' } = props
   const m = stagePicture(name)
   const pct = (v: number, total: number) => (v / total) * 100
@@ -301,6 +301,7 @@ function StagePoster(props: { name: string; alt?: string }) {
       alt={alt}
       loading="lazy"
       draggable={false}
+      onError={props.onError}
       className="absolute left-1/2 top-0 max-w-none select-none"
       style={{
         height: `${m.heightPct}%`,
@@ -380,18 +381,19 @@ function SidePoster(props: {
   // 素材名变化时由调用方给 key 重新挂载，失败状态自然复位（不用 effect 改 state）
   const [failed, setFailed] = useState(false)
   if (failed || FAILED_POSTERS.has(props.name)) return null
+  const fail = (): void => {
+    FAILED_POSTERS.add(props.name)
+    setFailed(true)
+    props.onFail?.()
+  }
   const img =
     props.kind === 'stage' ? (
-      <StagePoster name={props.name} />
+      <StagePoster name={props.name} onError={fail} />
     ) : (
       <PortraitPoster
         name={props.name}
         fit={props.kind === 'strip' ? 'strip' : 'width'}
-        onError={() => {
-          FAILED_POSTERS.add(props.name)
-          setFailed(true)
-          props.onFail?.()
-        }}
+        onError={fail}
       />
     )
   // 立绘按原比例铺宽后比侧栏矮，纵向居中才不像「贴顶的小图」；TJ 长条按上半身取段，贴顶。
@@ -562,14 +564,15 @@ function TopBannerCard(props: {
 }) {
   const { set, accent } = props
   const first = set.items[0]
+  const [bannerFailed, setBannerFailed] = useState(false)
 
   return (
     <Card
       data-masonry-card={props['data-masonry-card']}
       className="overflow-hidden bg-ss-card transition-shadow hover:shadow-pop"
     >
-      {/* 卡面图在**上**：有素材才出图，点击进该组第一篇 */}
-      {set.banner !== undefined && first !== undefined && (
+      {/* 卡面图在**上**：有素材才出图，点击进该组第一篇；失败后不再占位 */}
+      {set.banner !== undefined && first !== undefined && !bannerFailed && (
         <Link
           to={`/reader?story=${encodeURIComponent(first.id)}`}
           aria-label={`阅读 ${set.title}`}
@@ -577,7 +580,13 @@ function TopBannerCard(props: {
         >
           {/* 圆角与卡片的裁切弧对齐（卡片圆角 10px − 1px 描边 = 9px）：卡片不会再切掉海报两角 */}
           <div className="relative aspect-[21/9] w-full overflow-hidden rounded-t-[calc(var(--radius-game)-1px)] border-b border-ss-row-line bg-ss-card">
-            <BannerImage asset={set.banner} alt={set.title} loading="lazy" fit={set.bannerFit} />
+            <BannerImage
+              asset={set.banner}
+              alt={set.title}
+              loading="lazy"
+              fit={set.bannerFit}
+              onError={() => setBannerFailed(true)}
+            />
           </div>
         </Link>
       )}

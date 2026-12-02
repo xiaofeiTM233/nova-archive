@@ -13,6 +13,7 @@ import { ChatAvatar } from '@/core/ui/primitives/chat-avatar'
 import { PhoneChoicePanel } from '@/core/ui/primitives/phone-choice'
 import { TypingBubble } from '@/core/ui/primitives/typing-bubble'
 import { PinIcon } from '@/core/ui/primitives/pin-icon'
+import { StickerImage } from '@/core/ui/primitives/sticker-image'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { NeedSource } from '@/core/ui/primitives/need-source'
 import { useSexWordsSync, useStory, useSpeakers } from '@/core/queries/useLibrary'
@@ -839,9 +840,8 @@ function ChatFlow(props: {
                   {stickerUrl !== null ? (
                     // 表情包是**独立一条消息**，不套气泡：没有白底、内边距、圆角和阴影，
                     // 光图本身就是那条消息（实机即如此）。加白框会看成一张"贴图卡片"。
-                    <img
+                    <StickerImage
                       src={stickerUrl}
-                      alt="表情"
                       className="max-w-32 drop-shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
                     />
                   ) : (

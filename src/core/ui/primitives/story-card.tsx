@@ -1,6 +1,6 @@
-import { cn } from '@/lib/cn'
+import { useState } from 'react'
 
-export type StoryCardTone = 'default' | 'locked'
+import { cn } from '@/lib/cn'
 
 /** 章号白条上方的发光滤镜（选中态沿素材透明轮廓发光） */
 const POSTER_GLOW =
@@ -37,14 +37,18 @@ export function StoryPoster(props: {
 }) {
   const glow = props.glow === true ? POSTER_GLOW : ''
   const fit = props.fit ?? 'contain'
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const showImage =
+    props.imageUrl !== undefined && props.imageUrl !== null && failedUrl !== props.imageUrl
   return (
     <div className={cn('relative size-full overflow-hidden', props.className)}>
-      {props.imageUrl !== undefined && props.imageUrl !== null ? (
+      {showImage ? (
         <img
-          src={props.imageUrl}
+          src={props.imageUrl as string}
           alt=""
           loading="lazy"
           draggable={false}
+          onError={() => setFailedUrl(props.imageUrl ?? null)}
           className={cn('size-full', fit === 'cover' ? 'object-cover' : 'object-contain', glow)}
         />
       ) : (

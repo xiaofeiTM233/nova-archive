@@ -171,6 +171,9 @@ stella-data-package/
 > 一旦出现整篇生效），以及 `variants`（同一句台词的其他版本：男主台词、中配/日配字幕是两版译文）。
 > **检索不分性别与配音语言**：`variants` 里的文本一并参与匹配，命中哪一版就展示哪一版
 > （`results.matchedText`），否则会出现「搜得到女主那句、搜不到男主那句」。
+> 预置索引按列式行存储落盘（`fields` 表头 + `docs` 行数组，`lower` 不落盘、加载端现算），
+> 编解码见 `core/passes/beats` 的 `encodeSearchDocs` / `decodeSearchPreset`，与数据仓库共享同一份实现；
+> 旧版 `{ docs }` 对象数组格式仍可识别。
 > 缺任一必填字段的旧索引会被前端判为过期并回退到运行时重建（`search-index.presetIsCurrent`）；
 > 索引格式口径变化时改 `INDEX_REVISION` 让 IndexedDB 缓存一起失效。
 > 展示层对 `era` 回退到线路图章节时代（`chapter.era`），对 `time` 回退到关卡时间（节点 `time`），

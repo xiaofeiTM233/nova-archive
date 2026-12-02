@@ -12,6 +12,7 @@ import {
   validateStory,
 } from '@/core/data/schema'
 import type { ActivityThemeDoc, AvgCharacterDoc, Collection, ContactsDoc, DataPackageManifest, Locale, MainlineChapter, MainlineTopo, SexWordsDoc, SpeakersDoc, Story, StoryRef } from '@/core/data/types'
+import { decodeSearchPreset } from '@/core/passes/beats'
 import type { DataSource } from '@/core/data/data-source'
 
 export type ReadJson = (path: string) => Promise<unknown>
@@ -226,9 +227,9 @@ export class PackageSource implements DataSource {
     const manifest = await this.getManifest()
     if (!manifest.capabilities.search || !manifest.paths.searchIndex) return null
     try {
-      const json = await this.fetchJsonCached(manifest.paths.searchIndex)
-      const docs = (json as { docs?: unknown[] }).docs
-      return Array.isArray(docs) && docs.length > 0 ? { docs } : null
+      // 列式行存储与旧版 { docs } 的形态识别都在共享层解码里，字段口径不会两头漂
+      const docs = decodeSearchPreset(await this.fetchJsonCached(manifest.paths.searchIndex))
+      return docs !== null && docs.length > 0 ? { docs } : null
     } catch {
 // 预置索引缺失时回退运行时建索引
       return null

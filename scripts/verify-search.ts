@@ -12,12 +12,16 @@ import {
   matchedText,
 } from '../src/features/search/results'
 import { runSearch } from '../src/features/search/search-index'
-import type { SearchDoc } from '../src/core/data/types'
+import { decodeSearchPreset } from '../src/core/passes/beats'
 
 const BASE = process.env.NOVA_DATA ?? join(process.cwd(), '..', 'story-data')
 const readJson = <T>(p: string): T => JSON.parse(readFileSync(join(BASE, p), 'utf8')) as T
 
-const docs = readJson<{ docs: SearchDoc[] }>('search/search-index.json').docs
+const docs = decodeSearchPreset(readJson<unknown>('search/search-index.json'))
+if (docs === null) {
+  console.error('search/search-index.json 不是可识别的索引格式')
+  process.exit(1)
+}
 const refs = readJson<{ stories: Array<{ id: string; title: string }> }>('stories/index.json').stories
 
 const orderById = new Map<string, number>()

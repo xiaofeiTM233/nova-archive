@@ -221,6 +221,9 @@ export interface DataPackageManifest {
   };
 }
 
+// diagnostics.json 不在 manifest.paths 里：按约定位置读取，缺失或格式不符都只降级为空表，
+// 消费方是 `PackageSource.getDiagnostics()` → 设置页「数据包 · 诊断」。
+
 export interface PackageCapabilities {
   stories: boolean;
   phone: boolean;                        // 是否含 pm 短信剧情（心链可用）

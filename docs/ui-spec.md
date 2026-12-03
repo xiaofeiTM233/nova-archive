@@ -481,7 +481,7 @@ PageBanner（title = pageTitle('/settings')，无 actions）
 | `source` | 数据源 | 当前连接、数据源表格（内置 + 远程同表）、本地数据包 |
 | `reading` | 阅读偏好 | 主角名 / 主角性别、台词渲染开关 |
 | `font` | 字体 | MiSans 镜像源、加载状态、CSS 地址 |
-| `storage` | 存储 | 缓存占用统计、三档清理 |
+| `storage` | 存储 | 缓存占用统计（IndexedDB + 运行时 Cache Storage）、三档清理 |
 | `about` | 数据包 | 包身份、内容规模、能力、诊断 |
 
 **导航就是风格页那套分类**：直接复用 `SideTabs`（游戏侧栏同款），不另写一套。选中=深蓝斜切旗标（`rounded-r-pill` + `[transform:skewX(-8deg)]`，内容反向摆正），未选=白胶囊 + `text-ss-primary-ink`，两者都带 `shadow-game`。**不带图标**——风格页的分类只有文字，设置页加图标就变成另一种导航。
@@ -567,7 +567,7 @@ PageBanner（title = pageTitle('/settings')，无 actions）
 3. **动作互斥**：`useSingleFlight` 用 `busyRef` 同步闸门 + `busy` 状态做按钮 loading，防止连点重复发起。闸门挡下时返回 `BLOCKED` 哨兵，调用方据此区分「成功」与「没轮到」，不要把哨兵当成失败弹提示。
 4. **表单回车即提交**：行内编辑与技术输入用 `EditField` / `SetInput` 的 `onKeyDown` 捕 `Enter`，`Esc` 取消。
 5. **按钮文案用「动词 + 对象」**：`清理缓存` / `清空缓存` / `清空进度`，而不是三个都叫「清理」——低视力或读屏时，三个「清理」无法区分。
-6. **本地文件夹入口不唯一**：支持 File System Access 时给「选择文件夹」（`showDirectoryPicker`），不支持（Safari/Firefox）时退化为 `webkitdirectory` 的「选择文件夹（兼容模式）」。后者只能一次性读全部文件进内存，故文案必须区分。
+6. **本地文件夹入口不唯一**：支持 File System Access 时给「选择文件夹」（`showDirectoryPicker`），不支持（Safari/Firefox）时退化为 `webkitdirectory` 的「选择文件夹（兼容模式）」。后者只能一次性读全部文件进内存，故文案必须区分。目录句柄会存进 IndexedDB，刷新后自动恢复；权限失效时用「恢复上次目录」重试，失败给出可读原因。
 
 #### 状态展示口径
 

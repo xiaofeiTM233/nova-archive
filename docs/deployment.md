@@ -34,7 +34,7 @@ npm run build        # tsc --strict + vite build → dist/
 
 ## 数据包托管
 
-数据包与站点**同源**部署最优（无 CORS 问题）：把 `npm run build:data` 的输出目录（含 `manifest.json`）随静态站点发布，设置页远程源填其 URL。
+数据包与站点**同源**部署最优（无 CORS 问题）：把数据包项目 `npm run build:data` 的输出目录（含 `manifest.json`）随静态站点发布，设置页远程源填其 URL。
 
 第三方托管（OSS / 对象存储）时需开启 CORS：
 
@@ -42,14 +42,15 @@ npm run build        # tsc --strict + vite build → dist/
 Access-Control-Allow-Origin: *
 ```
 
-本地联调用内置服务器（CORS 已开，端口 4174）：
+本地联调用内置服务器（CORS 已开，端口 4174）。服务器在**数据包项目**里，本仓库不含数据也不含构建脚本：
 
 ```bash
+cd ../nova-archive-data
 npm run serve:data
-# 设置 → 远程数据源 → http://localhost:4174
+# 设置 → 数据源 → http://localhost:4174
 ```
 
-> 注意：端口已从早期文档写的 4173 改为 **4174**（`scripts/serve-data.mjs` 实值，内置演示源同此）。
+> 注意：端口已从早期文档写的 4173 改为 **4174**（`nova-archive-data/scripts/serve-data.ts` 实值，内置演示源同此）。
 
 ## PWA 离线行为
 

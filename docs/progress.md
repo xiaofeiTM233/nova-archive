@@ -73,6 +73,9 @@
 
 ### 工程
 - 共享播放会话层 `core/player/session.ts`（step / pick→jump / seek 确定性重放）供阅读器与心链共用。
+- 单元测试 5 个文件 / 30 条：标记解析、解释器分支、播放会话 seek 重放、数据包文档校验、档案库分组。
+- 数据源激活带请求序号：切源时迟到的旧响应会被丢弃，不再覆盖当前连接；启动自动重连只由 `SourceAutoLoader` 一处负责。
+- 本地数据包：目录授权句柄存 IndexedDB，刷新后由 `SourceAutoLoader` 恢复（权限失效则留给设置页「恢复上次目录」）；本地源 id 带随机后缀，避免同名目录撞缓存。
 - PWA：应用壳预缓存 + 数据包 `nova-data` 运行时缓存（SWR，128 条 / 30 天）+ 游戏素材 `nova-assets`（CacheFirst，512 条 / 365 天）+ MiSans 字体 `nova-fonts`（CacheFirst，256 条 / 365 天）。
   ⚠️ Service Worker 必须由 `src/main.tsx` **调用** `registerSW({ immediate: true })` 才会注册；早先只写了 `import 'virtual:pwa-register'`（空引用），被 tree-shaking 删掉，导致 `dist/sw.js` 生成了却从未注册、所有运行时缓存静默失效。
 - 文档六件套（见 [`README.md`](./README.md)）。
@@ -82,7 +85,7 @@
 - **数据源改为一张可编辑表格，内置源与远程源同表**：内置源只是「地址可改、不可删」的行，用 `builtinOverrides` 存覆盖值。行内编辑（回车保存 / `Esc` 取消）、行内二次确认、改地址与已有条目重复时自动合并并提示。表格窄屏退化成卡片式两行，不横向滚动。
 - 私有原语 `src/features/settings/ui.tsx`（`Set` 前缀 15 个）+ `data-table.tsx`（`DataTable` / `DataRow` / `EditField` / `CurrentBadge` / `RowActions`）+ `hooks.ts`（`useTransientNotice`，success/info 3.2s 自动消失、error 常驻；`useSingleFlight` + `BLOCKED` 哨兵；独立成文件避开 `react-refresh/only-export-components`）。
 - 破坏性操作一律行内二次确认（断开 / 删除源 / 三档清理），`Esc` 取消；异步动作统一过 `runTask(label, fn)`，成功失败都有 `SetNotice` 反馈，`busyRef` 同步闸门防连点。
-- 新增能力：数据源「重新加载」（`useDataSourceStore.reconnect()`）、数据源表支持内置源地址覆盖（`builtinOverrides` / `setBuiltinOverride`）、缓存统计与三档清理（`cacheStats()` / `cacheClearSource()` / `cacheClearAll()`，`src/core/data/cache.ts`）、字体加载页内自检（`document.fonts.check` 轮询）、数据包能力与诊断集中展示。
+- 新增能力：数据源「重新加载」（`useDataSourceStore.reconnect()`）、数据源表支持内置源地址覆盖（`builtinOverrides` / `setBuiltinOverride`）、缓存统计与三档清理（`cacheStats()` / `cacheClearSource()` / `cacheClearAll()` / `runtimeCacheStats()` / `clearRuntimeCaches()`，`src/core/data/cache.ts`；「清空缓存」同时清 IndexedDB 与三个运行时 Cache Storage，应用壳预缓存保留）、字体加载页内自检（`document.fonts.check` 轮询）、数据包能力与诊断集中展示（`diagnostics.json` 生成期登记 + 运行时告警合并）。
 - **「重新加载」必须穿透 Service Worker**：`getManifest` 成功后的 promise 一直缓存（同一次连接内去重），`nova-data` 的 StaleWhileRevalidate 又会先返回旧 manifest，两者叠加会让按钮变成空转。现由 `PackageSource.refresh()` + `readManifestFresh` 通道解决：`cache: 'no-store'` 绕过 SW 与 HTTP 缓存，并顺手删掉 `nova-data` 里该 manifest 的旧条目；重新加载成功后还会 `invalidateQueries`，否则目录树/剧本/拓扑仍是旧包的。
 - 行为变更：`data-source-store` 的 activate() 失败由**静默吞掉**改为置 `status:'error'` 并**抛出**，调用方必须 `.catch()`（`SourceAutoLoader` / `AppShell` 已补）。
 - 删除死代码：`src/components/ui/field.tsx`（随旧设置页一并移除，已无引用）。

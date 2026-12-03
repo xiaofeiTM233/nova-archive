@@ -119,7 +119,7 @@ npm run serve:data      # 本地静态服务 http://localhost:4174（CORS 已开
 ```
 
 本地联调：数据项目起 `serve:data` → 设置页「远程数据源」填 `http://localhost:4174`；
-或「本地数据包」用 File System Access API 选目录。内置演示源即为此地址。
+或「本地数据包」用 File System Access API 选目录（句柄持久化，刷新后自动恢复；不支持时用兼容模式）。内置演示源即为此地址。
 
 ## 6. 素材政策
 

@@ -71,6 +71,11 @@ interface DataSourceState {
    * 远程源记归一化后的 url，内置源记 `builtin:<id>`。
    */
   lastActive: string | null
+  /**
+   * 首次启动是否连默认内置源（持久化）。
+   * 用户主动断开或自己选过源就置 false，否则 `lastActive` 为空时会被默认源反复接管。
+   */
+  autoConnect: boolean
   /** 当前生效的数据源（不持久化实例） */
   activeSource: DataSource | null
   manifest: DataPackageManifest | null
@@ -111,6 +116,7 @@ export const useDataSourceStore = create<DataSourceState>()(
       remoteSources: [],
       builtinOverrides: {},
       lastActive: null,
+      autoConnect: true,
       activeSource: null,
       manifest: null,
       status: 'idle',
@@ -202,7 +208,8 @@ export const useDataSourceStore = create<DataSourceState>()(
           if (get().activeSource === source) set({ lastActive: norm }) // 仅成功且仍当前时记住
         } catch (err) {
           if (get().activeSource === null || get().activeSource === source) {
-            set({ lastActive: null })
+            // 用户已经自己选过源，失败就停在错误态重试，下次启动不退回默认源
+            set({ lastActive: null, autoConnect: false })
           }
           throw err
         }
@@ -280,6 +287,7 @@ export const useDataSourceStore = create<DataSourceState>()(
           error: null,
           diagnostics: [],
           lastActive: null,
+          autoConnect: false,
         })
       },
 
@@ -293,7 +301,7 @@ export const useDataSourceStore = create<DataSourceState>()(
     }),
     {
       name: 'nova-archive:data-sources',
-      version: 3,
+      version: 4,
       // v1 只有 remoteSources / lastActive；新增字段由这一处补默认值，
       // 老用户的已保存列表不丢。
       migrate: (persisted) => {
@@ -302,12 +310,14 @@ export const useDataSourceStore = create<DataSourceState>()(
           remoteSources: prev?.remoteSources ?? [],
           builtinOverrides: prev?.builtinOverrides ?? {},
           lastActive: prev?.lastActive ?? null,
+          autoConnect: prev?.autoConnect ?? true,
         } as DataSourceState
       },
       partialize: (s) => ({
         remoteSources: s.remoteSources,
         builtinOverrides: s.builtinOverrides,
         lastActive: s.lastActive,
+        autoConnect: s.autoConnect,
       }),
     },
   ),
